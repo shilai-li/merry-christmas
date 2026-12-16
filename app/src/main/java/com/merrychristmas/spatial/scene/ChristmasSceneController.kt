@@ -10,6 +10,7 @@ import com.merrychristmas.spatial.model.SkyTheme
 import com.merrychristmas.spatial.model.StarDescentPose
 import com.merrychristmas.spatial.model.TreeGrowthSnapshot
 import com.merrychristmas.spatial.model.TreeTheme
+import com.merrychristmas.spatial.spatial.computeCeilingPortalLayout
 import com.pico.spatial.core.ecs.CollisionComponent
 import com.pico.spatial.core.ecs.DirectionalLightComponent
 import com.pico.spatial.core.ecs.Entity
@@ -28,7 +29,9 @@ import com.pico.spatial.core.ecs.resource.ShapeResource
 import com.pico.spatial.core.ecs.resource.UnlitMaterial
 import com.pico.spatial.core.math.Color4
 import com.pico.spatial.core.math.EulerAngles
+import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -55,6 +58,13 @@ class ChristmasSceneController(
     val sceneRoot: Entity = Entity().apply { setName("merry_christmas_root") }
     val ceilingInteractEntity: Entity = Entity().apply { setName(ENTITY_CEILING_INTERACT) }
     val treeInteractEntity: Entity = Entity().apply { setName(ENTITY_TREE_INTERACT) }
+
+    // Bridges SpatialView local origin -> exact Stage world coordinate space (meters, Y-up, ground=0)
+    // via sceneRoot.convertPositionFrom/convertRotationFrom/convertScaleFrom(..., null).
+    private val stageSpaceRoot = Entity().apply { setName("stage_space_root") }
+
+    // Oriented room-ceiling frame positioned at (centerX, heightY, centerZ) with room yawDegrees
+    private val portalRoot = Entity().apply { setName("ceiling_portal_root") }
 
     private val textureGen = SkyTextureGenerator()
     private val disposableMeshes = mutableListOf<MeshResource>()
@@ -114,6 +124,10 @@ class ChristmasSceneController(
     private var lastTopperHaloTheme: TreeTheme? = null
     private val lastFairyAlpha = FloatArray(FAIRY_ORB_COUNT) { -1f }
     private var lastFairyTheme: TreeTheme? = null
+    private var lastStageOriginLogged: Vector3? = null
+    private var lastLoggedCeiling: CeilingPlacement? = null
+    private var lastCeilingColliderWidth: Float = -1f
+    private var lastCeilingColliderDepth: Float = -1f
     private var built: Boolean = false
     private var released: Boolean = false
 
@@ -126,23 +140,33 @@ class ChristmasSceneController(
         if (built || released) return
         built = true
 
+        stageSpaceRoot.components.set(TransformComponent())
+        portalRoot.components.set(TransformComponent().apply {
+            setPosition(Vector3(0f, CeilingPlacement.DEFAULT_CEILING_HEIGHT_METERS, 0f))
+        })
+
         setupLighting()
         setupCeilingSkyPortal()
         setupStarlightShafts()
         setupStarSeedAndRipple()
         setupTreeHierarchy()
 
-        sceneRoot.addChild(skyWorldEntity)
-        sceneRoot.addChild(ceilingPortalEntity)
-        sceneRoot.addChild(leftTrimPivot)
-        sceneRoot.addChild(rightTrimPivot)
-        sceneRoot.addChild(seamGlowEntity)
-        sceneRoot.addChild(ceilingInteractEntity)
-        sceneRoot.addChild(starlightRoot)
-        sceneRoot.addChild(snowfallRoot)
-        sceneRoot.addChild(starSeedRoot)
-        sceneRoot.addChild(landingRingEntity)
-        sceneRoot.addChild(treeRoot)
+        // Portal & its sibling PortalWorld live under portalRoot so they align flush with the
+        // captured room ceiling's exact 3D center, yaw, and wall-to-wall dimensions.
+        portalRoot.addChild(skyWorldEntity)
+        portalRoot.addChild(ceilingPortalEntity)
+        portalRoot.addChild(leftTrimPivot)
+        portalRoot.addChild(rightTrimPivot)
+        portalRoot.addChild(seamGlowEntity)
+        portalRoot.addChild(ceilingInteractEntity)
+
+        stageSpaceRoot.addChild(portalRoot)
+        stageSpaceRoot.addChild(starlightRoot)
+        stageSpaceRoot.addChild(snowfallRoot)
+        stageSpaceRoot.addChild(starSeedRoot)
+        stageSpaceRoot.addChild(landingRingEntity)
+        stageSpaceRoot.addChild(treeRoot)
+        sceneRoot.addChild(stageSpaceRoot)
 
         applySkyThemeMaterials(SkyTheme.NORDIC_EMERALD_AURORA)
         applyTreeThemeLighting(TreeTheme.WARM_CLASSIC_GOLD, 0f, 0f)
@@ -202,6 +226,9 @@ class ChristmasSceneController(
      */
     fun syncFrame(engine: RitualEngine, dt: Float) {
         if (!built || released) return
+
+        // 0. Keep stageSpaceRoot locked 1:1 to Stage world space inside SpatialView
+        syncStageCoordinateFrame()
 
         val time = engine.elapsedSeconds
         val ceiling = engine.ceilingPlacement
@@ -268,6 +295,43 @@ class ChristmasSceneController(
         textureGen.closeAll()
     }
 
+    private fun syncStageCoordinateFrame() {
+        runCatching {
+            val origin = sceneRoot.convertPositionFrom(Vector3.ZERO, null)
+            val rotation = sceneRoot.convertRotationFrom(Quat.identity(), null)
+            val scale = sceneRoot.convertScaleFrom(Vector3.ONE, null)
+            if (origin.x.isFinite() && origin.y.isFinite() && origin.z.isFinite() && rotation.isFinite()) {
+                stageSpaceRoot.components[TransformComponent::class.java]?.apply {
+                    setPosition(origin)
+                    setQuaternion(rotation)
+                    if (scale.x.isFinite() && scale.y.isFinite() && scale.z.isFinite() &&
+                        scale.x > 0.01f && scale.y > 0.01f && scale.z > 0.01f
+                    ) {
+                        setScaleVector(scale)
+                    }
+                }
+                val prev = lastStageOriginLogged
+                if (prev == null ||
+                    abs(prev.x - origin.x) > 0.02f ||
+                    abs(prev.y - origin.y) > 0.02f ||
+                    abs(prev.z - origin.z) > 0.02f
+                ) {
+                    lastStageOriginLogged = origin
+                    Log.i(
+                        TAG,
+                        String.format(
+                            Locale.US,
+                            "Stage->SpatialView frame synced: origin=(%.3f,%.3f,%.3f) quat=(%.3f,%.3f,%.3f,%.3f) scale=(%.3f,%.3f,%.3f)",
+                            origin.x, origin.y, origin.z,
+                            rotation.x, rotation.y, rotation.z, rotation.w,
+                            scale.x, scale.y, scale.z
+                        )
+                    )
+                }
+            }
+        }
+    }
+
     private fun setupLighting() {
         val dirEntity = Entity().apply {
             setName("sky_directional_light")
@@ -283,13 +347,13 @@ class ChristmasSceneController(
                 setEulerAngles(EulerAngles(-62f, 18f, 0f))
             })
         }
-        sceneRoot.addChild(dirEntity)
+        stageSpaceRoot.addChild(dirEntity)
     }
 
     private fun setupCeilingSkyPortal() {
         skyWorldEntity.components.set(PortalWorldComponent())
         skyWorldEntity.components.set(TransformComponent().apply {
-            setPosition(Vector3(0f, CeilingPlacement.DEFAULT_CEILING_HEIGHT_METERS, 0f))
+            setPosition(Vector3.ZERO)
         })
 
         // Inverted sky dome sphere inside the portal world
@@ -349,7 +413,7 @@ class ChristmasSceneController(
         ceilingPortalEntity.components.set(ModelComponent(portalPlaneMesh, portalMat))
         ceilingPortalEntity.components.set(portalComp)
         ceilingPortalEntity.components.set(TransformComponent().apply {
-            setPosition(Vector3(0f, CeilingPlacement.DEFAULT_CEILING_HEIGHT_METERS, 0f))
+            setPosition(Vector3.ZERO)
             setEulerAngles(EulerAngles(90f, 0f, 0f))
             setScaleVector(Vector3(0.001f, CeilingPlacement.DEFAULT_ROOM_SPAN_METERS, 1f))
         })
@@ -376,21 +440,21 @@ class ChristmasSceneController(
         seamGlowMaterial = seamMat
         seamGlowEntity.components.set(ModelComponent(seamMesh, seamMat))
         seamGlowEntity.components.set(TransformComponent().apply {
-            setPosition(Vector3(0f, CeilingPlacement.DEFAULT_CEILING_HEIGHT_METERS - 0.008f, 0f))
+            setPosition(Vector3(0f, -SEAM_DROP_METERS, 0f))
             setEulerAngles(EulerAngles(90f, 0f, 0f))
         })
 
         // Interactive ceiling hitbox for direct pinch-drag swipe and tap-to-cycle sky mood
         ceilingInteractEntity.components.set(InteractableComponent())
-        ceilingInteractEntity.components.set(
-            CollisionComponent(
-                collisionShape = listOf(ShapeResource.createBox(Vector3(5.6f, 0.14f, 5.6f))),
-                physicsMaterial = PhysicsMaterialResource()
-            )
-        )
         ceilingInteractEntity.components.set(TransformComponent().apply {
-            setPosition(Vector3(0f, CeilingPlacement.DEFAULT_CEILING_HEIGHT_METERS - 0.04f, 0f))
+            setPosition(Vector3(0f, -0.04f, 0f))
         })
+        updateCeilingColliderIfNeeded(
+            CeilingPlacement.DEFAULT_ROOM_SPAN_METERS,
+            CeilingPlacement.DEFAULT_ROOM_SPAN_METERS
+        )
+
+        snowfallRoot.components.set(TransformComponent())
     }
 
     private fun setupStarlightShafts() {
@@ -605,8 +669,9 @@ class ChristmasSceneController(
             snowflakes.add(
                 SnowflakeSlot(
                     entity = entity,
-                    baseX = (rng.nextFloat() * 2f - 1f) * 2.15f,
-                    baseZ = -1.65f + (rng.nextFloat() * 2f - 1f) * 1.85f,
+                    // Normalized [-1..+1] coordinates inside the real room ceiling footprint
+                    normU = rng.nextFloat() * 2f - 1f,
+                    normW = rng.nextFloat() * 2f - 1f,
                     yNormalized = rng.nextFloat(),
                     fallSpeed = 0.24f + rng.nextFloat() * 0.28f,
                     swayAmp = 0.08f + rng.nextFloat() * 0.14f,
@@ -673,6 +738,22 @@ class ChristmasSceneController(
         }
     }
 
+    private fun updateCeilingColliderIfNeeded(widthMeters: Float, depthMeters: Float) {
+        if (abs(widthMeters - lastCeilingColliderWidth) < 0.05f &&
+            abs(depthMeters - lastCeilingColliderDepth) < 0.05f
+        ) {
+            return
+        }
+        lastCeilingColliderWidth = widthMeters
+        lastCeilingColliderDepth = depthMeters
+        ceilingInteractEntity.components.set(
+            CollisionComponent(
+                collisionShape = listOf(ShapeResource.createBox(Vector3(widthMeters, 0.14f, depthMeters))),
+                physicsMaterial = PhysicsMaterialResource()
+            )
+        )
+    }
+
     private fun updateCeilingPortal(
         ceiling: CeilingPlacement,
         open: Float,
@@ -680,11 +761,50 @@ class ChristmasSceneController(
         seamGuideVisible: Boolean,
         skyTheme: SkyTheme
     ) {
-        val y = ceiling.heightMeters
-        val fullW = ceiling.widthMeters
-        val fullD = ceiling.depthMeters
-        val openWidth = (open * fullW).coerceAtLeast(0.001f)
+        val layout = computeCeilingPortalLayout(
+            ceiling = ceiling,
+            openProgress = open,
+            trimDropMeters = TRIM_DROP_METERS,
+            seamDropMeters = SEAM_DROP_METERS
+        )
+        val fullW = layout.fullWidthMeters
+        val fullD = layout.fullDepthMeters
+        val openWidth = layout.openWidthMeters
         val portalActive = open > 0.004f
+
+        // Align portalRoot flush with the real room ceiling plane (exact 3D center & room yaw)
+        portalRoot.components[TransformComponent::class.java]?.apply {
+            setPosition(Vector3(layout.portalCenter.x, layout.portalCenter.y, layout.portalCenter.z))
+            setEulerAngles(EulerAngles(0f, layout.yawDegrees, 0f))
+        }
+        updateCeilingColliderIfNeeded(fullW, fullD)
+
+        val prevLogged = lastLoggedCeiling
+        val ceilingMovedEnoughToLog = prevLogged == null ||
+            prevLogged.source != ceiling.source ||
+            abs(prevLogged.centerXMeters - ceiling.centerXMeters) > 0.05f ||
+            abs(prevLogged.heightMeters - ceiling.heightMeters) > 0.05f ||
+            abs(prevLogged.centerZMeters - ceiling.centerZMeters) > 0.05f ||
+            abs(prevLogged.widthMeters - ceiling.widthMeters) > 0.05f ||
+            abs(prevLogged.depthMeters - ceiling.depthMeters) > 0.05f ||
+            abs(prevLogged.yawDegrees - ceiling.yawDegrees) > 1.0f
+        if (ceilingMovedEnoughToLog) {
+            lastLoggedCeiling = ceiling
+            Log.i(
+                TAG,
+                String.format(
+                    Locale.US,
+                    "Applied ceiling portal [%s]: center=(%.2f,%.2f,%.2f) span=%.2fx%.2fm yaw=%.1fdeg",
+                    ceiling.source.name,
+                    ceiling.centerXMeters,
+                    ceiling.heightMeters,
+                    ceiling.centerZMeters,
+                    fullW,
+                    fullD,
+                    ceiling.yawDegrees
+                )
+            )
+        }
 
         // Expand ceiling portal window wall-to-wall symmetrically from center seam
         portalComponent?.enable = portalActive
@@ -692,8 +812,6 @@ class ChristmasSceneController(
 
         // Only animate the sky dome, aurora curtains, and portal transforms while the portal is open
         if (portalActive) {
-            skyWorldEntity.components[TransformComponent::class.java]?.setPosition(Vector3(0f, y, 0f))
-
             skyDomeEntity.components[TransformComponent::class.java]?.setEulerAngles(
                 EulerAngles(0f, (time * 0.55f) % 360f, 0f)
             )
@@ -714,23 +832,26 @@ class ChristmasSceneController(
             }
 
             ceilingPortalEntity.components[TransformComponent::class.java]?.apply {
-                setPosition(Vector3(0f, y, 0f))
+                setPosition(Vector3.ZERO)
+                setEulerAngles(EulerAngles(90f, 0f, 0f))
                 setScaleVector(Vector3(openWidth, fullD, 1f))
             }
         }
 
-        // Slide left & right architectural ceiling rim accents outward along ±X
-        val halfOpenX = open * (fullW * 0.5f)
+        // Slide left & right architectural ceiling rim accents outward along portalRoot ±X
+        val halfOpenX = layout.halfOpenOffsetMeters
         val showTrims = open > 0.004f && open < 0.992f
         leftTrimPivot.enabled = showTrims
         rightTrimPivot.enabled = showTrims
         if (showTrims) {
             leftTrimPivot.components[TransformComponent::class.java]?.apply {
-                setPosition(Vector3(-halfOpenX, y - 0.01f, 0f))
+                setPosition(Vector3(-halfOpenX, -TRIM_DROP_METERS, 0f))
+                setEulerAngles(EulerAngles(0f, 90f, 0f))
                 setScaleVector(Vector3(fullD, 1f, 1f))
             }
             rightTrimPivot.components[TransformComponent::class.java]?.apply {
-                setPosition(Vector3(halfOpenX, y - 0.01f, 0f))
+                setPosition(Vector3(halfOpenX, -TRIM_DROP_METERS, 0f))
+                setEulerAngles(EulerAngles(0f, 90f, 0f))
                 setScaleVector(Vector3(fullD, 1f, 1f))
             }
         }
@@ -742,8 +863,9 @@ class ChristmasSceneController(
         if (showSeam) {
             val breathe = 0.55f + 0.45f * sin(time * 2.4f)
             seamGlowEntity.components[TransformComponent::class.java]?.apply {
-                setPosition(Vector3(0f, y - 0.012f, 0f))
-                setScaleVector(Vector3(1f + 0.35f * breathe, fullD * 0.94f, 1f))
+                setPosition(Vector3(0f, -SEAM_DROP_METERS, 0f))
+                setEulerAngles(EulerAngles(90f, 0f, 0f))
+                setScaleVector(Vector3(1f + 0.35f * breathe, fullD * 0.96f, 1f))
             }
             val seamAlpha = (seamFade * (0.45f + 0.45f * breathe)).coerceIn(0f, 1f)
             if (abs(seamAlpha - lastSeamAlpha) >= COLOR_EPSILON) {
@@ -752,9 +874,9 @@ class ChristmasSceneController(
             }
         }
 
-        // Keep interactive ceiling hitbox aligned with resolved ceiling height
+        // Interactive ceiling hitbox stays centered under portalRoot flush with real ceiling
         ceilingInteractEntity.components[TransformComponent::class.java]?.setPosition(
-            Vector3(0f, y - 0.04f, 0f)
+            Vector3(0f, -0.04f, 0f)
         )
     }
 
@@ -820,12 +942,20 @@ class ChristmasSceneController(
         }
         val activeCount = (snowflakes.size * activeFraction).toInt().coerceIn(0, snowflakes.size)
         snowfallRoot.enabled = activeCount > 0
+        if (activeCount == 0) return
+
+        // Align snowfall volume directly beneath the real captured room ceiling (center + yaw)
+        snowfallRoot.components[TransformComponent::class.java]?.apply {
+            setPosition(Vector3(ceiling.centerXMeters, 0f, ceiling.centerZMeters))
+            setEulerAngles(EulerAngles(0f, ceiling.yawDegrees, 0f))
+        }
 
         val topY = ceiling.heightMeters - 0.06f
         val bottomY = floor.yMeters + 0.04f
         val spanY = (topY - bottomY).coerceAtLeast(1.0f)
         val speedBoost = 1f + flurryIntensity * 1.35f
-        val halfOpenX = (ceiling.widthMeters * 0.5f * maxOf(open, 0.35f)).coerceAtLeast(0.8f)
+        val halfOpenX = (ceiling.widthMeters * 0.5f * maxOf(open, 0.30f) * 0.92f).coerceAtLeast(0.45f)
+        val halfDepthZ = (ceiling.depthMeters * 0.5f * 0.90f).coerceAtLeast(0.45f)
 
         snowflakes.forEachIndexed { idx, flake ->
             if (idx >= activeCount) {
@@ -839,9 +969,8 @@ class ChristmasSceneController(
             }
 
             val y = bottomY + flake.yNormalized * spanY
-            val clampedBaseX = flake.baseX.coerceIn(-halfOpenX, halfOpenX)
-            val x = clampedBaseX + sin(time * flake.swayFreq + flake.phase) * flake.swayAmp
-            val z = flake.baseZ + cos(time * flake.swayFreq * 0.8f + flake.phase) * flake.swayAmp
+            val x = flake.normU * halfOpenX + sin(time * flake.swayFreq + flake.phase) * flake.swayAmp
+            val z = flake.normW * halfDepthZ + cos(time * flake.swayFreq * 0.8f + flake.phase) * flake.swayAmp
             val spin = (time * flake.spinSpeed + flake.phase * 57f) % 360f
 
             flake.entity.components[TransformComponent::class.java]?.apply {
@@ -980,8 +1109,8 @@ class ChristmasSceneController(
 
     private data class SnowflakeSlot(
         val entity: Entity,
-        val baseX: Float,
-        val baseZ: Float,
+        val normU: Float,
+        val normW: Float,
         var yNormalized: Float,
         val fallSpeed: Float,
         val swayAmp: Float,
@@ -1007,6 +1136,8 @@ class ChristmasSceneController(
         private const val COLOR_EPSILON = 0.015f
         private const val SNOWFLAKE_POOL_SIZE = 36
         private const val FAIRY_ORB_COUNT = 12
+        private const val TRIM_DROP_METERS = 0.008f
+        private const val SEAM_DROP_METERS = 0.010f
 
         // Exact metric assembly offsets verified against Blender exports in app/src/main/assets/models/
         private const val TRUNK_Y_OFFSET = 0.00f

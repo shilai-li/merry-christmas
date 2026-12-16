@@ -144,15 +144,37 @@ enum class RitualAudioCue {
  * Source of a real-world ceiling or floor surface estimate.
  */
 enum class SurfaceSource {
+    /** Locked to a PICO OS 6 Room Capture semantic CEILING plane anchor. */
+    ROOM_CAPTURE_CEILING,
+
+    /** Synthesized from PICO OS 6 Room Capture semantic WALL plane anchors. */
+    ROOM_CAPTURE_WALLS,
+
+    /** Derived from PICO OS 6 Spatial Mesh CEILING-labeled vertices. */
+    ROOM_CAPTURE_MESH,
+
+    /** Locked to a generic detected horizontal plane without explicit room semantics. */
     PLANE_TRACKING,
-    MANUAL_FALLBACK
+
+    /** Head-height / manual slider fallback when no real room capture lock is active. */
+    MANUAL_FALLBACK;
+
+    val isRealWorldLocked: Boolean
+        get() = this != MANUAL_FALLBACK
 }
 
 /**
  * Metric ceiling geometry specification in Stage world coordinates (meters, Y-up).
+ *
+ * The ceiling rectangle is centered at ([centerXMeters], [heightMeters], [centerZMeters]),
+ * rotated around +Y by [yawDegrees] so local +X is the sliding-open axis (span [widthMeters])
+ * and local +Z is the seam axis (span [depthMeters]).
  */
 data class CeilingPlacement(
+    val centerXMeters: Float = 0f,
     val heightMeters: Float = DEFAULT_CEILING_HEIGHT_METERS,
+    val centerZMeters: Float = 0f,
+    val yawDegrees: Float = 0f,
     val widthMeters: Float = DEFAULT_ROOM_SPAN_METERS,
     val depthMeters: Float = DEFAULT_ROOM_SPAN_METERS,
     val rimThicknessMeters: Float = DEFAULT_RIM_THICKNESS_METERS,
@@ -161,14 +183,24 @@ data class CeilingPlacement(
     companion object {
         const val DEFAULT_HEAD_Y_METERS: Float = 1.55f
         const val DEFAULT_CEILING_OFFSET_ABOVE_HEAD_METERS: Float = 1.20f
+        const val MIN_CLEARANCE_ABOVE_HEAD_METERS: Float = 0.35f
+        const val MAX_CLEARANCE_ABOVE_HEAD_METERS: Float = 3.50f
         const val DEFAULT_CEILING_HEIGHT_METERS: Float =
             DEFAULT_HEAD_Y_METERS + DEFAULT_CEILING_OFFSET_ABOVE_HEAD_METERS
-        const val MIN_CEILING_HEIGHT_METERS: Float = 2.20f
-        const val MAX_CEILING_HEIGHT_METERS: Float = 3.60f
-        const val DEFAULT_ROOM_SPAN_METERS: Float = 5.60f
-        const val MIN_ROOM_SPAN_METERS: Float = 3.60f
-        const val MAX_ROOM_SPAN_METERS: Float = 8.40f
+        const val MIN_CEILING_HEIGHT_METERS: Float =
+            DEFAULT_HEAD_Y_METERS + MIN_CLEARANCE_ABOVE_HEAD_METERS
+        const val MAX_CEILING_HEIGHT_METERS: Float =
+            DEFAULT_HEAD_Y_METERS + MAX_CLEARANCE_ABOVE_HEAD_METERS
+        const val DEFAULT_ROOM_SPAN_METERS: Float = 4.60f
+        const val MIN_ROOM_SPAN_METERS: Float = 1.50f
+        const val MAX_ROOM_SPAN_METERS: Float = 14.00f
         const val DEFAULT_RIM_THICKNESS_METERS: Float = 0.20f
+
+        /** Minimum plausible ceiling Y in Stage space relative to the user's current [headY]. */
+        fun minHeightForHead(headY: Float): Float = headY + MIN_CLEARANCE_ABOVE_HEAD_METERS
+
+        /** Maximum plausible ceiling Y in Stage space relative to the user's current [headY]. */
+        fun maxHeightForHead(headY: Float): Float = headY + MAX_CLEARANCE_ABOVE_HEAD_METERS
     }
 }
 
@@ -183,12 +215,20 @@ data class FloorPlacement(
 ) {
     companion object {
         const val DEFAULT_FLOOR_OFFSET_BELOW_HEAD_METERS: Float = 1.45f
+        const val MIN_FLOOR_CLEARANCE_BELOW_HEAD_METERS: Float = 0.30f
+        const val MAX_FLOOR_DROP_BELOW_HEAD_METERS: Float = 2.60f
         const val DEFAULT_FLOOR_Y_METERS: Float = 0.0f
         const val DEFAULT_TREE_DISTANCE_Z_METERS: Float = -1.85f
         const val MIN_TREE_DISTANCE_METERS: Float = 1.10f
         const val MAX_TREE_DISTANCE_METERS: Float = 3.20f
         const val MIN_FLOOR_Y_METERS: Float = -0.35f
         const val MAX_FLOOR_Y_METERS: Float = 1.25f
+
+        /** Lowest plausible floor Y in Stage space on the user's current story relative to [headY]. */
+        fun minFloorYForHead(headY: Float): Float = headY - MAX_FLOOR_DROP_BELOW_HEAD_METERS
+
+        /** Highest plausible landing surface Y (table/floor) relative to [headY]. */
+        fun maxFloorYForHead(headY: Float): Float = headY - MIN_FLOOR_CLEARANCE_BELOW_HEAD_METERS
     }
 }
 
@@ -244,6 +284,7 @@ data class RitualUiState(
     val activeBeat: TreeGrowthBeat = TreeGrowthBeat.SEED_IMPACT,
     val ceilingPlacement: CeilingPlacement = CeilingPlacement(),
     val floorPlacement: FloorPlacement = FloorPlacement(),
+    val treeDistanceMeters: Float = kotlin.math.abs(FloorPlacement.DEFAULT_TREE_DISTANCE_Z_METERS),
     val snowEnabled: Boolean = true,
     val starlightShaftsEnabled: Boolean = true,
     val seamGuideVisible: Boolean = true,

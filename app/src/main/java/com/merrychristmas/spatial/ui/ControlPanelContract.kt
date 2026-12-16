@@ -15,6 +15,7 @@ interface RitualControlCallbacks {
     fun onSelectSkyTheme(theme: SkyTheme)
     fun onSelectTreeTheme(theme: TreeTheme)
     fun onCeilingHeightOverrideChanged(heightMeters: Float)
+    fun onRefreshRoomCapture()
     fun onTreeDistanceChanged(distanceMeters: Float)
     fun onToggleSnow(enabled: Boolean)
     fun onToggleStarlightShafts(enabled: Boolean)

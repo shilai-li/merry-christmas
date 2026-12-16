@@ -8,6 +8,7 @@ import com.merrychristmas.spatial.model.TreeTheme
 import com.merrychristmas.spatial.scene.SpatialAssetCatalog
 import com.merrychristmas.spatial.scene.SpatialAssetId
 import com.merrychristmas.spatial.spatial.DefaultRoomSurfaceProvider
+import com.merrychristmas.spatial.spatial.DetectedCeilingEstimate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -59,11 +60,24 @@ class SpatialAssetCatalogTest {
         assertEquals(2.75f, defaultCeiling.heightMeters, 0.001f)
         assertEquals(SurfaceSource.MANUAL_FALLBACK, defaultCeiling.source)
 
-        val trackedCeiling = provider.resolveCeilingPlacement(detectedCeilingY = 2.90f)
+        val trackedCeiling = provider.resolveCeilingPlacement(
+            detectedCeiling = DetectedCeilingEstimate(
+                centerXMeters = 0.5f,
+                heightMeters = 2.90f,
+                centerZMeters = -0.3f,
+                yawDegrees = 12f,
+                widthMeters = 4.2f,
+                depthMeters = 3.5f,
+                source = SurfaceSource.ROOM_CAPTURE_CEILING
+            )
+        )
         assertEquals(2.90f, trackedCeiling.heightMeters, 0.001f)
-        assertEquals(SurfaceSource.PLANE_TRACKING, trackedCeiling.source)
+        assertEquals(0.5f, trackedCeiling.centerXMeters, 0.001f)
+        assertEquals(-0.3f, trackedCeiling.centerZMeters, 0.001f)
+        assertEquals(12f, trackedCeiling.yawDegrees, 0.001f)
+        assertEquals(SurfaceSource.ROOM_CAPTURE_CEILING, trackedCeiling.source)
 
-        val clampedCeiling = provider.resolveCeilingPlacement(manualOverrideHeight = 5.0f)
+        val clampedCeiling = provider.resolveCeilingPlacement(manualOverrideHeight = 9.0f)
         assertEquals(CeilingPlacement.MAX_CEILING_HEIGHT_METERS, clampedCeiling.heightMeters, 0.001f)
         assertEquals(SurfaceSource.MANUAL_FALLBACK, clampedCeiling.source)
 

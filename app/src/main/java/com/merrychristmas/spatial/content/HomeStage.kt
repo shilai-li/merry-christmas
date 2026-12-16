@@ -39,6 +39,7 @@ import com.merrychristmas.spatial.scene.GlbSpatialAssetRenderer
 import com.merrychristmas.spatial.spatial.PICO_SPATIAL_DATA_PERMISSION
 import com.merrychristmas.spatial.spatial.PicoPlaneTracker
 import com.merrychristmas.spatial.spatial.TwoHandGestureDetector
+import com.merrychristmas.spatial.spatial.Vec3
 import com.merrychristmas.spatial.ui.ControlPanelStateHolder
 import com.merrychristmas.spatial.ui.RitualControlCallbacks
 import com.pico.spatial.core.ecs.AttachmentPanelComponent
@@ -60,6 +61,7 @@ import com.pico.spatial.ui.foundation.gesture.detectSpatialDragGesture
 import com.pico.spatial.ui.foundation.gesture.detectSpatialTapGesture
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -104,8 +106,10 @@ fun HomeStage() {
     val handProvider = remember { HandTrackingProvider() }
     val controllerProvider = remember { ControllerTrackingProvider() }
 
-    // Thread-safe non-Compose holder for high-frequency HMD head Y updates
-    val latestHeadYRef = remember { AtomicReference(CeilingPlacement.DEFAULT_HEAD_Y_METERS) }
+    // Thread-safe non-Compose holder for high-frequency HMD head pose updates
+    val latestHeadPoseRef = remember {
+        AtomicReference(Vec3(0f, CeilingPlacement.DEFAULT_HEAD_Y_METERS, 0f))
+    }
     var hudHidden by remember { mutableStateOf(false) }
     var permissionGranted by remember {
         mutableStateOf(
@@ -117,15 +121,9 @@ fun HomeStage() {
     val planeTracker = remember(scope) {
         PicoPlaneTracker(
             scope = scope,
-            headYProvider = { latestHeadYRef.get() },
+            headPoseProvider = { latestHeadPoseRef.get() },
             onSurfaceSnapshot = { snapshot ->
-                engine.updateDetectedPlanes(
-                    ceilingY = snapshot.ceilingY,
-                    ceilingSpanX = snapshot.ceilingSpanX,
-                    ceilingSpanZ = snapshot.ceilingSpanZ,
-                    floorY = snapshot.floorY,
-                    planeCount = snapshot.planeCount
-                )
+                engine.updateRoomSurfaceSnapshot(snapshot)
             }
         )
     }
@@ -167,7 +165,7 @@ fun HomeStage() {
     }
 
     // Register callbacks for the compact hideable Planar control panel
-    val controlCallbacks = remember(engine, soundEngine) {
+    val controlCallbacks = remember(engine, soundEngine, planeTracker) {
         object : RitualControlCallbacks {
             private fun publishNow() {
                 ControlPanelStateHolder.publish(engine.snapshotUiState())
@@ -190,6 +188,15 @@ fun HomeStage() {
 
             override fun onCeilingHeightOverrideChanged(heightMeters: Float) {
                 engine.setManualCeilingHeightOverride(heightMeters)
+                publishNow()
+            }
+
+            override fun onRefreshRoomCapture() {
+                engine.setManualCeilingHeightOverride(null)
+                engine.reanchorTreeToUser()
+                if (permissionGranted) {
+                    planeTracker.refresh()
+                }
                 publishNow()
             }
 
@@ -299,10 +306,18 @@ fun HomeStage() {
 
         val hmdJob = scope.launch(Dispatchers.Default) {
             hmdProvider.dataFlow.collect { data ->
-                val y = data.hmdPose.position.y
-                if (y > 0.4f && y < 2.6f) {
-                    latestHeadYRef.set(y)
-                    engine.updateHeadHeight(y)
+                val p = data.hmdPose.position
+                if (p.x.isFinite() && p.y.isFinite() && p.z.isFinite() &&
+                    abs(p.y) < RitualEngine.MAX_VALID_STAGE_COORD_METERS
+                ) {
+                    val headVec = Vec3(p.x, p.y, p.z)
+                    latestHeadPoseRef.set(headVec)
+                    val fwd = data.hmdPose.rotation.rotateVector(Vector3(0f, 0f, -1f))
+                    val horizLen = hypot(fwd.x, fwd.z)
+                    val fwdX = if (horizLen > 0.15f) fwd.x / horizLen else null
+                    val fwdZ = if (horizLen > 0.15f) fwd.z / horizLen else null
+                    engine.updateHeadPose(p.x, p.y, p.z, fwdX, fwdZ)
+                    planeTracker.onHeadPoseUpdated(headVec)
                 }
             }
         }
@@ -317,7 +332,7 @@ fun HomeStage() {
                     val pinchBoost = (data.leftPinch?.pinchValue ?: 0f) > 0.55f ||
                         (data.rightPinch?.pinchValue ?: 0f) > 0.55f
                     val gesture = twoHandDetector.update(
-                        headY = latestHeadYRef.get(),
+                        headY = latestHeadPoseRef.get().y,
                         leftX = leftPalm.x,
                         leftY = leftPalm.y,
                         leftZ = leftPalm.z,
@@ -342,7 +357,7 @@ fun HomeStage() {
                 val leftPos = data.left?.position?.takeIf { it != Vector3.ZERO }
                 val rightPos = data.right?.position?.takeIf { it != Vector3.ZERO }
                 val gesture = twoHandDetector.update(
-                    headY = latestHeadYRef.get(),
+                    headY = latestHeadPoseRef.get().y,
                     leftX = leftPos?.x,
                     leftY = leftPos?.y,
                     leftZ = leftPos?.z,
@@ -392,6 +407,9 @@ fun HomeStage() {
         var lastPublishedSky: SkyTheme? = null
         var lastPublishedTree: TreeTheme? = null
         var lastPublishedCeilingCm = -1
+        var lastPublishedCeilingWidthCm = -1
+        var lastPublishedCeilingDepthCm = -1
+        var lastPublishedFloorCm = -1
         var lastPublishedDistCm = -1
         var lastPublishedCeilingSource: SurfaceSource? = null
         var lastPublishedFloorSource: SurfaceSource? = null
@@ -432,7 +450,10 @@ fun HomeStage() {
             val openPct = (snap.ceilingOpenProgress * 100f).roundToInt()
             val growthPct = (snap.treeGrowthProgress * 100f).roundToInt()
             val ceilingCm = (snap.ceilingPlacement.heightMeters * 100f).roundToInt()
-            val distCm = (abs(snap.floorPlacement.zMeters) * 100f).roundToInt()
+            val ceilingWidthCm = (snap.ceilingPlacement.widthMeters * 100f).roundToInt()
+            val ceilingDepthCm = (snap.ceilingPlacement.depthMeters * 100f).roundToInt()
+            val floorCm = (snap.floorPlacement.yMeters * 100f).roundToInt()
+            val distCm = (snap.treeDistanceMeters * 100f).roundToInt()
 
             if (openPct != lastPublishedOpenPct ||
                 growthPct != lastPublishedGrowthPct ||
@@ -440,6 +461,9 @@ fun HomeStage() {
                 snap.skyTheme != lastPublishedSky ||
                 snap.treeTheme != lastPublishedTree ||
                 ceilingCm != lastPublishedCeilingCm ||
+                ceilingWidthCm != lastPublishedCeilingWidthCm ||
+                ceilingDepthCm != lastPublishedCeilingDepthCm ||
+                floorCm != lastPublishedFloorCm ||
                 distCm != lastPublishedDistCm ||
                 snap.ceilingPlacement.source != lastPublishedCeilingSource ||
                 snap.floorPlacement.source != lastPublishedFloorSource ||
@@ -457,6 +481,9 @@ fun HomeStage() {
                 lastPublishedSky = snap.skyTheme
                 lastPublishedTree = snap.treeTheme
                 lastPublishedCeilingCm = ceilingCm
+                lastPublishedCeilingWidthCm = ceilingWidthCm
+                lastPublishedCeilingDepthCm = ceilingDepthCm
+                lastPublishedFloorCm = floorCm
                 lastPublishedDistCm = distCm
                 lastPublishedCeilingSource = snap.ceilingPlacement.source
                 lastPublishedFloorSource = snap.floorPlacement.source

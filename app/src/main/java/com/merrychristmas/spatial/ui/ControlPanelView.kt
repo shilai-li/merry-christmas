@@ -38,7 +38,6 @@ import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.ToggleButton
 import com.pico.spatial.ui.design.ToggleButtonDefaults
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val GlassCardBg = Color(0xCC0D1322)
@@ -262,31 +261,67 @@ fun ControlPanelContent(
             }
         }
 
-        // Section 4: Room Surface Fallback & Atmosphere
-        val surfaceTag = if (state.ceilingPlacement.source == SurfaceSource.PLANE_TRACKING) {
-            "Plane Lock"
-        } else {
-            "Fallback"
+        // Section 4: Room Capture Alignment & Atmosphere
+        val surfaceTag = when (state.ceilingPlacement.source) {
+            SurfaceSource.ROOM_CAPTURE_CEILING -> "Room Capture"
+            SurfaceSource.ROOM_CAPTURE_WALLS -> "Room Walls"
+            SurfaceSource.ROOM_CAPTURE_MESH -> "Room Mesh"
+            SurfaceSource.PLANE_TRACKING -> "Plane Lock"
+            SurfaceSource.MANUAL_FALLBACK -> "Manual"
         }
+        val roomSpanText = String.format(
+            Locale.US,
+            "%.1f×%.1f m",
+            state.ceilingPlacement.widthMeters,
+            state.ceilingPlacement.depthMeters
+        )
+        val floorY = state.floorPlacement.yMeters
+        val ceilingY = state.ceilingPlacement.heightMeters
+        val ceilingClearanceAboveFloor = (ceilingY - floorY).coerceAtLeast(0.50f)
+        val ceilingSliderMin = minOf(floorY + 1.85f, ceilingY - 0.15f)
+        val ceilingSliderMax = maxOf(floorY + 4.80f, ceilingY + 0.35f)
         SectionBlock(
             title = "4. Room & Atmosphere",
-            badge = "$surfaceTag · ${formatMeters(state.ceilingPlacement.heightMeters)}"
+            badge = "$surfaceTag · $roomSpanText · ${formatMeters(ceilingClearanceAboveFloor)}"
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    modifier = Modifier.weight(1f),
+                    onClick = { callbacks?.onRefreshRoomCapture() },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF1F425E),
+                        contentColor = TextPrimary
+                    )
+                ) {
+                    Text(
+                        text = if (state.ceilingPlacement.source == SurfaceSource.MANUAL_FALLBACK) {
+                            "Snap to Room Capture"
+                        } else {
+                            "Refresh Room Capture"
+                        },
+                        fontSize = 12.sp
+                    )
+                }
+            }
             LabeledMetricSlider(
-                label = "Ceiling Height",
-                valueText = formatMeters(state.ceilingPlacement.heightMeters),
-                value = state.ceilingPlacement.heightMeters,
-                valueRange = CeilingPlacement.MIN_CEILING_HEIGHT_METERS..CeilingPlacement.MAX_CEILING_HEIGHT_METERS,
+                label = "Ceiling Height (Fine-Tune)",
+                valueText = formatMeters(ceilingClearanceAboveFloor),
+                value = ceilingY.coerceIn(ceilingSliderMin, ceilingSliderMax),
+                valueRange = ceilingSliderMin..ceilingSliderMax,
                 onValueChange = { callbacks?.onCeilingHeightOverrideChanged(it) }
             )
-            val treeDist = abs(state.floorPlacement.zMeters)
+            val treeDist = state.treeDistanceMeters.coerceIn(
+                FloorPlacement.MIN_TREE_DISTANCE_METERS,
+                FloorPlacement.MAX_TREE_DISTANCE_METERS
+            )
             LabeledMetricSlider(
                 label = "Tree Distance",
                 valueText = formatMeters(treeDist),
-                value = treeDist.coerceIn(
-                    FloorPlacement.MIN_TREE_DISTANCE_METERS,
-                    FloorPlacement.MAX_TREE_DISTANCE_METERS
-                ),
+                value = treeDist,
                 valueRange = FloorPlacement.MIN_TREE_DISTANCE_METERS..FloorPlacement.MAX_TREE_DISTANCE_METERS,
                 onValueChange = { callbacks?.onTreeDistanceChanged(it) }
             )

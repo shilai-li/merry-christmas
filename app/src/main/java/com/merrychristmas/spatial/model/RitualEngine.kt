@@ -1,10 +1,14 @@
 package com.merrychristmas.spatial.model
 
 import com.merrychristmas.spatial.spatial.DefaultRoomSurfaceProvider
+import com.merrychristmas.spatial.spatial.DetectedCeilingEstimate
+import com.merrychristmas.spatial.spatial.DetectedFloorEstimate
 import com.merrychristmas.spatial.spatial.RoomSurfaceProvider
+import com.merrychristmas.spatial.spatial.RoomSurfaceSnapshot
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.pow
 import kotlin.math.sin
 
@@ -104,16 +108,23 @@ class RitualEngine(
     var detectedPlaneCount: Int = 0
         private set
 
+    private var headX: Float = 0f
     private var headY: Float = CeilingPlacement.DEFAULT_HEAD_Y_METERS
-    private var detectedCeilingY: Float? = null
-    private var detectedCeilingSpanX: Float? = null
-    private var detectedCeilingSpanZ: Float? = null
+    private var headZ: Float = 0f
+    private var headForwardX: Float = 0f
+    private var headForwardZ: Float = -1f
+    private var hasReceivedHeadPose: Boolean = false
+    private var detectedCeiling: DetectedCeilingEstimate? = null
     private var manualCeilingHeightOverride: Float? = null
 
-    private var detectedFloorY: Float? = null
+    private var detectedFloor: DetectedFloorEstimate? = null
     private var manualFloorOffsetY: Float? = null
-    private var targetTreeX: Float = 0f
-    private var targetTreeZ: Float = FloorPlacement.DEFAULT_TREE_DISTANCE_Z_METERS
+    private var treeAnchorOriginX: Float = 0f
+    private var treeAnchorOriginZ: Float = 0f
+    private var treeAnchorForwardX: Float = 0f
+    private var treeAnchorForwardZ: Float = -1f
+    private var treeDistanceMeters: Float = abs(FloorPlacement.DEFAULT_TREE_DISTANCE_Z_METERS)
+    private var manualTreePositionOverride: Pair<Float, Float>? = null
 
     private var sealBrokenEmitted: Boolean = false
     private var trunkCueEmitted: Boolean = false
@@ -301,53 +312,136 @@ class RitualEngine(
     }
 
     fun updateHeadHeight(newHeadY: Float) = synchronized(lock) {
-        if (!newHeadY.isFinite() || newHeadY < 0.4f || newHeadY > 2.6f) return@synchronized
+        if (!newHeadY.isFinite() || abs(newHeadY) > MAX_VALID_STAGE_COORD_METERS) return@synchronized
         headY = newHeadY
         recomputePlacementsLocked()
     }
 
+    /**
+     * Updates the user's Stage-space HMD position (any floor/story height) and optional horizontal
+     * forward direction `(forwardX, forwardZ)`.
+     *
+     * Anchors the default tree landing spot in front of the user inside the current room before
+     * the Act 2 star descent begins (or whenever the user walks into a new room/story in Act 1).
+     */
+    fun updateHeadPose(
+        newHeadX: Float,
+        newHeadY: Float,
+        newHeadZ: Float,
+        forwardX: Float? = null,
+        forwardZ: Float? = null
+    ) = synchronized(lock) {
+        if (!newHeadX.isFinite() || !newHeadY.isFinite() || !newHeadZ.isFinite()) return@synchronized
+        if (abs(newHeadY) > MAX_VALID_STAGE_COORD_METERS) return@synchronized
+
+        val prevHeadY = headY
+        headX = newHeadX
+        headY = newHeadY
+        headZ = newHeadZ
+
+        if (forwardX != null && forwardZ != null && forwardX.isFinite() && forwardZ.isFinite()) {
+            val len = hypot(forwardX, forwardZ)
+            if (len > 0.15f) {
+                headForwardX = forwardX / len
+                headForwardZ = forwardZ / len
+            }
+        }
+
+        val movedToDifferentRoom = hypot(headX - treeAnchorOriginX, headZ - treeAnchorOriginZ) > 2.20f ||
+            abs(headY - prevHeadY) > 1.20f
+        val shouldSyncTreeAnchor = manualTreePositionOverride == null && (
+            !hasReceivedHeadPose ||
+                (act == RitualAct.ACT1_CEILING_SKY && (ceilingOpen < 0.08f || movedToDifferentRoom))
+            )
+
+        hasReceivedHeadPose = true
+        if (shouldSyncTreeAnchor) {
+            treeAnchorOriginX = headX
+            treeAnchorOriginZ = headZ
+            treeAnchorForwardX = headForwardX
+            treeAnchorForwardZ = headForwardZ
+        }
+        recomputePlacementsLocked()
+    }
+
+    /** Re-anchors the tree landing spot in front of the user's current HMD position & facing. */
+    fun reanchorTreeToUser() = synchronized(lock) {
+        manualTreePositionOverride = null
+        treeAnchorOriginX = headX
+        treeAnchorOriginZ = headZ
+        treeAnchorForwardX = headForwardX
+        treeAnchorForwardZ = headForwardZ
+        recomputePlacementsLocked()
+    }
+
+    /**
+     * Updates engine placements from a full PICO OS 6 Room Capture snapshot (exact 3D ceiling
+     * center, height, yaw, room span, and floor/table elevation).
+     */
+    fun updateRoomSurfaceSnapshot(snapshot: RoomSurfaceSnapshot) = synchronized(lock) {
+        detectedCeiling = snapshot.ceiling
+        detectedFloor = snapshot.floor
+        detectedPlaneCount = snapshot.planeCount.coerceAtLeast(0)
+        recomputePlacementsLocked()
+    }
+
+    /**
+     * Convenience overload preserved for backward compatibility and focused unit tests.
+     */
     fun updateDetectedPlanes(
         ceilingY: Float?,
         ceilingSpanX: Float?,
         ceilingSpanZ: Float?,
         floorY: Float?,
-        planeCount: Int
+        planeCount: Int,
+        ceilingCenterX: Float = 0f,
+        ceilingCenterZ: Float = 0f,
+        ceilingYawDegrees: Float = 0f,
+        ceilingSource: SurfaceSource = SurfaceSource.ROOM_CAPTURE_CEILING,
+        floorSource: SurfaceSource = SurfaceSource.ROOM_CAPTURE_CEILING
     ) = synchronized(lock) {
-        detectedCeilingY = ceilingY
-        detectedCeilingSpanX = ceilingSpanX
-        detectedCeilingSpanZ = ceilingSpanZ
-        detectedFloorY = floorY
+        detectedCeiling = ceilingY?.let { y ->
+            DetectedCeilingEstimate(
+                centerXMeters = ceilingCenterX,
+                heightMeters = y,
+                centerZMeters = ceilingCenterZ,
+                yawDegrees = ceilingYawDegrees,
+                widthMeters = ceilingSpanX ?: CeilingPlacement.DEFAULT_ROOM_SPAN_METERS,
+                depthMeters = ceilingSpanZ ?: CeilingPlacement.DEFAULT_ROOM_SPAN_METERS,
+                source = ceilingSource
+            )
+        }
+        detectedFloor = floorY?.let { y ->
+            DetectedFloorEstimate(yMeters = y, source = floorSource)
+        }
         detectedPlaneCount = planeCount.coerceAtLeast(0)
         recomputePlacementsLocked()
     }
 
     fun setManualCeilingHeightOverride(heightMeters: Float?) = synchronized(lock) {
         manualCeilingHeightOverride = heightMeters?.coerceIn(
-            CeilingPlacement.MIN_CEILING_HEIGHT_METERS,
-            CeilingPlacement.MAX_CEILING_HEIGHT_METERS
+            CeilingPlacement.minHeightForHead(headY),
+            CeilingPlacement.maxHeightForHead(headY)
         )
         recomputePlacementsLocked()
     }
 
     fun setManualTreeDistance(distanceMeters: Float) = synchronized(lock) {
-        val clamped = distanceMeters.coerceIn(
+        manualTreePositionOverride = null
+        treeDistanceMeters = distanceMeters.coerceIn(
             FloorPlacement.MIN_TREE_DISTANCE_METERS,
             FloorPlacement.MAX_TREE_DISTANCE_METERS
         )
-        targetTreeZ = -clamped
         recomputePlacementsLocked()
     }
 
     fun setManualTreePosition(xMeters: Float, yMeters: Float?, zMeters: Float) = synchronized(lock) {
-        targetTreeX = xMeters.coerceIn(-2.2f, 2.2f)
-        targetTreeZ = zMeters.coerceIn(
-            -FloorPlacement.MAX_TREE_DISTANCE_METERS,
-            -FloorPlacement.MIN_TREE_DISTANCE_METERS
-        )
-        if (yMeters != null) {
+        if (!xMeters.isFinite() || !zMeters.isFinite()) return@synchronized
+        manualTreePositionOverride = xMeters to zMeters
+        if (yMeters != null && yMeters.isFinite()) {
             manualFloorOffsetY = yMeters.coerceIn(
-                FloorPlacement.MIN_FLOOR_Y_METERS,
-                FloorPlacement.MAX_FLOOR_Y_METERS
+                FloorPlacement.minFloorYForHead(headY),
+                FloorPlacement.maxFloorYForHead(headY)
             )
         }
         recomputePlacementsLocked()
@@ -364,6 +458,13 @@ class RitualEngine(
         snowFlurryIntensity = 0f
         sealBrokenEmitted = false
         resetBeatCuesLocked()
+        if (manualTreePositionOverride == null && hasReceivedHeadPose) {
+            treeAnchorOriginX = headX
+            treeAnchorOriginZ = headZ
+            treeAnchorForwardX = headForwardX
+            treeAnchorForwardZ = headForwardZ
+            recomputePlacementsLocked()
+        }
     }
 
     /**
@@ -445,6 +546,7 @@ class RitualEngine(
             activeBeat = resolveActiveBeat(treeGrowthProgress),
             ceilingPlacement = ceilingPlacement,
             floorPlacement = floorPlacement,
+            treeDistanceMeters = treeDistanceMeters,
             snowEnabled = snowEnabled,
             starlightShaftsEnabled = starlightShaftsEnabled,
             seamGuideVisible = seamGuideVisible,
@@ -457,32 +559,47 @@ class RitualEngine(
     }
 
     private fun recomputePlacementsLocked() {
-        val baseCeiling = surfaceProvider.resolveCeilingPlacement(
+        val resolvedCeiling = surfaceProvider.resolveCeilingPlacement(
             headY = headY,
-            detectedCeilingY = detectedCeilingY,
-            manualOverrideHeight = manualCeilingHeightOverride
+            detectedCeiling = detectedCeiling,
+            manualOverrideHeight = manualCeilingHeightOverride,
+            headX = headX,
+            headZ = headZ
         )
-        val spanX = (detectedCeilingSpanX ?: CeilingPlacement.DEFAULT_ROOM_SPAN_METERS)
-            .coerceIn(CeilingPlacement.MIN_ROOM_SPAN_METERS, CeilingPlacement.MAX_ROOM_SPAN_METERS)
-        val spanZ = (detectedCeilingSpanZ ?: CeilingPlacement.DEFAULT_ROOM_SPAN_METERS)
-            .coerceIn(CeilingPlacement.MIN_ROOM_SPAN_METERS, CeilingPlacement.MAX_ROOM_SPAN_METERS)
+        ceilingPlacement = resolvedCeiling
 
-        ceilingPlacement = baseCeiling.copy(
-            widthMeters = spanX,
-            depthMeters = spanZ
-        )
-
-        val resolvedFloor = surfaceProvider.resolveFloorPlacement(
-            headY = headY,
-            detectedFloorY = manualFloorOffsetY ?: detectedFloorY,
-            manualTargetX = targetTreeX,
-            manualTargetZ = targetTreeZ
-        )
-        floorPlacement = if (manualFloorOffsetY != null) {
-            resolvedFloor.copy(source = SurfaceSource.MANUAL_FALLBACK)
+        val effectiveFloor = if (manualFloorOffsetY != null) {
+            DetectedFloorEstimate(
+                yMeters = manualFloorOffsetY!!,
+                source = SurfaceSource.MANUAL_FALLBACK
+            )
         } else {
-            resolvedFloor
+            detectedFloor
         }
+
+        val (resolvedTreeX, resolvedTreeZ) = if (manualTreePositionOverride != null) {
+            manualTreePositionOverride!!
+        } else {
+            val rawX = treeAnchorOriginX + treeAnchorForwardX * treeDistanceMeters
+            val rawZ = treeAnchorOriginZ + treeAnchorForwardZ * treeDistanceMeters
+            if (detectedCeiling != null && hasReceivedHeadPose) {
+                DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+                    x = rawX,
+                    z = rawZ,
+                    ceiling = resolvedCeiling,
+                    wallMarginMeters = 0.55f
+                )
+            } else {
+                rawX to rawZ
+            }
+        }
+
+        floorPlacement = surfaceProvider.resolveFloorPlacement(
+            headY = headY,
+            detectedFloor = effectiveFloor,
+            manualTargetX = resolvedTreeX,
+            manualTargetZ = resolvedTreeZ
+        )
     }
 
     private fun resetBeatCuesLocked() {
@@ -524,6 +641,7 @@ class RitualEngine(
 
     companion object {
         const val MAX_DT_SECONDS: Float = 0.05f
+        const val MAX_VALID_STAGE_COORD_METERS: Float = 50f
         const val SPRING_STIFFNESS: Float = 38f
         const val SPRING_DAMPING: Float = 10.5f
 
