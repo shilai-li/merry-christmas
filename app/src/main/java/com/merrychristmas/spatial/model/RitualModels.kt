@@ -1,0 +1,255 @@
+package com.merrychristmas.spatial.model
+
+/**
+ * High-level progression of the 3-Act Mixed Reality Christmas ritual loop.
+ */
+enum class RitualAct {
+    /** Act 1: Glowing seam across the room ceiling; user slides the ceiling panels apart wall-to-wall. */
+    ACT1_CEILING_SKY,
+
+    /** Act 2: Starlight beams spill into the room, first snow falls, and the star-seed descends. */
+    ACT2_STAR_DESCENT,
+
+    /** Act 3: Stylized Christmas tree sprouts in staged beats and becomes replayably interactive. */
+    ACT3_TREE_BLOOM
+}
+
+/**
+ * RGBA tint in normalized linear/sRGB [0..1] channels, independent of Android/SDK math classes
+ * so pure JVM unit tests can verify palette transitions cleanly.
+ */
+data class RgbColor(
+    val r: Float,
+    val g: Float,
+    val b: Float,
+    val a: Float = 1f
+)
+
+/**
+ * Selectable winter night sky moods visible through the opened ceiling.
+ */
+enum class SkyTheme(
+    val displayName: String,
+    val subtitle: String,
+    val zenithColor: RgbColor,
+    val horizonColor: RgbColor,
+    val auroraPrimary: RgbColor,
+    val auroraSecondary: RgbColor,
+    val starlightShaftColor: RgbColor,
+    val auroraVisibility: Float
+) {
+    NORDIC_EMERALD_AURORA(
+        displayName = "Nordic Emerald Aurora",
+        subtitle = "Emerald curtains, violet crown & dense starfield",
+        zenithColor = RgbColor(0.03f, 0.06f, 0.16f),
+        horizonColor = RgbColor(0.06f, 0.16f, 0.25f),
+        auroraPrimary = RgbColor(0.22f, 0.94f, 0.68f, 0.85f),
+        auroraSecondary = RgbColor(0.52f, 0.34f, 0.98f, 0.62f),
+        starlightShaftColor = RgbColor(0.62f, 0.95f, 0.88f, 0.52f),
+        auroraVisibility = 1.0f
+    ),
+    CHRISTMAS_STARLIGHT_VEIL(
+        displayName = "Christmas Starlight Veil",
+        subtitle = "Emerald-rose aurora ribbons & warm gold stars",
+        zenithColor = RgbColor(0.06f, 0.06f, 0.17f),
+        horizonColor = RgbColor(0.18f, 0.10f, 0.22f),
+        auroraPrimary = RgbColor(0.28f, 0.88f, 0.62f, 0.78f),
+        auroraSecondary = RgbColor(0.95f, 0.42f, 0.64f, 0.68f),
+        starlightShaftColor = RgbColor(0.98f, 0.86f, 0.56f, 0.56f),
+        auroraVisibility = 0.95f
+    ),
+    SILENT_MIDNIGHT_CLEAR(
+        displayName = "Silent Midnight Clear",
+        subtitle = "Deep sapphire zenith, silver moon & crisp Milky Way",
+        zenithColor = RgbColor(0.02f, 0.04f, 0.12f),
+        horizonColor = RgbColor(0.08f, 0.15f, 0.30f),
+        auroraPrimary = RgbColor(0.42f, 0.70f, 1.00f, 0.45f),
+        auroraSecondary = RgbColor(0.84f, 0.93f, 1.00f, 0.38f),
+        starlightShaftColor = RgbColor(0.76f, 0.88f, 1.00f, 0.50f),
+        auroraVisibility = 0.36f
+    );
+
+    fun next(): SkyTheme {
+        val all = entries
+        return all[(ordinal + 1) % all.size]
+    }
+}
+
+/**
+ * Selectable Christmas tree lighting themes in Act 3.
+ */
+enum class TreeTheme(
+    val displayName: String,
+    val primaryLightColor: RgbColor,
+    val secondaryLightColor: RgbColor,
+    val topperGlowColor: RgbColor,
+    val auraColor: RgbColor
+) {
+    WARM_CLASSIC_GOLD(
+        displayName = "Warm Classic Gold",
+        primaryLightColor = RgbColor(1.00f, 0.82f, 0.44f),
+        secondaryLightColor = RgbColor(1.00f, 0.48f, 0.30f),
+        topperGlowColor = RgbColor(1.00f, 0.88f, 0.52f),
+        auraColor = RgbColor(1.00f, 0.86f, 0.50f, 0.92f)
+    ),
+    NORDIC_AURORA_GLOW(
+        displayName = "Nordic Aurora Glow",
+        primaryLightColor = RgbColor(0.32f, 0.96f, 0.76f),
+        secondaryLightColor = RgbColor(0.56f, 0.68f, 1.00f),
+        topperGlowColor = RgbColor(0.74f, 1.00f, 0.92f),
+        auraColor = RgbColor(0.40f, 0.95f, 0.82f, 0.92f)
+    ),
+    FESTIVE_CANDY_ROSE(
+        displayName = "Festive Candy-Rose",
+        primaryLightColor = RgbColor(1.00f, 0.42f, 0.64f),
+        secondaryLightColor = RgbColor(1.00f, 0.86f, 0.58f),
+        topperGlowColor = RgbColor(1.00f, 0.72f, 0.82f),
+        auraColor = RgbColor(1.00f, 0.52f, 0.72f, 0.92f)
+    );
+
+    fun next(): TreeTheme {
+        val all = entries
+        return all[(ordinal + 1) % all.size]
+    }
+}
+
+/**
+ * Staged beats during Act 3 Christmas tree growth.
+ */
+enum class TreeGrowthBeat {
+    SEED_IMPACT,
+    TRUNK_RISE,
+    FOLIAGE_TIERS_UNFOLD,
+    ORNAMENTS_AND_LIGHTS,
+    TOPPER_STAR_ILLUMINATE
+}
+
+/**
+ * Discrete audio cues emitted by [RitualEngine] on state transitions and interactions.
+ */
+enum class RitualAudioCue {
+    SEAL_BREAK,
+    SKY_THEME_CHIME,
+    STAR_DESCENT_START,
+    STAR_LANDED,
+    TRUNK_SPROUT,
+    TIER_UNFOLD,
+    ORNAMENTS_SPARKLE,
+    TOPPER_FINALE,
+    TREE_THEME_CHIME,
+    SNOW_FLURRY_WHOOSH
+}
+
+/**
+ * Source of a real-world ceiling or floor surface estimate.
+ */
+enum class SurfaceSource {
+    PLANE_TRACKING,
+    MANUAL_FALLBACK
+}
+
+/**
+ * Metric ceiling geometry specification in Stage world coordinates (meters, Y-up).
+ */
+data class CeilingPlacement(
+    val heightMeters: Float = DEFAULT_CEILING_HEIGHT_METERS,
+    val widthMeters: Float = DEFAULT_ROOM_SPAN_METERS,
+    val depthMeters: Float = DEFAULT_ROOM_SPAN_METERS,
+    val rimThicknessMeters: Float = DEFAULT_RIM_THICKNESS_METERS,
+    val source: SurfaceSource = SurfaceSource.MANUAL_FALLBACK
+) {
+    companion object {
+        const val DEFAULT_HEAD_Y_METERS: Float = 1.55f
+        const val DEFAULT_CEILING_OFFSET_ABOVE_HEAD_METERS: Float = 1.20f
+        const val DEFAULT_CEILING_HEIGHT_METERS: Float =
+            DEFAULT_HEAD_Y_METERS + DEFAULT_CEILING_OFFSET_ABOVE_HEAD_METERS
+        const val MIN_CEILING_HEIGHT_METERS: Float = 2.20f
+        const val MAX_CEILING_HEIGHT_METERS: Float = 3.60f
+        const val DEFAULT_ROOM_SPAN_METERS: Float = 5.60f
+        const val MIN_ROOM_SPAN_METERS: Float = 3.60f
+        const val MAX_ROOM_SPAN_METERS: Float = 8.40f
+        const val DEFAULT_RIM_THICKNESS_METERS: Float = 0.20f
+    }
+}
+
+/**
+ * Metric floor / table landing position for the descending star-seed and growing tree.
+ */
+data class FloorPlacement(
+    val xMeters: Float = 0f,
+    val yMeters: Float = DEFAULT_FLOOR_Y_METERS,
+    val zMeters: Float = DEFAULT_TREE_DISTANCE_Z_METERS,
+    val source: SurfaceSource = SurfaceSource.MANUAL_FALLBACK
+) {
+    companion object {
+        const val DEFAULT_FLOOR_OFFSET_BELOW_HEAD_METERS: Float = 1.45f
+        const val DEFAULT_FLOOR_Y_METERS: Float = 0.0f
+        const val DEFAULT_TREE_DISTANCE_Z_METERS: Float = -1.85f
+        const val MIN_TREE_DISTANCE_METERS: Float = 1.10f
+        const val MAX_TREE_DISTANCE_METERS: Float = 3.20f
+        const val MIN_FLOOR_Y_METERS: Float = -0.35f
+        const val MAX_FLOOR_Y_METERS: Float = 1.25f
+    }
+}
+
+/**
+ * Evaluated spring-eased scale & spin values for every part of the growing Christmas tree in Act 3.
+ */
+data class TreeGrowthSnapshot(
+    val activeBeat: TreeGrowthBeat,
+    val seedImpactRingProgress: Float,
+    val trunkScale: Float,
+    val tier1Scale: Float,
+    val tier2Scale: Float,
+    val tier3Scale: Float,
+    val tier4Scale: Float,
+    val tier1TwistDegrees: Float,
+    val tier2TwistDegrees: Float,
+    val tier3TwistDegrees: Float,
+    val tier4TwistDegrees: Float,
+    val ornamentsScale: Float,
+    val topperScale: Float,
+    val lightsIntensity: Float
+) {
+    val tierScales: List<Float>
+        get() = listOf(tier1Scale, tier2Scale, tier3Scale, tier4Scale)
+
+    val tierTwists: List<Float>
+        get() = listOf(tier1TwistDegrees, tier2TwistDegrees, tier3TwistDegrees, tier4TwistDegrees)
+}
+
+/**
+ * Evaluated 3D pose of the descending star-seed during Act 2.
+ */
+data class StarDescentPose(
+    val visible: Boolean,
+    val xMeters: Float,
+    val yMeters: Float,
+    val zMeters: Float,
+    val scale: Float,
+    val yawDegrees: Float,
+    val glowIntensity: Float
+)
+
+/**
+ * Immutable UI / scene state snapshot shared across Stage, scene systems, and the Planar control panel.
+ */
+data class RitualUiState(
+    val act: RitualAct = RitualAct.ACT1_CEILING_SKY,
+    val ceilingOpenProgress: Float = 0f,
+    val skyTheme: SkyTheme = SkyTheme.NORDIC_EMERALD_AURORA,
+    val treeTheme: TreeTheme = TreeTheme.WARM_CLASSIC_GOLD,
+    val treeGrowthProgress: Float = 0f,
+    val starDescentProgress: Float = 0f,
+    val activeBeat: TreeGrowthBeat = TreeGrowthBeat.SEED_IMPACT,
+    val ceilingPlacement: CeilingPlacement = CeilingPlacement(),
+    val floorPlacement: FloorPlacement = FloorPlacement(),
+    val snowEnabled: Boolean = true,
+    val starlightShaftsEnabled: Boolean = true,
+    val seamGuideVisible: Boolean = true,
+    val audioEnabled: Boolean = true,
+    val hudHidden: Boolean = false,
+    val snowFlurryIntensity: Float = 0f,
+    val spatialDataPermissionGranted: Boolean = false,
+    val detectedPlaneCount: Int = 0
+)

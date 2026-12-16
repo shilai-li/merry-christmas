@@ -1,0 +1,2438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Merry Christmas MR — Act 1: Ceiling Swipe &amp; Winter Sky Design</title>
+  <style>
+    :root {
+      --glass-bg: rgba(12, 16, 28, 0.62);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --glass-highlight: rgba(255, 240, 210, 0.16);
+      --text-primary: rgba(248, 250, 255, 0.95);
+      --text-secondary: rgba(205, 218, 238, 0.74);
+      --accent-gold: #f5d38c;
+      --accent-aurora: #63f0c8;
+      --accent-rose: #f38eb5;
+      --radius-lg: 20px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+      --font-sans: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070a12;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      touch-action: none;
+    }
+
+    #stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    canvas#gl-canvas,
+    canvas#overlay-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    canvas#overlay-canvas {
+      pointer-events: none;
+    }
+
+    /* Subtle headset FOV vignette */
+    .mr-vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(
+        ellipse 82% 80% at 50% 50%,
+        rgba(0, 0, 0, 0) 58%,
+        rgba(3, 6, 14, 0.42) 100%
+      );
+    }
+
+    /* Top Header Pill */
+    .top-bar {
+      position: absolute;
+      top: 18px;
+      left: 20px;
+      right: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 20;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .top-bar > * {
+      pointer-events: auto;
+    }
+
+    .brand-pill {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      border-radius: var(--radius-pill);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.32);
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #fff6d9, var(--accent-aurora));
+      box-shadow: 0 0 12px var(--accent-aurora);
+      animation: pulseDot 2.8s ease-in-out infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.25); opacity: 1; }
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .brand-title {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: var(--text-primary);
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      letter-spacing: 0.01em;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      appearance: none;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      color: var(--text-primary);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      border-radius: var(--radius-pill);
+      padding: 9px 14px;
+      font-size: 12px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.26);
+    }
+
+    .pill-btn:hover {
+      background: rgba(24, 32, 54, 0.78);
+      border-color: rgba(255, 255, 255, 0.26);
+    }
+
+    .pill-btn:active {
+      transform: scale(0.97);
+    }
+
+    .pill-btn.active {
+      border-color: rgba(99, 240, 200, 0.52);
+      background: rgba(22, 54, 58, 0.68);
+      color: #dffef5;
+    }
+
+    .status-badge {
+      padding: 8px 13px;
+      border-radius: var(--radius-pill);
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(18px);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent-gold);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-bar-mini {
+      width: 54px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+
+    .status-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent-gold), var(--accent-aurora));
+      transition: width 0.08s linear;
+    }
+
+    /* Right Design Panel (Compact PICO Planar-style HUD) */
+    .design-panel {
+      position: absolute;
+      top: 68px;
+      right: 18px;
+      width: 292px;
+      max-height: calc(100vh - 134px);
+      overflow-y: auto;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border-radius: var(--radius-lg);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.42);
+      z-index: 20;
+      transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .design-panel::-webkit-scrollbar {
+      width: 4px;
+    }
+    .design-panel::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 4px;
+    }
+
+    body.hud-hidden .design-panel {
+      opacity: 0;
+      transform: translateX(28px);
+      pointer-events: none;
+    }
+
+    body.hud-hidden .bottom-dock {
+      opacity: 0;
+      transform: translate(-50%, 24px);
+      pointer-events: none;
+    }
+
+    .section-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .section-block {
+      padding-bottom: 9px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .section-block:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .mini-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-primary);
+      border-radius: 10px;
+      padding: 8px 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .mini-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .mini-btn.primary {
+      background: linear-gradient(135deg, rgba(245, 211, 140, 0.24), rgba(99, 240, 200, 0.22));
+      border-color: rgba(245, 211, 140, 0.45);
+      color: #fff9ec;
+    }
+
+    .mini-btn.active {
+      background: rgba(99, 240, 200, 0.2);
+      border-color: rgba(99, 240, 200, 0.55);
+      color: #dcfff5;
+    }
+
+    .theme-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+
+    .theme-card {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 11px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      color: var(--text-primary);
+      font-family: inherit;
+      transition: all 0.2s ease;
+    }
+
+    .theme-card:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .theme-card.active {
+      border-color: rgba(99, 240, 200, 0.55);
+      background: rgba(99, 240, 200, 0.12);
+    }
+
+    .swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .swatch-nordic {
+      background: linear-gradient(135deg, #0b1838 0%, #2fd8a8 55%, #7c5cff 100%);
+    }
+    .swatch-christmas {
+      background: linear-gradient(135deg, #101633 0%, #37d49f 48%, #e45d8b 85%, #f8d483 100%);
+    }
+    .swatch-midnight {
+      background: linear-gradient(135deg, #060b1d 0%, #4d8dff 55%, #d6ecff 100%);
+    }
+
+    .theme-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .theme-name {
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .theme-desc {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+
+    /* Sliders */
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 7px;
+    }
+    .control-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+    }
+
+    .control-label {
+      color: var(--text-primary);
+    }
+
+    .control-value {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent-gold);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid var(--accent-aurora);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.16);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 0;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .switch {
+      position: relative;
+      width: 36px;
+      height: 20px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      transition: background 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .switch.on {
+      background: rgba(99, 240, 200, 0.45);
+      border-color: rgba(99, 240, 200, 0.7);
+    }
+
+    .switch.on::after {
+      transform: translateX(16px);
+    }
+
+    .spec-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 11px;
+      padding: 9px 11px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      line-height: 1.55;
+      color: var(--text-secondary);
+    }
+
+    .spec-box strong {
+      color: var(--accent-aurora);
+      font-weight: 500;
+    }
+
+    /* Bottom Interaction Dock */
+    .bottom-dock {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(20px) saturate(150%);
+      -webkit-backdrop-filter: blur(20px) saturate(150%);
+      border-radius: var(--radius-pill);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
+      z-index: 20;
+      white-space: nowrap;
+      transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .dock-hint {
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-right: 6px;
+      border-right: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+    }
+
+    .cam-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .cam-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: var(--radius-pill);
+      padding: 6px 11px;
+      font-size: 11.5px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .cam-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .cam-btn.active {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+
+    .gesture-cta {
+      appearance: none;
+      border: 1px solid rgba(245, 211, 140, 0.45);
+      background: linear-gradient(135deg, rgba(245, 211, 140, 0.22), rgba(99, 240, 200, 0.2));
+      color: #fff8e8;
+      border-radius: var(--radius-pill);
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .gesture-cta:hover {
+      border-color: rgba(99, 240, 200, 0.72);
+      box-shadow: 0 0 18px rgba(99, 240, 200, 0.28);
+    }
+
+    #fallback-error {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: #090d18;
+      color: #fff;
+      padding: 32px;
+      text-align: center;
+      z-index: 100;
+    }
+
+    @media (max-width: 820px) {
+      .design-panel {
+        width: 268px;
+        right: 12px;
+        top: 68px;
+      }
+      .dock-hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="gl-canvas"></canvas>
+    <canvas id="overlay-canvas"></canvas>
+    <div class="mr-vignette"></div>
+
+    <div class="top-bar">
+      <div class="brand-pill">
+        <div class="brand-dot"></div>
+        <div class="brand-text">
+          <span class="brand-title">Merry Christmas MR · Act 1 Design</span>
+          <span class="brand-sub">At Home → Swipe Ceiling Panels Apart → Winter Aurora Sky</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <div class="status-badge" title="Ceiling skylight opening progress">
+          <span>SKY</span>
+          <div class="status-bar-mini"><div class="status-bar-fill" id="open-bar-fill"></div></div>
+          <span id="open-pct">0%</span>
+        </div>
+        <button class="pill-btn" id="btn-audio" title="Toggle spatial soundscape">
+          <span id="audio-icon">🔇</span><span>Audio</span>
+        </button>
+        <button class="pill-btn" id="btn-hud" title="Hide/Show controls (H)">
+          <span>Hide UI</span>
+        </button>
+      </div>
+    </div>
+
+    <aside class="design-panel" id="design-panel">
+      <div class="section-block">
+        <div class="section-label">
+          <span>1. Ceiling Gesture (平推开)</span>
+          <span id="panel-state-label" style="color: var(--accent-gold);">CLOSED</span>
+        </div>
+        <div class="action-grid">
+          <button class="mini-btn" id="btn-close">Close</button>
+          <button class="mini-btn" id="btn-half">Peek 45%</button>
+          <button class="mini-btn primary" id="btn-open">Slide Open</button>
+        </div>
+        <div class="control-row">
+          <div class="control-header">
+            <span class="control-label">Manual Slide Progress</span>
+            <span class="control-value" id="val-open">0%</span>
+          </div>
+          <input type="range" id="slider-open" min="0" max="1" step="0.002" value="0" />
+        </div>
+      </div>
+
+      <div class="section-block">
+        <div class="section-label"><span>2. Winter Sky Mood</span></div>
+        <div class="theme-grid" id="theme-grid">
+          <button class="theme-card active" data-theme="0">
+            <div class="swatch swatch-nordic"></div>
+            <div class="theme-meta">
+              <span class="theme-name">Nordic Emerald Aurora</span>
+              <span class="theme-desc">Emerald curtains, violet crown &amp; dense starfield</span>
+            </div>
+          </button>
+          <button class="theme-card" data-theme="1">
+            <div class="swatch swatch-christmas"></div>
+            <div class="theme-meta">
+              <span class="theme-name">Christmas Starlight Veil</span>
+              <span class="theme-desc">Emerald-rose aurora ribbons &amp; warm gold stars</span>
+            </div>
+          </button>
+          <button class="theme-card" data-theme="2">
+            <div class="swatch swatch-midnight"></div>
+            <div class="theme-meta">
+              <span class="theme-name">Silent Midnight Clear</span>
+              <span class="theme-desc">Deep sapphire zenith, silver moon &amp; crisp Milky Way</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <div class="section-block">
+        <div class="section-label"><span>3. Room &amp; Full-Ceiling Spec</span></div>
+        <div class="control-row">
+          <div class="control-header">
+            <span class="control-label">Ceiling Height (MR Fallback)</span>
+            <span class="control-value" id="val-height">2.75 m</span>
+          </div>
+          <input type="range" id="slider-height" min="2.35" max="3.35" step="0.05" value="2.75" />
+        </div>
+        <div class="control-row">
+          <div class="control-header">
+            <span class="control-label">Ceiling Rim Thickness</span>
+            <span class="control-value" id="val-slab">0.20 m</span>
+          </div>
+          <input type="range" id="slider-slab" min="0.06" max="0.40" step="0.02" value="0.20" />
+        </div>
+        <div class="control-row">
+          <div class="control-header">
+            <span class="control-label">Aurora Glow</span>
+            <span class="control-value" id="val-aurora">1.15×</span>
+          </div>
+          <input type="range" id="slider-aurora" min="0.2" max="1.8" step="0.05" value="1.15" />
+        </div>
+        <div class="control-row">
+          <div class="control-header">
+            <span class="control-label">Home Warmth (Lamp)</span>
+            <span class="control-value" id="val-lamp">1.00×</span>
+          </div>
+          <input type="range" id="slider-lamp" min="0.25" max="1.6" step="0.05" value="1.0" />
+        </div>
+      </div>
+
+      <div class="section-block">
+        <div class="section-label"><span>4. Act 1→2 Atmosphere Preview</span></div>
+        <label class="toggle-row" id="toggle-shafts">
+          <span>Starlight Shafts into Room</span>
+          <span class="switch on" id="sw-shafts"></span>
+        </label>
+        <label class="toggle-row" id="toggle-snow">
+          <span>First Snow Through Opening</span>
+          <span class="switch on" id="sw-snow"></span>
+        </label>
+        <label class="toggle-row" id="toggle-guides">
+          <span>Diegetic Ceiling Seam Guide</span>
+          <span class="switch on" id="sw-guides"></span>
+        </label>
+      </div>
+
+      <div class="section-block">
+        <div class="section-label"><span>PICO Space Pro Metric Spec</span></div>
+        <div class="spec-box" id="spec-readout">
+          Ceiling: <strong>headY + 1.20 m</strong> (2.75 m)<br />
+          Opening: <strong>Full Ceiling (5.60 × 5.60 m)</strong><br />
+          Panel travel: <strong>2.80 m</strong> each side (±X)
+        </div>
+      </div>
+    </aside>
+
+    <div class="bottom-dock">
+      <div class="dock-hint">
+        <span class="kbd">Swipe Ceiling</span><span>Slide sky open</span>
+        <span class="kbd">Drag Room</span><span>Look around</span>
+      </div>
+      <div class="cam-group">
+        <button class="cam-btn active" data-cam="home">At Home</button>
+        <button class="cam-btn" data-cam="lookup">Look Up</button>
+        <button class="cam-btn" data-cam="zenith">Under Sky</button>
+      </div>
+      <button class="gesture-cta" id="btn-toggle-sky">✦ Swipe Open Sky</button>
+    </div>
+
+    <div id="fallback-error">
+      <div>
+        <h2>WebGL2 Required</h2>
+        <p style="margin-top: 8px; opacity: 0.8;">Please open this design prototype in a modern Chromium, Firefox, or Safari browser with WebGL2 enabled.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    "use strict";
+
+    // =========================================================================
+    // 1. STATE & METRIC CONFIGURATION (matching PICO Spatial SDK real-world m)
+    // =========================================================================
+    const state = {
+      open: 0.0,            // Current animated full-ceiling open [0..1]
+      targetOpen: 0.0,      // Spring target [0..1]
+      openVel: 0.0,         // Spring velocity
+      skyTheme: 0,          // 0: Nordic, 1: Christmas, 2: Midnight
+      ceilingY: 2.75,       // meters (eye height 1.55m -> headY + 1.20m)
+      skyW: 5.48,           // Full room ceiling width (5.60m room minus 0.06m perimeter crown rim each side)
+      skyD: 5.48,           // Full room ceiling depth (wall-to-wall front to back)
+      skyCenterZ: 0.0,      // Centered across the entire room
+      slabDepth: 0.20,      // Architectural wall-top parapet / roof rim thickness
+      auroraStrength: 1.15,
+      lampStrength: 1.0,
+      showShafts: true,
+      showSnow: true,
+      showGuides: true,
+      hudHidden: false,
+      audioEnabled: false,
+      hoveringSkylight: false,
+      draggingMode: null,   // 'swipe' | 'look' | null
+      swipePulse: 0.0,      // visual feedback pulse when breaking seal / swiping
+      // Camera (Headset pose inside living room)
+      camPos: [0.0, 1.48, 2.30],
+      targetCamPos: [0.0, 1.48, 2.30],
+      yaw: 0.0,
+      targetYaw: 0.0,
+      pitch: 0.24,
+      targetPitch: 0.24,
+      fovY: 72 * Math.PI / 180,
+      time: 0.0
+    };
+
+    const CAM_PRESETS = {
+      home:   { pos: [0.0, 1.48, 2.30], yaw: 0.0,  pitch: 0.24 },
+      lookup: { pos: [0.0, 1.52, 1.65], yaw: 0.0,  pitch: 0.62 },
+      zenith: { pos: [0.0, 1.46, 0.40], yaw: 0.0,  pitch: 1.15 }
+    };
+
+    // Optional URL query params for previewing states (?open=1&theme=0&cam=home)
+    const qs = new URLSearchParams(window.location.search);
+    if (qs.has("open")) {
+      const v = Math.max(0, Math.min(1, parseFloat(qs.get("open")) || 0));
+      state.open = v;
+      state.targetOpen = v;
+    }
+    if (qs.has("theme")) {
+      const t = parseInt(qs.get("theme"), 10);
+      if (t >= 0 && t <= 2) state.skyTheme = t;
+    }
+    if (qs.has("cam") && CAM_PRESETS[qs.get("cam")]) {
+      const p = CAM_PRESETS[qs.get("cam")];
+      state.camPos = [...p.pos];
+      state.targetCamPos = [...p.pos];
+      state.yaw = state.targetYaw = p.yaw;
+      state.pitch = state.targetPitch = p.pitch;
+    }
+
+    // =========================================================================
+    // 2. CANVAS & WEBGL2 SETUP
+    // =========================================================================
+    const glCanvas = document.getElementById("gl-canvas");
+    const overlayCanvas = document.getElementById("overlay-canvas");
+    const ctx2d = overlayCanvas.getContext("2d");
+
+    const gl = glCanvas.getContext("webgl2", {
+      antialias: false,
+      alpha: false,
+      powerPreference: "high-performance"
+    });
+
+    if (!gl) {
+      document.getElementById("fallback-error").style.display = "flex";
+      return;
+    }
+
+    const vertSrc = `#version 300 es
+      precision highp float;
+      const vec2 POS[3] = vec2[3](
+        vec2(-1.0, -1.0),
+        vec2( 3.0, -1.0),
+        vec2(-1.0,  3.0)
+      );
+      out vec2 vUv;
+      void main() {
+        vec2 p = POS[gl_VertexID];
+        vUv = p * 0.5 + 0.5;
+        gl_Position = vec4(p, 0.0, 1.0);
+      }
+    `;
+
+    const fragSrc = `#version 300 es
+      precision highp float;
+
+      in vec2 vUv;
+      out vec4 fragColor;
+
+      uniform vec2  uRes;
+      uniform float uTime;
+      uniform vec3  uCamPos;
+      uniform vec3  uCamForward;
+      uniform vec3  uCamRight;
+      uniform vec3  uCamUp;
+      uniform float uTanHalfFov;
+
+      uniform float uOpen;
+      uniform float uCeilingY;
+      uniform vec2  uSkySize;      // (width, depth)
+      uniform float uSkyCenterZ;
+      uniform float uSlabDepth;
+      uniform int   uTheme;
+      uniform float uAuroraStr;
+      uniform float uLampStr;
+      uniform float uShaftsOn;
+      uniform float uHover;
+      uniform float uSwipePulse;
+
+      // ---- Utilities & Noise ----
+      float hash12(vec2 p) {
+        vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.x + p3.y) * p3.z);
+      }
+
+      vec2 hash22(vec2 p) {
+        vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.xx + p3.yz) * p3.zy);
+      }
+
+      float hash13(vec3 p3) {
+        p3 = fract(p3 * 0.1031);
+        p3 += dot(p3, p3.zyx + 31.32);
+        return fract((p3.x + p3.y) * p3.z);
+      }
+
+      float noise2(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash12(i);
+        float b = hash12(i + vec2(1.0, 0.0));
+        float c = hash12(i + vec2(0.0, 1.0));
+        float d = hash12(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float amp = 0.5;
+        mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+        for (int i = 0; i < 4; i++) {
+          v += amp * noise2(p);
+          p = rot * p * 2.03 + vec2(17.1, 31.7);
+          amp *= 0.5;
+        }
+        return v;
+      }
+
+      // ---- Analytical Ray-Box Intersection ----
+      // Returns vec2(tNear, tFar), with outNormal at entry
+      vec2 intersectBox(vec3 ro, vec3 rd, vec3 bMin, vec3 bMax, out vec3 outNormal) {
+        vec3 invD = 1.0 / (rd + vec3(1e-7) * step(abs(rd), vec3(1e-7)));
+        vec3 t0 = (bMin - ro) * invD;
+        vec3 t1 = (bMax - ro) * invD;
+        vec3 tSm = min(t0, t1);
+        vec3 tBg = max(t0, t1);
+        float tNear = max(max(tSm.x, tSm.y), tSm.z);
+        float tFar  = min(min(tBg.x, tBg.y), tBg.z);
+
+        outNormal = -sign(rd) * step(tSm.yzx, tSm.xyz) * step(tSm.zxy, tSm.xyz);
+        return vec2(tNear, tFar);
+      }
+
+      // ---- Theme Palette Helpers ----
+      vec3 getAuroraPrimary() {
+        if (uTheme == 0) return vec3(0.14, 0.96, 0.68); // Nordic emerald
+        if (uTheme == 1) return vec3(0.20, 0.92, 0.62); // Christmas emerald
+        return vec3(0.32, 0.66, 1.00);                  // Midnight ice-blue
+      }
+
+      vec3 getAuroraSecondary() {
+        if (uTheme == 0) return vec3(0.46, 0.28, 0.98); // Nordic violet
+        if (uTheme == 1) return vec3(0.95, 0.30, 0.56); // Christmas crimson-rose
+        return vec3(0.70, 0.86, 1.00);                  // Silver frost
+      }
+
+      vec3 getSkyBounceColor() {
+        vec3 p = getAuroraPrimary();
+        vec3 s = getAuroraSecondary();
+        if (uTheme == 2) return vec3(0.42, 0.64, 0.98);
+        return mix(p, s, 0.28);
+      }
+
+      // ---- Procedural Winter Night Sky Dome ----
+      vec3 renderStarLayer(vec2 uv, float scale, float density, float twinkleSpeed, float seed) {
+        vec2 gv = fract(uv * scale) - 0.5;
+        vec2 id = floor(uv * scale) + seed;
+        vec2 rnd = hash22(id);
+        vec2 offset = (rnd - 0.5) * 0.72;
+        float d = length(gv - offset);
+
+        float presence = step(1.0 - density, hash12(id + 13.7));
+        float brightness = pow(hash12(id + 51.3), 2.6);
+        float twinkle = 0.72 + 0.28 * sin(uTime * twinkleSpeed + rnd.x * 62.83);
+
+        // Pinpoint astronomical core + delicate halo
+        float core = exp(-d * d * 1900.0);
+        float halo = exp(-d * 38.0) * 0.14;
+
+        // Subtle 4-point diffraction flare on bright hero stars
+        vec2 dp = gv - offset;
+        float flare = 0.0;
+        if (brightness > 0.62) {
+          flare = (exp(-abs(dp.x) * 140.0) * exp(-abs(dp.y) * 18.0) +
+                   exp(-abs(dp.y) * 140.0) * exp(-abs(dp.x) * 18.0)) * 0.55 * (brightness - 0.55);
+        }
+
+        // Realistic star tint (warm gold / pure white / blue-white)
+        float temp = hash12(id + 91.1);
+        vec3 col = mix(vec3(0.74, 0.86, 1.0), vec3(1.0, 0.94, 0.80), temp);
+        if (uTheme == 1 && temp > 0.60) {
+          col = vec3(1.0, 0.88, 0.58); // Extra golden holiday stars
+        }
+
+        return col * presence * (0.35 + 1.55 * brightness) * twinkle * (core + halo + flare);
+      }
+
+      vec3 renderNightSky(vec3 rd) {
+        vec3 d = normalize(rd);
+        float elev = clamp(d.y, 0.0, 1.0);
+
+        // Deep winter night sky gradient (rich obsidian contrast for vivid aurora & stars)
+        vec3 horizonCol = (uTheme == 0) ? vec3(0.015, 0.036, 0.095)
+                        : (uTheme == 1) ? vec3(0.028, 0.022, 0.080)
+                        :                 vec3(0.014, 0.032, 0.095);
+        vec3 zenithCol  = (uTheme == 0) ? vec3(0.004, 0.009, 0.026)
+                        : (uTheme == 1) ? vec3(0.007, 0.006, 0.024)
+                        :                 vec3(0.003, 0.008, 0.024);
+        vec3 sky = mix(horizonCol, zenithCol, pow(elev, 0.58));
+
+        // Dome planar projection for overhead sky
+        vec2 skyUV = d.xz / (d.y + 0.42);
+
+        // Subtle Milky Way / winter stardust band curving diagonally across the skylight
+        float bandCoord = skyUV.x * 0.68 + (skyUV.y + 0.85) * 0.55 + 0.14 * sin(skyUV.x * 2.1);
+        float milkyMask = exp(-bandCoord * bandCoord * 3.2);
+        float dustNoise = fbm(skyUV * 3.6 + vec2(1.4, -0.7));
+        float darkRift = smoothstep(0.30, 0.78, fbm(skyUV * 6.2 + 4.1));
+        vec3 milkyCol = (uTheme == 2) ? vec3(0.14, 0.22, 0.42) : vec3(0.08, 0.12, 0.26);
+        sky += milkyCol * milkyMask * dustNoise * (0.45 + 0.55 * darkRift) * 0.95;
+
+        // Soft winter crescent moon framed gracefully in the upper-right of the open skylight
+        vec3 moonDir = normalize(vec3(0.32, 0.62, -0.72));
+        float moonDot = max(dot(d, moonDir), 0.0);
+        float moonHalo = pow(moonDot, 18.0) * 0.18 + pow(moonDot, 160.0) * 0.48;
+        float moonDisc = smoothstep(0.9986, 0.9993, moonDot);
+        vec3 moonCutDir = normalize(moonDir + vec3(0.024, 0.012, 0.0));
+        float moonCut = smoothstep(0.9984, 0.9991, max(dot(d, moonCutDir), 0.0));
+        float crescent = clamp(moonDisc - moonCut * 0.90, 0.0, 1.0);
+        vec3 moonTint = (uTheme == 1) ? vec3(1.0, 0.93, 0.78) : vec3(0.88, 0.94, 1.0);
+        sky += moonTint * (moonHalo * (uTheme == 2 ? 1.4 : 0.78) + crescent * 2.6);
+
+        // Multi-scale razor-sharp starfield
+        vec2 starP = skyUV + vec2(uTime * 0.0006, 0.0);
+        vec3 stars = vec3(0.0);
+        stars += renderStarLayer(starP, 10.5, 0.34, 2.2, 1.0) * 1.25;
+        stars += renderStarLayer(starP + 0.37, 22.0, 0.44, 3.1, 7.3) * 0.92;
+        stars += renderStarLayer(starP + 0.71, 44.0, 0.50, 4.0, 19.1) * 0.58;
+        sky += stars * smoothstep(0.06, 0.28, elev);
+
+        // ---- Volumetric Aurora Borealis Curtains (sweeping across both home & zenith views) ----
+        float auroraGain = (uTheme == 2) ? 0.34 * uAuroraStr : uAuroraStr;
+        if (auroraGain > 0.01 && d.y > 0.04) {
+          vec3 aPrimary = getAuroraPrimary();
+          vec3 aSecondary = getAuroraSecondary();
+          vec3 auroraAcc = vec3(0.0);
+
+          const int STEPS = 16;
+          for (int i = 0; i < STEPS; i++) {
+            float fi = float(i) / float(STEPS - 1);
+            // Project onto layered dome shells with vertical curtain parallax
+            float shellScale = 1.0 + fi * 0.75;
+            vec2 p = (d.xz / (d.y + 0.45)) * shellScale;
+
+            float t = uTime * 0.24;
+            // Ribbon 1: Sweeping grand emerald arc visible right through the living-room skylight
+            float w1 = sin(p.x * 1.45 + t + 0.55 * sin(p.y * 1.1 - t * 0.65));
+            float w1b = sin(p.x * 2.7 - t * 0.85 + p.y * 0.7) * 0.35;
+            float dist1 = abs((p.y + 0.95) - w1 * 0.34 - w1b * 0.14);
+            float ribbon1 = exp(-dist1 * 7.8);
+
+            // Ribbon 2: Secondary luminous veil weaving closer to zenith
+            float w2 = cos(p.x * 1.15 - t * 0.72 + 0.45 * sin(p.x * 2.1 + t * 0.4));
+            float dist2 = abs((p.y + 0.12) - w2 * 0.30);
+            float ribbon2 = exp(-dist2 * 8.4) * 0.72;
+
+            // Ribbon 3: High northern shimmer band
+            float w3 = sin(p.x * 1.85 + t * 0.55 + 1.2);
+            float dist3 = abs((p.y + 1.72) - w3 * 0.26);
+            float ribbon3 = exp(-dist3 * 8.0) * 0.55;
+
+            // Vertical aurora ray striations (magnetic field curtain folds)
+            float rays = 0.28 + 0.72 * noise2(vec2(p.x * 7.2 + t * 1.1, p.y * 1.8 - fi * 0.5));
+            float folds = 0.45 + 0.55 * sin(p.x * 17.0 + noise2(p * 3.5 + t * 0.5) * 6.0);
+
+            float density = (ribbon1 + ribbon2 + ribbon3) * rays * folds;
+            // Crisp bright lower curtain edge fading gracefully upward into secondary hue
+            float altEnv = smoothstep(0.0, 0.20, fi) * pow(1.0 - fi, 1.35);
+
+            vec3 bandCol = mix(aPrimary, aSecondary, smoothstep(0.18, 0.78, fi));
+            if (uTheme == 1) {
+              bandCol += vec3(0.45, 0.30, 0.08) * pow(ribbon2, 2.0) * (1.0 - fi);
+            }
+
+            auroraAcc += bandCol * density * altEnv;
+          }
+          sky += auroraAcc * (0.17 * auroraGain) * smoothstep(0.08, 0.32, elev);
+        }
+
+        // Occasional shooting star streaking gracefully overhead
+        float cycle = floor(uTime / 5.5);
+        float localT = fract(uTime / 5.5);
+        if (localT < 0.18) {
+          float pProg = localT / 0.18;
+          vec2 startP = (hash22(vec2(cycle, 3.1)) - 0.5) * 1.3;
+          vec2 dirS = normalize(vec2(0.85, -0.45 + 0.6 * hash12(vec2(cycle, 9.7))));
+          vec2 head = startP + dirS * (pProg * 1.1);
+          vec2 rel = skyUV - head;
+          float proj = dot(rel, -dirS);
+          float perp = length(rel - (-dirS) * clamp(proj, 0.0, 0.32));
+          float trail = smoothstep(0.012, 0.0, perp) * smoothstep(0.32, 0.0, proj) * step(0.0, proj);
+          float fade = sin(pProg * 3.14159);
+          sky += vec3(1.0, 0.96, 0.86) * trail * fade * 2.4;
+        }
+
+        // Subtle wispy illuminated winter cirrus clouds near edges
+        float cloud = fbm(skyUV * 1.7 + vec2(uTime * 0.014, -uTime * 0.008));
+        float cloudMask = smoothstep(0.56, 0.84, cloud) * 0.16;
+        sky += mix(vec3(0.12, 0.22, 0.36), getAuroraPrimary() * 0.35, 0.45) * cloudMask;
+
+        return sky;
+      }
+
+      // ---- Procedural Room Surface Materials ----
+      vec3 woodFloorPattern(vec2 xz, out float rough) {
+        float plankW = 0.21;
+        float plankL = 1.45;
+        float row = floor(xz.x / plankW);
+        float stagger = hash12(vec2(row, 4.2)) * plankL;
+        float col = floor((xz.y + stagger) / plankL);
+
+        vec2 local = vec2(fract(xz.x / plankW), fract((xz.y + stagger) / plankL));
+        float seamX = smoothstep(0.0, 0.03, local.x) * smoothstep(1.0, 0.97, local.x);
+        float seamY = smoothstep(0.0, 0.015, local.y) * smoothstep(1.0, 0.985, local.y);
+        float seam = seamX * seamY;
+
+        float plankTone = hash12(vec2(row, col));
+        float grain = fbm(vec2(xz.x * 26.0, xz.y * 3.2 + plankTone * 10.0));
+
+        vec3 baseWood = mix(vec3(0.24, 0.15, 0.09), vec3(0.35, 0.23, 0.14), plankTone * 0.65 + grain * 0.35);
+        baseWood *= (0.72 + 0.28 * seam);
+        rough = mix(0.35, 0.55, grain);
+        return baseWood;
+      }
+
+      // ---- Room Lighting Function ----
+      vec3 shadeRoomPoint(vec3 p, vec3 n, vec3 albedo, vec3 rd, float gloss) {
+        vec3 lampPos = vec3(2.05, 1.62, -2.12);
+        vec3 candlePos = vec3(0.18, 0.48, -0.75);
+        vec3 sideStarPos = vec3(2.45, 0.96, 0.18);
+
+        // 1. Warm corner floor lamp (2700K)
+        vec3 toLamp = lampPos - p;
+        float distLamp = length(toLamp);
+        vec3 lDir = toLamp / max(distLamp, 0.001);
+        float diffLamp = max(dot(n, lDir), 0.0);
+        float attenLamp = 1.0 / (1.0 + 0.24 * distLamp * distLamp);
+        vec3 lampCol = vec3(1.0, 0.72, 0.42) * (1.85 * uLampStr);
+        vec3 lit = albedo * lampCol * diffLamp * attenLamp;
+
+        // 2. Cozy candle glow on coffee table
+        vec3 toCandle = candlePos - p;
+        float distC = length(toCandle);
+        float flicker = 0.94 + 0.06 * sin(uTime * 7.3) * sin(uTime * 13.1);
+        float diffC = max(dot(n, toCandle / max(distC, 0.001)), 0.0);
+        float attenC = 1.0 / (1.0 + 1.55 * distC * distC);
+        lit += albedo * vec3(1.0, 0.64, 0.28) * (0.68 * uLampStr * flicker) * diffC * attenC;
+
+        // 3. Soft warm sideboard star lamp
+        vec3 toSide = sideStarPos - p;
+        float distS = length(toSide);
+        float diffS = max(dot(n, toSide / max(distS, 0.001)), 0.0);
+        lit += albedo * vec3(1.0, 0.78, 0.48) * (0.45 * uLampStr) * diffS / (1.0 + 0.75 * distS * distS);
+
+        // 4. Dynamic Sky & Aurora Light pouring down through open ceiling!
+        if (uOpen > 0.002) {
+          vec3 skyPortalPos = vec3(0.0, uCeilingY + 0.15, uSkyCenterZ);
+          vec3 toSky = skyPortalPos - p;
+          float distSky = length(toSky);
+          vec3 sDir = toSky / max(distSky, 0.001);
+          float diffSky = max(dot(n, sDir), 0.0);
+
+          // Projected rectangle glow onto floor/furniture directly below opening
+          float halfOpenX = uSkySize.x * 0.5 * uOpen;
+          float halfZ = uSkySize.y * 0.5;
+          float drop = max(uCeilingY - p.y, 0.1);
+          float spread = 0.35 + drop * 0.36;
+          float inX = smoothstep(halfOpenX + spread, max(halfOpenX - 0.15, 0.0), abs(p.x));
+          float inZ = smoothstep(halfZ + spread, max(halfZ - 0.15, 0.0), abs(p.z - uSkyCenterZ));
+          float pool = inX * inZ * smoothstep(-0.2, 0.6, n.y);
+
+          vec3 skyCol = mix(vec3(0.36, 0.64, 1.0), getSkyBounceColor(), 0.65);
+          float skyPower = uOpen * (0.28 + 0.24 * uAuroraStr);
+
+          // Direct pool + subtle ambient sky bounce (keeps cozy evening contrast!)
+          lit += albedo * skyCol * skyPower * (diffSky * 0.55 / (1.0 + 0.20 * distSky * distSky) + pool * 0.45);
+
+          // Glossy floor/table reflection of the open aurora sky
+          if (gloss > 0.02) {
+            vec3 refl = reflect(rd, n);
+            if (refl.y > 0.05) {
+              float tCeil = (uCeilingY - p.y) / refl.y;
+              vec3 hitC = p + refl * tCeil;
+              float rx = smoothstep(halfOpenX + 0.18, max(halfOpenX - 0.06, 0.0), abs(hitC.x));
+              float rz = smoothstep(halfZ + 0.18, max(halfZ - 0.06, 0.0), abs(hitC.z - uSkyCenterZ));
+              float fresnel = pow(1.0 - max(dot(-rd, n), 0.0), 3.0);
+              lit += skyCol * rx * rz * gloss * (0.25 + 0.75 * fresnel) * skyPower * 0.75;
+            }
+          }
+        }
+
+        // 5. Subtle warm + cool room ambient & soft corner AO
+        float aoX = smoothstep(0.0, 0.55, 2.8 - abs(p.x));
+        float aoZ = smoothstep(0.0, 0.55, 2.8 - abs(p.z));
+        float aoY = smoothstep(0.0, 0.45, p.y) * smoothstep(0.0, 0.40, uCeilingY - p.y);
+        float cornerAO = 0.52 + 0.48 * (0.55 + 0.45 * aoX * aoZ * (0.65 + 0.35 * aoY));
+
+        vec3 warmAmb = vec3(0.095, 0.072, 0.060) * (0.45 + 0.55 * uLampStr);
+        vec3 skyAmb = getSkyBounceColor() * (0.042 * uOpen * (0.6 + 0.4 * uAuroraStr));
+        lit += albedo * (warmAmb + skyAmb) * cornerAO;
+
+        // Subtle rim specular from lamp
+        if (gloss > 0.02) {
+          vec3 hVec = normalize(lDir - rd);
+          float spec = pow(max(dot(n, hVec), 0.0), 28.0);
+          lit += lampCol * spec * gloss * attenLamp * 0.25;
+        }
+
+        return lit;
+      }
+
+      // ---- Scene Intersection (Room + Furniture + Skylight Portal) ----
+      void main() {
+        vec2 ndc = vUv * 2.0 - 1.0;
+        float aspect = uRes.x / uRes.y;
+        vec3 rd = normalize(
+          uCamForward +
+          uCamRight * (ndc.x * aspect * uTanHalfFov) +
+          uCamUp * (ndc.y * uTanHalfFov)
+        );
+        vec3 ro = uCamPos;
+
+        // Room bounds: X in [-2.8, 2.8], Y in [0, uCeilingY], Z in [-2.8, 2.8]
+        vec3 rMin = vec3(-2.8, 0.0, -2.8);
+        vec3 rMax = vec3( 2.8, uCeilingY, 2.8);
+
+        // Find intersection with room interior walls
+        vec3 invD = 1.0 / (rd + vec3(1e-7) * step(abs(rd), vec3(1e-7)));
+        vec3 tA = (rMin - ro) * invD;
+        vec3 tB = (rMax - ro) * invD;
+        vec3 tMaxV = max(tA, tB);
+        float tHit = min(min(tMaxV.x, tMaxV.y), tMaxV.z);
+
+        // Determine which room face was hit
+        int hitKind = 0; // 0=wall, 1=floor, 2=ceiling, 3=furniture
+        vec3 hitN = vec3(0.0);
+        if (tHit == tMaxV.y) {
+          if (rd.y < 0.0) { hitKind = 1; hitN = vec3(0.0, 1.0, 0.0); }
+          else            { hitKind = 2; hitN = vec3(0.0, -1.0, 0.0); }
+        } else if (tHit == tMaxV.x) {
+          hitKind = 0;
+          hitN = vec3(rd.x > 0.0 ? -1.0 : 1.0, 0.0, 0.0);
+        } else {
+          hitKind = 0;
+          hitN = vec3(0.0, 0.0, rd.z > 0.0 ? -1.0 : 1.0);
+        }
+
+        vec3 hitAlbedo = vec3(0.75);
+        float hitGloss = 0.05;
+        vec3 hitEmissive = vec3(0.0);
+
+        // ---- Intersect Living Room Furniture (adds authentic "at home" depth) ----
+        // 1. Sofa Seat
+        vec3 fn;
+        vec2 tb;
+
+        // Sofa seat base
+        tb = intersectBox(ro, rd, vec3(-1.38, 0.0, -2.62), vec3(1.38, 0.42, -1.78), fn);
+        if (tb.x > 0.0 && tb.x < tb.y && tb.x < tHit) {
+          tHit = tb.x; hitN = fn; hitKind = 3;
+          vec3 hp = ro + rd * tHit;
+          float weave = noise2(hp.xz * 35.0 + hp.y * 20.0) * 0.04;
+          hitAlbedo = vec3(0.28, 0.29, 0.33) + weave;
+          hitGloss = 0.03; hitEmissive = vec3(0.0);
+        }
+        // Sofa backrest
+        tb = intersectBox(ro, rd, vec3(-1.38, 0.40, -2.66), vec3(1.38, 0.88, -2.40), fn);
+        if (tb.x > 0.0 && tb.x < tb.y && tb.x < tHit) {
+          tHit = tb.x; hitN = fn; hitKind = 3;
+          vec3 hp = ro + rd * tHit;
+          float seam = smoothstep(0.02, 0.06, abs(fract(hp.x * 1.08 + 0.5) - 0.5));
+          hitAlbedo = vec3(0.26, 0.27, 0.31) * (0.86 + 0.14 * seam);
+          hitGloss = 0.03; hitEmissive = vec3(0.0);
+        }
+        // Sofa left & right armrests
+        tb = intersectBox(ro, rd, vec3(-1.54, 0.0, -2.66), vec3(-1.36, 0.64, -1.78), fn);
+        if (tb.x > 0.0 && tb.x < tb.y && tb.x < tHit) {
+          tHit = tb.x; hitN = fn; hitKind = 3;
+          hitAlbedo = vec3(0.24, 0.25, 0.29); hitGloss = 0.03; hitEmissive = vec3(0.0);
+        }
+        tb = intersectBox(ro, rd, vec3(1.36, 0.0, -2.66), vec3(1.54, 0.64, -1.78), fn);
+        if (tb.x > 0.0 && tb.x < tb.y && tb.x < tHit) {
+          tHit = tb.x; hitN = fn; hitKind = 3;
+          hitAlbedo = vec3(0.24, 0.25, 0.29); hitGloss = 0.03; hitEmissive = vec3(0.0);
+        }
+        // Cozy holiday accent pillows on sofa
+        tb = intersectBox(ro, rd, vec3(-1.24, 0.42, -2.39), vec3(-0.84, 0.76, -2.18), fn);
+        if (tb.x > 0.0 && tb.x < tb.y && tb.x < tHit) {
+          tHit = tb.x; hitN = fn; hitKind = 3;
+          hitAlbedo = vec3(0.56, 0.20, 0.18); hitGloss = 0.02; hitEmissive = vec3(0.0);
+        }
+        tb = intersectBox(ro, rd, vec3(0.84, 0.42, -2.39), vec3(1.24, 0.76, -2.18), fn);
+        if (tb.x > 0.0 && tb.x < tb.y && tb.x < tHit) {
+          tHit = tb.x; hitN = fn; hitKind = 3;
+          hitAlbedo = vec3(0.16, 0.34, 0.26); hitGloss = 0.02; hitEmissive = vec3(0.0);
+        }
+
+        // 2. Walnut Coffee Table (under the skylight)
+        tb = intersectBox(ro, rd, vec3(-0.62, 0.30, -1.06), vec3(0.62, 0.36, -0.44), fn);
+        if (tb.x > 0.0 && tb.x < tb.y && tb.x < tHit) {
+          tHit = tb.x; hitN = fn; hitKind = 3;
+          vec3 hp = ro + rd * tHit;
+          float g = fbm(vec2(hp.x * 10.0, hp.z * 24.0));
+          hitAlbedo = mix(vec3(0.22, 0.13, 0.08), vec3(0.32, 0.19, 0.11), g);
+          hitGloss = 0.28; hitEmissive = vec3(0.0);
+        }
+        // Table legs
+        for (int lx = 0; lx < 2; lx++) {
+          for (int lz = 0; lz < 2; lz++) {
+            float sx = (lx == 0) ? -0.54 : 0.50;
+            float sz = (lz == 0) ? -0.98 : -0.52;
+            tb = intersectBox(ro, rd, vec3(sx, 0.0, sz), vec3(sx + 0.04, 0.30, sz + 0.04), fn);
+            if (tb.x > 0.0 && tb.x < tb.y && tb.x < tHit) {
+              tHit = tb.x; hitN = fn; hitKind = 3;
+              hitAlbedo = vec3(0.14, 0.09, 0.06); hitGloss = 0.1; hitEmissive = vec3(0.0);
+            }
+          }
+        }
+        // Warm glowing candle jar on coffee table
+        tb = intersectBox(ro, rd, vec3(0.13, 0.36, -0.80), vec3(0.23, 0.49, -0.70), fn);
+        if (tb.x > 0.0 && tb.x < tb.y && tb.x < tHit) {
+          tHit = tb.x; hitN = fn; hitKind = 3;
+          vec3 hp = ro + rd * tHit;
+          float coreG = smoothstep(0.36, 0.48, hp.y);
+          hitAlbedo = vec3(0.85, 0.65, 0.40);
+          hitGloss = 0.2;
+          hitEmissive = vec3(1.3, 0.72, 0.26) * (0.45 + 0.85 * coreG) * uLampStr;
+        }
+
+        // 3. Corner Floor Lamp (stand + glowing linen shade)
+        tb = intersectBox(ro, rd, vec3(2.02, 0.0, -2.15), vec3(2.08, 1.42, -2.09), fn);
+        if (tb.x > 0.0 && tb.x < tb.y && tb.x < tHit) {
+          tHit = tb.x; hitN = fn; hitKind = 3;
+          hitAlbedo = vec3(0.42, 0.34, 0.22); hitGloss = 0.5; hitEmissive = vec3(0.0);
+        }
+        tb = intersectBox(ro, rd, vec3(1.86, 1.38, -2.31), vec3(2.24, 1.82, -1.93), fn);
+        if (tb.x > 0.0 && tb.x < tb.y && tb.x < tHit) {
+          tHit = tb.x; hitN = fn; hitKind = 3;
+          vec3 hp = ro + rd * tHit;
+          float shadeGrad = 1.0 - abs((hp.y - 1.60) / 0.24);
+          hitAlbedo = vec3(0.95, 0.84, 0.68);
+          hitGloss = 0.0;
+          hitEmissive = vec3(1.45, 0.98, 0.54) * (0.65 + 0.55 * shadeGrad) * uLampStr;
+        }
+
+        // 4. Right Sideboard & Warm Star Accent Lamp
+        tb = intersectBox(ro, rd, vec3(2.26, 0.0, -0.88), vec3(2.78, 0.72, 0.88), fn);
+        if (tb.x > 0.0 && tb.x < tb.y && tb.x < tHit) {
+          tHit = tb.x; hitN = fn; hitKind = 3;
+          hitAlbedo = vec3(0.32, 0.21, 0.13); hitGloss = 0.16; hitEmissive = vec3(0.0);
+        }
+        tb = intersectBox(ro, rd, vec3(2.40, 0.72, 0.10), vec3(2.54, 1.04, 0.26), fn);
+        if (tb.x > 0.0 && tb.x < tb.y && tb.x < tHit) {
+          tHit = tb.x; hitN = fn; hitKind = 3;
+          hitAlbedo = vec3(0.95, 0.85, 0.62); hitGloss = 0.0;
+          hitEmissive = vec3(1.15, 0.82, 0.40) * uLampStr;
+        }
+
+        vec3 hitPos = ro + rd * tHit;
+        vec3 color = vec3(0.0);
+        bool hitSkyAperture = false;
+
+        // ---- Shade Hit Surface ----
+        if (hitKind == 2) {
+          // === FULL-ROOM CEILING & WALL-TO-WALL SLIDING ROOF ===
+          float halfW = uSkySize.x * 0.5;
+          float halfD = uSkySize.y * 0.5;
+          vec2 localSky = vec2(hitPos.x, hitPos.z - uSkyCenterZ);
+          vec2 absSky = abs(localSky);
+
+          bool insideAperture = (absSky.x < halfW) && (absSky.y < halfD);
+          float frameDist = max(absSky.x - halfW, absSky.y - halfD);
+          bool onFrame = !insideAperture && (frameDist < 0.065);
+
+          // Both full-ceiling halves slide outward wall-to-wall (+-halfW)
+          float openHalfX = halfW * uOpen;
+          bool inOpenGap = insideAperture && (absSky.x < openHalfX);
+
+          if (inOpenGap) {
+            // Ray rises past ceiling height into the wall-top architectural rim & open sky
+            float tTop = (uCeilingY + uSlabDepth - ro.y) / max(rd.y, 1e-5);
+            vec3 topPos = ro + rd * tTop;
+            vec2 topLocal = vec2(topPos.x, topPos.z - uSkyCenterZ);
+
+            bool clearsShaft = (abs(topLocal.x) < openHalfX) && (abs(topLocal.y) < halfD);
+
+            if (clearsShaft) {
+              // === DIRECT UNOBSTRUCTED VIEW OF THE FULL WINTER NIGHT SKY ===
+              color = renderNightSky(rd);
+              hitSkyAperture = true;
+            } else {
+              // Hit the inner perimeter wall-top parapet OR the sliding ceiling panel edge
+              vec3 sMin = vec3(-openHalfX, uCeilingY, uSkyCenterZ - halfD);
+              vec3 sMax = vec3( openHalfX, uCeilingY + uSlabDepth, uSkyCenterZ + halfD);
+              vec3 sInv = 1.0 / (rd + vec3(1e-7) * step(abs(rd), vec3(1e-7)));
+              vec3 stA = (sMin - ro) * sInv;
+              vec3 stB = (sMax - ro) * sInv;
+              vec3 stFar = max(stA, stB);
+              float tWall = min(stFar.x, stFar.z);
+              vec3 wp = ro + rd * tWall;
+
+              float heightFrac = clamp((wp.y - uCeilingY) / max(uSlabDepth, 0.01), 0.0, 1.0);
+              vec3 revealAlbedo = vec3(0.62, 0.60, 0.58);
+              vec3 coveWarm = vec3(1.0, 0.84, 0.56) * exp(-heightFrac * 5.2) * 0.58;
+              vec3 skyEdge  = mix(vec3(0.32, 0.62, 1.0), getSkyBounceColor(), 0.58) * smoothstep(0.08, 1.0, heightFrac) * (0.42 + 0.52 * uAuroraStr);
+              color = revealAlbedo * (0.14 + skyEdge) + coveWarm;
+              // Luminous edge accent along the two sliding full-ceiling panel edges while sliding
+              if (stFar.x < stFar.z && uOpen < 0.995) {
+                color += vec3(1.0, 0.90, 0.68) * exp(-abs(heightFrac - 0.14) * 18.0) * (0.42 + 0.55 * uSwipePulse);
+              }
+            }
+          } else {
+            // Sliding full-ceiling plaster halves OR thin perimeter wall crown molding
+            float plasterNoise = (fbm(hitPos.xz * 4.5) - 0.5) * 0.04;
+            vec3 ceilAlbedo = vec3(0.84, 0.81, 0.77) + plasterNoise;
+
+            float edgeDist = min(2.8 - abs(hitPos.x), 2.8 - abs(hitPos.z));
+            float molding = smoothstep(0.0, 0.14, edgeDist);
+            ceilAlbedo *= (0.86 + 0.14 * molding);
+
+            vec3 baseCeil = shadeRoomPoint(hitPos, hitN, ceilAlbedo, rd, 0.03);
+
+            if (insideAperture) {
+              // Full left & right ceiling halves sliding all the way into the side walls
+              float side = sign(localSky.x);
+              float panelShift = side * openHalfX;
+              vec2 panelUV = vec2(localSky.x - panelShift, localSky.y);
+
+              // Subtle plaster panel joints so you feel the full ceiling physically gliding away
+              float microJoint = 0.985 + 0.015 * sin(panelUV.x * 16.0);
+              float panelInnerDist = abs(panelUV.x);
+              float panelFrameLine = smoothstep(0.012, 0.035, panelInnerDist);
+
+              float edgeGlow = exp(-panelInnerDist * 11.0);
+              float centerBreath = 0.74 + 0.26 * sin(uTime * 2.4);
+              float closedLeak = (1.0 - smoothstep(0.0, 0.12, uOpen));
+
+              vec3 seamTint = mix(vec3(1.0, 0.88, 0.62), getAuroraPrimary(), 0.28 + 0.35 * uHover);
+              float seamIntensity = (0.30 + 0.38 * uHover + 0.62 * uSwipePulse) * centerBreath;
+
+              baseCeil *= microJoint * (0.93 + 0.07 * panelFrameLine);
+              baseCeil += seamTint * edgeGlow * (seamIntensity * (0.45 + 0.55 * closedLeak));
+
+              // Luminous center crack running front-to-back across the whole ceiling
+              float hairline = exp(-panelInnerDist * 85.0) * closedLeak;
+              baseCeil += mix(vec3(1.0, 0.94, 0.78), getAuroraPrimary(), 0.42) * hairline * (0.98 + 0.55 * uHover);
+            } else if (onFrame) {
+              // Crisp architectural perimeter cove trim hugging the top of the four room walls
+              float innerRim = exp(-max(frameDist, 0.0) * 55.0);
+              vec3 trimCol = shadeRoomPoint(hitPos, hitN, vec3(0.56, 0.51, 0.45), rd, 0.18);
+              vec3 rimLight = mix(vec3(1.0, 0.86, 0.58), getAuroraPrimary(), 0.35 * uOpen + 0.2 * uHover);
+              float rimGain = (0.22 + 0.30 * uHover + 0.32 * uOpen + 0.35 * uSwipePulse);
+              baseCeil = mix(baseCeil, trimCol, 0.78) + rimLight * innerRim * rimGain;
+            }
+
+            color = baseCeil;
+          }
+        } else if (hitKind == 1) {
+          // === LIVING ROOM FLOOR & NORDIC RUG ===
+          float rough;
+          vec3 floorCol = woodFloorPattern(hitPos.xz, rough);
+          float gloss = 0.22;
+
+          // Center woven rug in living room
+          vec2 rugCenter = vec2(0.0, -0.35);
+          vec2 rugHalf = vec2(1.42, 1.08);
+          vec2 dRug = abs(hitPos.xz - rugCenter) - rugHalf;
+          float rugDist = max(dRug.x, dRug.y);
+          if (rugDist < 0.0) {
+            vec2 ruv = (hitPos.xz - rugCenter) / rugHalf;
+            float fabric = noise2(hitPos.xz * 75.0) * 0.07;
+            // Subtle Nordic diamond geometric weave
+            float dia = abs(fract((ruv.x * 3.0 + ruv.y * 2.2)) - 0.5) +
+                        abs(fract((ruv.x * 3.0 - ruv.y * 2.2)) - 0.5);
+            float pattern = smoothstep(0.46, 0.52, dia);
+            float border = smoothstep(-0.08, -0.04, rugDist);
+            vec3 rugBase = mix(vec3(0.56, 0.53, 0.49), vec3(0.42, 0.40, 0.38), pattern * 0.55);
+            rugBase = mix(rugBase, vec3(0.32, 0.29, 0.27), border * 0.65) + fabric;
+            floorCol = rugBase;
+            gloss = 0.02;
+          }
+
+          color = shadeRoomPoint(hitPos, hitN, floorCol, rd, gloss);
+        } else if (hitKind == 0) {
+          // === LIVING ROOM WALLS (with Window, Framed Art & Baseboards) ===
+          float wallTex = (fbm(vec2(hitPos.x + hitPos.z, hitPos.y) * 5.0) - 0.5) * 0.035;
+          vec3 wallAlbedo = vec3(0.68, 0.64, 0.59) + wallTex;
+          float wallGloss = 0.03;
+          vec3 wallEmissive = vec3(0.0);
+
+          // Wood baseboard along bottom & crisp trim along top
+          if (hitPos.y < 0.13) {
+            wallAlbedo = vec3(0.76, 0.73, 0.68);
+          } else if (hitPos.y > uCeilingY - 0.07) {
+            wallAlbedo = vec3(0.80, 0.77, 0.73);
+          }
+
+          // Back wall (z == -2.8): Minimalist framed winter landscape art
+          if (hitN.z > 0.5) {
+            vec2 ap = vec2(hitPos.x, hitPos.y - 1.68);
+            if (abs(ap.x) < 0.58 && abs(ap.y) < 0.36) {
+              if (abs(ap.x) > 0.53 || abs(ap.y) > 0.31) {
+                wallAlbedo = vec3(0.24, 0.16, 0.10); // Walnut frame
+              } else {
+                // Soft painted snowy mountain under twilight
+                float mtn = -0.06 + 0.11 * sin(ap.x * 5.2 + 0.8) + 0.05 * cos(ap.x * 11.0);
+                wallAlbedo = (ap.y > mtn)
+                  ? mix(vec3(0.18, 0.25, 0.38), vec3(0.45, 0.50, 0.58), smoothstep(0.3, -0.1, ap.y))
+                  : mix(vec3(0.76, 0.78, 0.82), vec3(0.32, 0.38, 0.45), smoothstep(mtn, mtn - 0.22, ap.y));
+              }
+            }
+          }
+
+          // Left wall (x == -2.8): Cozy Evening Window looking out at snowy dusk
+          if (hitN.x > 0.5) {
+            vec2 wp = vec2(hitPos.z + 0.45, hitPos.y - 1.52);
+            if (abs(wp.x) < 0.96 && abs(wp.y) < 0.74) {
+              bool frame = (abs(wp.x) > 0.88 || abs(wp.y) > 0.66 || abs(wp.x) < 0.035 || abs(wp.y) < 0.035);
+              if (frame) {
+                wallAlbedo = vec3(0.16, 0.16, 0.18);
+                wallGloss = 0.15;
+              } else {
+                // Winter dusk outside window + distant warm holiday bokeh lights
+                vec3 outSky = mix(vec3(0.06, 0.09, 0.18), vec3(0.02, 0.04, 0.10), clamp((wp.y + 0.7) / 1.4, 0.0, 1.0));
+                // Snowy hills silhouette
+                float hill = -0.45 + 0.08 * sin(wp.x * 2.5);
+                if (wp.y < hill) outSky = vec3(0.08, 0.11, 0.18);
+                // Warm distant holiday lights
+                for (int b = 0; b < 5; b++) {
+                  float fb = float(b);
+                  vec2 bp = vec2(-0.62 + fb * 0.31, -0.34 + 0.07 * sin(fb * 2.7));
+                  float bd = length(wp - bp);
+                  vec3 bCol = (b == 2) ? vec3(1.0, 0.45, 0.35) : vec3(1.0, 0.78, 0.42);
+                  outSky += bCol * exp(-bd * bd * 320.0) * 0.9;
+                }
+                wallAlbedo = vec3(0.04);
+                wallEmissive = outSky * 1.15;
+                wallGloss = 0.35;
+              }
+            }
+          }
+
+          color = shadeRoomPoint(hitPos, hitN, wallAlbedo, rd, wallGloss) + wallEmissive;
+        } else {
+          // === FURNITURE ===
+          color = shadeRoomPoint(hitPos, hitN, hitAlbedo, rd, hitGloss) + hitEmissive;
+        }
+
+        // ---- Volumetric Starlight Shaft (Act 1 -> Act 2 preview) ----
+        if (uShaftsOn > 0.5 && uOpen > 0.015 && !hitSkyAperture) {
+          float halfOpenX = uSkySize.x * 0.5 * uOpen;
+          float halfD = uSkySize.y * 0.5;
+          // Volumetric starlight shafts focused gently down through the open ceiling into the room
+          float maxT = min(tHit, 7.5);
+          vec3 shaftAcc = vec3(0.0);
+          vec3 shaftTint = mix(vec3(0.76, 0.88, 1.0), getAuroraPrimary(), 0.48);
+
+          const int VSTEPS = 6;
+          for (int i = 0; i < VSTEPS; i++) {
+            float frac = (float(i) + 0.5) / float(VSTEPS);
+            float tS = maxT * frac;
+            vec3 sp = ro + rd * tS;
+            if (sp.y > 0.05 && sp.y < uCeilingY) {
+              float drop = (uCeilingY - sp.y) / uCeilingY;
+              float bx = min(halfOpenX, 2.35) + drop * 0.35;
+              float bz = min(halfD, 2.35) + drop * 0.25;
+              float inX = smoothstep(bx + 0.3, max(bx - 0.35, 0.0), abs(sp.x));
+              float inZ = smoothstep(bz + 0.3, max(bz - 0.35, 0.0), abs(sp.z - uSkyCenterZ));
+              // Soft animated starlight curtain streaks drifting downward
+              float streak = 0.45 + 0.55 * noise2(vec2(sp.x * 1.8 + sp.y * 0.3, sp.z * 1.8 - uTime * 0.12));
+              float verticalFade = smoothstep(0.0, 0.85, 1.0 - drop * 0.68);
+              shaftAcc += shaftTint * inX * inZ * streak * verticalFade;
+            }
+          }
+          color += shaftAcc * (0.044 * uOpen * (0.55 + 0.45 * uAuroraStr));
+        }
+
+        // ---- Filmic ACES-like Tone Mapping & sRGB Gamma ----
+        color *= 1.08;
+        color = (color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14);
+        color = pow(clamp(color, 0.0, 1.0), vec3(1.0 / 2.2));
+
+        fragColor = vec4(color, 1.0);
+      }
+    `;
+
+    function compileShader(type, src) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+        const log = gl.getShaderInfoLog(sh);
+        console.error("Shader compile error:", log);
+        throw new Error(log);
+      }
+      return sh;
+    }
+
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, vertSrc));
+    gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, fragSrc));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      console.error("Program link error:", gl.getProgramInfoLog(prog));
+      throw new Error(gl.getProgramInfoLog(prog));
+    }
+
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+
+    const loc = {
+      uRes: gl.getUniformLocation(prog, "uRes"),
+      uTime: gl.getUniformLocation(prog, "uTime"),
+      uCamPos: gl.getUniformLocation(prog, "uCamPos"),
+      uCamForward: gl.getUniformLocation(prog, "uCamForward"),
+      uCamRight: gl.getUniformLocation(prog, "uCamRight"),
+      uCamUp: gl.getUniformLocation(prog, "uCamUp"),
+      uTanHalfFov: gl.getUniformLocation(prog, "uTanHalfFov"),
+      uOpen: gl.getUniformLocation(prog, "uOpen"),
+      uCeilingY: gl.getUniformLocation(prog, "uCeilingY"),
+      uSkySize: gl.getUniformLocation(prog, "uSkySize"),
+      uSkyCenterZ: gl.getUniformLocation(prog, "uSkyCenterZ"),
+      uSlabDepth: gl.getUniformLocation(prog, "uSlabDepth"),
+      uTheme: gl.getUniformLocation(prog, "uTheme"),
+      uAuroraStr: gl.getUniformLocation(prog, "uAuroraStr"),
+      uLampStr: gl.getUniformLocation(prog, "uLampStr"),
+      uShaftsOn: gl.getUniformLocation(prog, "uShaftsOn"),
+      uHover: gl.getUniformLocation(prog, "uHover"),
+      uSwipePulse: gl.getUniformLocation(prog, "uSwipePulse")
+    };
+
+    // =========================================================================
+    // 3. 3D MATH & CAMERA PROJECTION (100% synced between WebGL & 2D Overlay)
+    // =========================================================================
+    const vec3 = {
+      sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+      add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+      scale: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+      dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+      cross: (a, b) => [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0]
+      ],
+      norm: (a) => {
+        const l = Math.hypot(a[0], a[1], a[2]) || 1;
+        return [a[0] / l, a[1] / l, a[2] / l];
+      }
+    };
+
+    function getCameraBasis() {
+      const cy = Math.cos(state.yaw), sy = Math.sin(state.yaw);
+      const cp = Math.cos(state.pitch), sp = Math.sin(state.pitch);
+      const forward = vec3.norm([sy * cp, sp, -cy * cp]);
+      const right = vec3.norm(vec3.cross(forward, [0, 1, 0]));
+      const up = vec3.cross(right, forward);
+      return { forward, right, up };
+    }
+
+    let cssW = window.innerWidth;
+    let cssH = window.innerHeight;
+
+    function projectPoint(worldPt, basis) {
+      const d = vec3.sub(worldPt, state.camPos);
+      const z = vec3.dot(d, basis.forward);
+      if (z <= 0.08) return null;
+      const x = vec3.dot(d, basis.right);
+      const y = vec3.dot(d, basis.up);
+      const tanH = Math.tan(state.fovY * 0.5);
+      const aspect = cssW / cssH;
+      const ndcX = x / (z * aspect * tanH);
+      const ndcY = y / (z * tanH);
+      return {
+        x: (ndcX * 0.5 + 0.5) * cssW,
+        y: (0.5 - ndcY * 0.5) * cssH,
+        depth: z
+      };
+    }
+
+    function raycastCeiling(clientX, clientY) {
+      const basis = getCameraBasis();
+      const ndcX = (clientX / cssW) * 2 - 1;
+      const ndcY = 1 - (clientY / cssH) * 2;
+      const tanH = Math.tan(state.fovY * 0.5);
+      const aspect = cssW / cssH;
+
+      const rd = vec3.norm(vec3.add(
+        basis.forward,
+        vec3.add(
+          vec3.scale(basis.right, ndcX * aspect * tanH),
+          vec3.scale(basis.up, ndcY * tanH)
+        )
+      ));
+
+      if (rd[1] <= 0.02) return null;
+      const t = (state.ceilingY - state.camPos[1]) / rd[1];
+      if (t <= 0 || t > 14) return null;
+      const hitX = state.camPos[0] + rd[0] * t;
+      const hitZ = state.camPos[2] + rd[2] * t;
+      const localZ = hitZ - state.skyCenterZ;
+      const halfW = state.skyW * 0.5;
+      const halfD = state.skyD * 0.5;
+
+      // Entire room ceiling is swipeable wall-to-wall!
+      const inSkylight = (Math.abs(hitX) <= 2.85) && (Math.abs(hitZ) <= 2.85);
+      return { hitX, hitZ, localZ, inSkylight, t };
+    }
+
+    // =========================================================================
+    // 4. PROCEDURAL SPATIAL AUDIO (Web Audio API — zero assets required)
+    // =========================================================================
+    let audioCtx = null;
+    let windGain = null;
+    let padGain = null;
+    let slideFilter = null;
+    let slideGain = null;
+
+    function initAudio() {
+      if (audioCtx) return;
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      audioCtx = new AudioContext();
+
+      // Ethereal winter harmonic pad (revealed as ceiling opens)
+      padGain = audioCtx.createGain();
+      padGain.gain.value = 0.0;
+      padGain.connect(audioCtx.destination);
+
+      const padFilter = audioCtx.createBiquadFilter();
+      padFilter.type = "lowpass";
+      padFilter.frequency.value = 900;
+      padFilter.connect(padGain);
+
+      const freqs = [220.0, 329.63, 440.0, 523.25, 659.25]; // A minor / C major shimmer
+      freqs.forEach((f, idx) => {
+        const osc = audioCtx.createOscillator();
+        osc.type = idx % 2 === 0 ? "sine" : "triangle";
+        osc.frequency.value = f;
+        const g = audioCtx.createGain();
+        g.gain.value = 0.018 / (1 + idx * 0.22);
+        osc.connect(g);
+        g.connect(padFilter);
+        osc.start();
+      });
+
+      // Soft airy swoosh noise for sliding ceiling panels
+      const bufSize = audioCtx.sampleRate * 2;
+      const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+
+      const noiseSrc = audioCtx.createBufferSource();
+      noiseSrc.buffer = noiseBuf;
+      noiseSrc.loop = true;
+
+      slideFilter = audioCtx.createBiquadFilter();
+      slideFilter.type = "bandpass";
+      slideFilter.frequency.value = 340;
+      slideFilter.Q.value = 1.6;
+
+      slideGain = audioCtx.createGain();
+      slideGain.gain.value = 0.0;
+
+      noiseSrc.connect(slideFilter);
+      slideFilter.connect(slideGain);
+      slideGain.connect(audioCtx.destination);
+      noiseSrc.start();
+
+      // Gentle night breeze
+      const windSrc = audioCtx.createBufferSource();
+      windSrc.buffer = noiseBuf;
+      windSrc.loop = true;
+      const wf = audioCtx.createBiquadFilter();
+      wf.type = "lowpass";
+      wf.frequency.value = 260;
+      windGain = audioCtx.createGain();
+      windGain.gain.value = 0.0;
+      windSrc.connect(wf);
+      wf.connect(windGain);
+      windGain.connect(audioCtx.destination);
+      windSrc.start();
+    }
+
+    function playChime(pitchMult = 1.0) {
+      if (!state.audioEnabled || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const notes = [880, 1318.5, 1760];
+      notes.forEach((n, i) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(n * pitchMult, now + i * 0.045);
+        g.gain.setValueAtTime(0.0001, now + i * 0.045);
+        g.gain.exponentialRampToValueAtTime(0.032 / (i + 1), now + i * 0.045 + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.045 + 1.1);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(now + i * 0.045);
+        osc.stop(now + i * 0.045 + 1.15);
+      });
+    }
+
+    function updateAudio(dt, speed) {
+      if (!audioCtx || !state.audioEnabled) return;
+      const now = audioCtx.currentTime;
+      padGain.gain.setTargetAtTime(state.open * 0.34, now, 0.15);
+      windGain.gain.setTargetAtTime(state.open * 0.028, now, 0.2);
+      const slideVol = Math.min(Math.abs(speed) * 0.09, 0.11);
+      slideGain.gain.setTargetAtTime(slideVol, now, 0.04);
+      slideFilter.frequency.setTargetAtTime(260 + state.open * 480 + Math.abs(speed) * 200, now, 0.05);
+    }
+
+    // =========================================================================
+    // 5. 3D SNOWFLAKES & SEAM SPARKLE PARTICLES (Overlay Canvas)
+    // =========================================================================
+    const MAX_SNOW = 140;
+    const snowflakes = [];
+    for (let i = 0; i < MAX_SNOW; i++) {
+      snowflakes.push({
+        x: 0, y: -1, z: 0,
+        vx: 0, vy: 0, vz: 0,
+        size: 1.5 + Math.random() * 2.8,
+        phase: Math.random() * Math.PI * 2,
+        alpha: 0
+      });
+    }
+
+    const sparks = [];
+
+    function spawnSeamSparks(count = 16) {
+      const halfD = state.skyD * 0.45;
+      const edgeX = state.skyW * 0.5 * state.open;
+      for (let i = 0; i < count; i++) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        sparks.push({
+          x: side * edgeX + (Math.random() - 0.5) * 0.06,
+          y: state.ceilingY - 0.01,
+          z: state.skyCenterZ + (Math.random() * 2 - 1) * halfD,
+          vx: side * (0.25 + Math.random() * 0.55),
+          vy: -0.15 - Math.random() * 0.35,
+          vz: (Math.random() - 0.5) * 0.25,
+          life: 1.0,
+          decay: 0.9 + Math.random() * 0.9,
+          size: 1.5 + Math.random() * 2.5
+        });
+      }
+    }
+
+    function updateAndDrawOverlay(dt, basis) {
+      ctx2d.clearRect(0, 0, cssW, cssH);
+
+      const halfW = state.skyW * 0.5;
+      const halfD = state.skyD * 0.5;
+      const openHalfX = halfW * state.open;
+
+      // 1. Update & Draw 3D Falling Snowflakes coming through the open skylight
+      if (state.showSnow && state.open > 0.06) {
+        const activeCount = Math.floor(MAX_SNOW * Math.min(1, state.open * 1.15));
+        for (let i = 0; i < activeCount; i++) {
+          const s = snowflakes[i];
+          if (s.y < 0.04 || s.alpha <= 0.01) {
+            if (Math.random() < dt * 2.2) {
+              s.x = (Math.random() * 2 - 1) * Math.max(openHalfX * 0.92, 0.08);
+              s.y = state.ceilingY + 0.05 + Math.random() * 0.15;
+              s.z = state.skyCenterZ + (Math.random() * 2 - 1) * halfD * 0.92;
+              s.vy = -(0.28 + Math.random() * 0.32);
+              s.vx = (Math.random() - 0.5) * 0.08;
+              s.vz = (Math.random() - 0.5) * 0.08;
+              s.alpha = 0.45 + Math.random() * 0.55;
+            }
+          } else {
+            s.x += (s.vx + Math.sin(state.time * 1.4 + s.phase) * 0.06) * dt;
+            s.z += (s.vz + Math.cos(state.time * 1.1 + s.phase) * 0.05) * dt;
+            s.y += s.vy * dt;
+            if (s.y < 0.35) s.alpha *= Math.max(0, 1 - dt * 3.5);
+          }
+
+          if (s.y > 0.04 && s.alpha > 0.02) {
+            const p = projectPoint([s.x, s.y, s.z], basis);
+            if (p && p.x > -20 && p.x < cssW + 20 && p.y > -20 && p.y < cssH + 20) {
+              const radius = Math.max(1.0, (s.size * 2.2) / Math.max(p.depth, 0.6));
+              const grad = ctx2d.createRadialGradient(p.x, p.y, 0, p.x, p.y, radius * 2.1);
+              grad.addColorStop(0, `rgba(245, 252, 255, ${s.alpha.toFixed(3)})`);
+              grad.addColorStop(0.5, `rgba(195, 232, 255, ${(s.alpha * 0.45).toFixed(3)})`);
+              grad.addColorStop(1, "rgba(180, 225, 255, 0)");
+              ctx2d.fillStyle = grad;
+              ctx2d.beginPath();
+              ctx2d.arc(p.x, p.y, radius * 2.1, 0, Math.PI * 2);
+              ctx2d.fill();
+            }
+          }
+        }
+      }
+
+      // 2. Update & Draw Seam Sparkles
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i];
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.z += sp.vz * dt;
+        sp.vy -= 0.18 * dt;
+        sp.life -= sp.decay * dt;
+        if (sp.life <= 0) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        const p = projectPoint([sp.x, sp.y, sp.z], basis);
+        if (p) {
+          const r = (sp.size * 2.4 * sp.life) / Math.max(p.depth, 0.8);
+          ctx2d.fillStyle = `rgba(255, 238, 185, ${(sp.life * 0.92).toFixed(3)})`;
+          ctx2d.beginPath();
+          ctx2d.arc(p.x, p.y, Math.max(0.8, r), 0, Math.PI * 2);
+          ctx2d.fill();
+        }
+      }
+
+      // 3. Diegetic Spatial Gesture Guide directly anchored on the 3D Ceiling Seam!
+      if (state.showGuides) {
+        const guideZ = -0.55;
+        const centerPt = projectPoint([0, state.ceilingY - 0.01, guideZ], basis);
+        const guideAlpha = Math.max(0, 1 - state.open * 3.8);
+
+        if (centerPt && guideAlpha > 0.02) {
+          const leftPt  = projectPoint([-0.55, state.ceilingY - 0.01, guideZ], basis);
+          const rightPt = projectPoint([ 0.55, state.ceilingY - 0.01, guideZ], basis);
+
+          if (leftPt && rightPt) {
+            const breathe = 0.5 + 0.5 * Math.sin(state.time * 2.6);
+            const drift = (state.time * 0.55) % 1.0;
+            const alpha = guideAlpha * (0.62 + 0.35 * breathe + (state.hoveringSkylight ? 0.25 : 0));
+
+            ctx2d.save();
+            // Animated outward push chevrons along the real 3D ceiling plane
+            const dxL = leftPt.x - centerPt.x;
+            const dyL = leftPt.y - centerPt.y;
+            const dxR = rightPt.x - centerPt.x;
+            const dyR = rightPt.y - centerPt.y;
+
+            const drawArrow = (ox, oy, dx, dy, phase) => {
+              const px = ox + dx * (0.28 + phase * 0.55);
+              const py = oy + dy * (0.28 + phase * 0.55);
+              const ang = Math.atan2(dy, dx);
+              const a = Math.sin(phase * Math.PI) * alpha;
+              ctx2d.save();
+              ctx2d.translate(px, py);
+              ctx2d.rotate(ang);
+              ctx2d.strokeStyle = `rgba(255, 236, 190, ${a.toFixed(3)})`;
+              ctx2d.lineWidth = 2.2;
+              ctx2d.lineCap = "round";
+              ctx2d.lineJoin = "round";
+              ctx2d.beginPath();
+              ctx2d.moveTo(-6, -7);
+              ctx2d.lineTo(4, 0);
+              ctx2d.lineTo(-6, 7);
+              ctx2d.stroke();
+              ctx2d.restore();
+            };
+
+            drawArrow(centerPt.x, centerPt.y, dxL, dyL, drift);
+            drawArrow(centerPt.x, centerPt.y, dxL, dyL, (drift + 0.5) % 1.0);
+            drawArrow(centerPt.x, centerPt.y, dxR, dyR, drift);
+            drawArrow(centerPt.x, centerPt.y, dxR, dyR, (drift + 0.5) % 1.0);
+
+            // Subtle translucent spatial pill on the seam
+            const label = state.hoveringSkylight ? "←   Swipe Ceiling Apart   →" : "←   ✦  Swipe Ceiling to Open Sky   →";
+            ctx2d.font = '600 12px "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif';
+            const tw = ctx2d.measureText(label).width;
+            const pw = tw + 26;
+            const ph = 30;
+            const bx = centerPt.x - pw * 0.5;
+            const by = centerPt.y - ph * 0.5;
+
+            ctx2d.fillStyle = `rgba(14, 18, 32, ${(0.58 * alpha).toFixed(3)})`;
+            ctx2d.strokeStyle = state.hoveringSkylight
+              ? `rgba(99, 240, 200, ${(0.78 * alpha).toFixed(3)})`
+              : `rgba(245, 211, 140, ${(0.55 * alpha).toFixed(3)})`;
+            ctx2d.lineWidth = 1.2;
+
+            ctx2d.beginPath();
+            ctx2d.roundRect(bx, by, pw, ph, 15);
+            ctx2d.fill();
+            ctx2d.stroke();
+
+            ctx2d.fillStyle = `rgba(255, 249, 236, ${Math.min(1, alpha * 1.1).toFixed(3)})`;
+            ctx2d.textAlign = "center";
+            ctx2d.textBaseline = "middle";
+            ctx2d.fillText(label, centerPt.x, centerPt.y + 0.5);
+            ctx2d.restore();
+          }
+        }
+
+        // While actively swiping, show subtle symmetric dual-hand glow dots on both sliding edges
+        if (state.draggingMode === "swipe" || state.swipePulse > 0.08) {
+          const edgeAlpha = Math.max(state.draggingMode === "swipe" ? 0.85 : 0, state.swipePulse);
+          const lEdge = projectPoint([-openHalfX, state.ceilingY - 0.01, -0.55], basis);
+          const rEdge = projectPoint([ openHalfX, state.ceilingY - 0.01, -0.55], basis);
+          [lEdge, rEdge].forEach((pt) => {
+            if (!pt) return;
+            const g = ctx2d.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, 26);
+            g.addColorStop(0, `rgba(255, 246, 215, ${(edgeAlpha * 0.9).toFixed(3)})`);
+            g.addColorStop(0.4, `rgba(99, 240, 200, ${(edgeAlpha * 0.45).toFixed(3)})`);
+            g.addColorStop(1, "rgba(99, 240, 200, 0)");
+            ctx2d.fillStyle = g;
+            ctx2d.beginPath();
+            ctx2d.arc(pt.x, pt.y, 26, 0, Math.PI * 2);
+            ctx2d.fill();
+          });
+        }
+      }
+    }
+
+    // =========================================================================
+    // 6. INTERACTION: DIRECT CEILING SWIPE + HEAD LOOK-AROUND + TOUCH SPREAD
+    // =========================================================================
+    let pointerDown = false;
+    let lastX = 0;
+    let lastY = 0;
+    let swipeSide = 1;       // +1 if grabbing right side, -1 if left, 0 if center seam
+    let swipeStartOpen = 0;
+    let swipeAccumX = 0;
+    let lastTapTime = 0;
+    const activeTouches = new Map();
+    let pinchStartDist = 0;
+    let pinchStartOpen = 0;
+
+    function setSkyTarget(val, chimeIfThreshold = false) {
+      const prev = state.targetOpen;
+      state.targetOpen = Math.max(0, Math.min(1, val));
+      if (chimeIfThreshold && prev < 0.12 && state.targetOpen >= 0.12) {
+        playChime(1.0);
+        spawnSeamSparks(22);
+      } else if (chimeIfThreshold && prev > 0.15 && state.targetOpen <= 0.05) {
+        playChime(0.75);
+      }
+    }
+
+    glCanvas.addEventListener("pointerdown", (e) => {
+      if (e.button === 2) return;
+      glCanvas.setPointerCapture(e.pointerId);
+      activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      // Two-finger spread gesture (simulates two-hand push apart on touchpads/screens)
+      if (activeTouches.size === 2) {
+        const pts = [...activeTouches.values()];
+        pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        pinchStartOpen = state.targetOpen;
+        state.draggingMode = "swipe";
+        return;
+      }
+
+      pointerDown = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      swipeAccumX = 0;
+      swipeStartOpen = state.targetOpen;
+
+      const hit = raycastCeiling(e.clientX, e.clientY);
+
+      // Double-click / double-tap on skylight toggles open/closed
+      const now = performance.now();
+      if (hit && hit.inSkylight && now - lastTapTime < 310) {
+        const opening = state.targetOpen < 0.5;
+        setSkyTarget(opening ? 1.0 : 0.0, true);
+        state.swipePulse = 1.0;
+        lastTapTime = 0;
+        pointerDown = false;
+        return;
+      }
+      lastTapTime = now;
+
+      if (hit && hit.inSkylight && !e.shiftKey) {
+        state.draggingMode = "swipe";
+        state.swipePulse = 0.85;
+        // Determine whether user grabbed left panel, right panel, or center seam
+        if (state.open < 0.12 && Math.abs(hit.hitX) < 0.35) {
+          swipeSide = 0; // Center seam: swipe either direction opens smoothly!
+        } else {
+          swipeSide = hit.hitX >= 0 ? 1 : -1;
+        }
+        glCanvas.style.cursor = "grabbing";
+      } else {
+        state.draggingMode = "look";
+        glCanvas.style.cursor = "move";
+      }
+    });
+
+    glCanvas.addEventListener("pointermove", (e) => {
+      if (activeTouches.has(e.pointerId)) {
+        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+
+      // Two-finger pinch/spread
+      if (activeTouches.size === 2) {
+        const pts = [...activeTouches.values()];
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        const delta = (dist - pinchStartDist) / (Math.min(cssW, cssH) * 0.42);
+        setSkyTarget(pinchStartOpen + delta, true);
+        state.swipePulse = 0.9;
+        return;
+      }
+
+      if (!pointerDown) {
+        const hit = raycastCeiling(e.clientX, e.clientY);
+        state.hoveringSkylight = !!(hit && hit.inSkylight);
+        glCanvas.style.cursor = state.hoveringSkylight ? "ew-resize" : "grab";
+        return;
+      }
+
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+
+      if (state.draggingMode === "swipe") {
+        const normSpan = Math.max(220, cssW * 0.24);
+        swipeAccumX += dx;
+
+        let nextOpen;
+        if (swipeSide === 0) {
+          // Swiping from closed center seam in EITHER horizontal direction slides the sky open!
+          nextOpen = swipeStartOpen + Math.abs(swipeAccumX) / normSpan;
+        } else {
+          // Pulling outward from center opens; pushing inward closes
+          nextOpen = swipeStartOpen + (swipeAccumX * swipeSide) / normSpan;
+        }
+
+        const prev = state.targetOpen;
+        setSkyTarget(nextOpen, true);
+        state.swipePulse = Math.min(1.0, state.swipePulse + Math.abs(dx) * 0.008);
+        if (Math.abs(state.targetOpen - prev) > 0.015 && Math.random() < 0.35) {
+          spawnSeamSparks(3);
+        }
+      } else if (state.draggingMode === "look") {
+        state.targetYaw   -= dx * 0.0042;
+        state.targetPitch += dy * 0.0038;
+        state.targetYaw   = Math.max(-1.45, Math.min(1.45, state.targetYaw));
+        state.targetPitch = Math.max(-0.48, Math.min(1.42, state.targetPitch));
+      }
+    });
+
+    function endPointer(e) {
+      activeTouches.delete(e.pointerId);
+      if (activeTouches.size < 2) {
+        if (state.draggingMode === "swipe") {
+          // Gentle magnetic snap if very close to fully closed or fully open
+          if (state.targetOpen > 0.88) state.targetOpen = 1.0;
+          else if (state.targetOpen < 0.06) state.targetOpen = 0.0;
+        }
+        pointerDown = false;
+        state.draggingMode = null;
+        glCanvas.style.cursor = state.hoveringSkylight ? "ew-resize" : "grab";
+      }
+    }
+
+    glCanvas.addEventListener("pointerup", endPointer);
+    glCanvas.addEventListener("pointercancel", endPointer);
+
+    // Mouse wheel over ceiling slides skylight smoothly
+    glCanvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const delta = -Math.sign(e.deltaY) * 0.075;
+      setSkyTarget(state.targetOpen + delta, true);
+      state.swipePulse = 0.7;
+    }, { passive: false });
+
+    // Keyboard shortcuts
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "h" || e.key === "H") {
+        toggleHud();
+      } else if (e.key === " ") {
+        e.preventDefault();
+        setSkyTarget(state.targetOpen < 0.5 ? 1.0 : 0.0, true);
+        state.swipePulse = 1.0;
+      } else if (e.key === "ArrowUp") {
+        state.targetPitch = Math.min(1.42, state.targetPitch + 0.12);
+      } else if (e.key === "ArrowDown") {
+        state.targetPitch = Math.max(-0.48, state.targetPitch - 0.12);
+      } else if (e.key === "ArrowLeft") {
+        state.targetYaw = Math.max(-1.45, state.targetYaw - 0.14);
+      } else if (e.key === "ArrowRight") {
+        state.targetYaw = Math.min(1.45, state.targetYaw + 0.14);
+      }
+    });
+
+    // =========================================================================
+    // 7. UI CONTROLS & LIVE SPEC READOUT
+    // =========================================================================
+    const elOpenPct = document.getElementById("open-pct");
+    const elOpenBar = document.getElementById("open-bar-fill");
+    const elStateLabel = document.getElementById("panel-state-label");
+    const elSliderOpen = document.getElementById("slider-open");
+    const elValOpen = document.getElementById("val-open");
+    const elToggleSkyBtn = document.getElementById("btn-toggle-sky");
+    const elSpec = document.getElementById("spec-readout");
+
+    function updateSpecBox() {
+      const relHead = (state.ceilingY - 1.55).toFixed(2);
+      const travel = (state.skyW * 0.5).toFixed(2);
+      elSpec.innerHTML =
+        `Ceiling: <strong>headY + ${relHead} m</strong> (${state.ceilingY.toFixed(2)} m)<br />` +
+        `Opening: <strong>Full Ceiling (5.60 × 5.60 m)</strong><br />` +
+        `Panel travel: <strong>${travel} m</strong> each side · Rim ${state.slabDepth.toFixed(2)} m`;
+    }
+
+    function syncOpenUI() {
+      const pct = Math.round(state.open * 100);
+      elOpenPct.textContent = `${pct}%`;
+      elValOpen.textContent = `${pct}%`;
+      elOpenBar.style.width = `${pct}%`;
+      if (document.activeElement !== elSliderOpen) {
+        elSliderOpen.value = state.open.toFixed(3);
+      }
+      if (pct <= 2) {
+        elStateLabel.textContent = "CLOSED";
+        elStateLabel.style.color = "var(--accent-gold)";
+        elToggleSkyBtn.textContent = "✦ Swipe Open Sky";
+      } else if (pct >= 96) {
+        elStateLabel.textContent = "SKY OPEN";
+        elStateLabel.style.color = "var(--accent-aurora)";
+        elToggleSkyBtn.textContent = "✕ Slide Ceiling Closed";
+      } else {
+        elStateLabel.textContent = "SLIDING";
+        elStateLabel.style.color = "#bfe7ff";
+        elToggleSkyBtn.textContent = state.targetOpen >= 0.5 ? "✕ Slide Ceiling Closed" : "✦ Swipe Open Sky";
+      }
+    }
+
+    document.getElementById("btn-close").addEventListener("click", () => {
+      setSkyTarget(0.0, true);
+      state.swipePulse = 0.8;
+    });
+    document.getElementById("btn-half").addEventListener("click", () => {
+      setSkyTarget(0.45, true);
+      state.swipePulse = 0.9;
+    });
+    document.getElementById("btn-open").addEventListener("click", () => {
+      setSkyTarget(1.0, true);
+      state.swipePulse = 1.0;
+    });
+    elToggleSkyBtn.addEventListener("click", () => {
+      setSkyTarget(state.targetOpen < 0.5 ? 1.0 : 0.0, true);
+      state.swipePulse = 1.0;
+    });
+
+    elSliderOpen.addEventListener("input", (e) => {
+      setSkyTarget(parseFloat(e.target.value), false);
+      state.swipePulse = 0.5;
+    });
+
+    // Theme selector
+    document.querySelectorAll(".theme-card").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".theme-card").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.skyTheme = parseInt(btn.dataset.theme, 10);
+      });
+    });
+
+    // Parameter sliders
+    const bindSlider = (id, valId, fmt, setter) => {
+      const sl = document.getElementById(id);
+      const vl = document.getElementById(valId);
+      sl.addEventListener("input", () => {
+        const v = parseFloat(sl.value);
+        setter(v);
+        vl.textContent = fmt(v);
+        updateSpecBox();
+      });
+    };
+
+    bindSlider("slider-height", "val-height", (v) => `${v.toFixed(2)} m`, (v) => { state.ceilingY = v; });
+    bindSlider("slider-slab",   "val-slab",   (v) => `${v.toFixed(2)} m`, (v) => { state.slabDepth = v; });
+    bindSlider("slider-aurora", "val-aurora", (v) => `${v.toFixed(2)}×`,  (v) => { state.auroraStrength = v; });
+    bindSlider("slider-lamp",   "val-lamp",   (v) => `${v.toFixed(2)}×`,  (v) => { state.lampStrength = v; });
+
+    // Toggles
+    const bindToggle = (rowId, swId, key) => {
+      const row = document.getElementById(rowId);
+      const sw = document.getElementById(swId);
+      row.addEventListener("click", (e) => {
+        e.preventDefault();
+        state[key] = !state[key];
+        sw.classList.toggle("on", state[key]);
+      });
+    };
+    bindToggle("toggle-shafts", "sw-shafts", "showShafts");
+    bindToggle("toggle-snow",   "sw-snow",   "showSnow");
+    bindToggle("toggle-guides", "sw-guides", "showGuides");
+
+    // Camera presets
+    document.querySelectorAll(".cam-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".cam-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        const p = CAM_PRESETS[btn.dataset.cam];
+        if (!p) return;
+        state.targetCamPos = [...p.pos];
+        state.targetYaw = p.yaw;
+        state.targetPitch = p.pitch;
+      });
+    });
+
+    // Audio toggle
+    const btnAudio = document.getElementById("btn-audio");
+    const audioIcon = document.getElementById("audio-icon");
+    btnAudio.addEventListener("click", () => {
+      initAudio();
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      state.audioEnabled = !state.audioEnabled;
+      btnAudio.classList.toggle("active", state.audioEnabled);
+      audioIcon.textContent = state.audioEnabled ? "🔊" : "🔇";
+      if (!state.audioEnabled && audioCtx) {
+        const now = audioCtx.currentTime;
+        padGain.gain.setTargetAtTime(0, now, 0.08);
+        windGain.gain.setTargetAtTime(0, now, 0.08);
+        slideGain.gain.setTargetAtTime(0, now, 0.05);
+      } else if (state.audioEnabled) {
+        playChime(1.0);
+      }
+    });
+
+    // HUD hide/show
+    const btnHud = document.getElementById("btn-hud");
+    function toggleHud() {
+      state.hudHidden = !state.hudHidden;
+      document.body.classList.toggle("hud-hidden", state.hudHidden);
+      btnHud.innerHTML = state.hudHidden ? "<span>Show UI</span>" : "<span>Hide UI</span>";
+    }
+    btnHud.addEventListener("click", toggleHud);
+
+    // Sync initial theme & camera active button states if overridden via query params
+    document.querySelectorAll(".theme-card").forEach((b) => {
+      b.classList.toggle("active", parseInt(b.dataset.theme, 10) === state.skyTheme);
+    });
+    if (qs.has("cam") && CAM_PRESETS[qs.get("cam")]) {
+      document.querySelectorAll(".cam-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.cam === qs.get("cam"));
+      });
+    }
+
+    // =========================================================================
+    // 8. RESIZE & MAIN RENDER LOOP
+    // =========================================================================
+    function handleResize() {
+      cssW = window.innerWidth;
+      cssH = window.innerHeight;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      glCanvas.width = Math.round(cssW * dpr);
+      glCanvas.height = Math.round(cssH * dpr);
+      overlayCanvas.width = Math.round(cssW * dpr);
+      overlayCanvas.height = Math.round(cssH * dpr);
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+    }
+
+    window.addEventListener("resize", handleResize);
+    handleResize();
+    updateSpecBox();
+
+    let lastTime = performance.now();
+    let smoothHover = 0.0;
+
+    function frame(now) {
+      const dt = Math.min((now - lastTime) * 0.001, 0.05);
+      lastTime = now;
+      state.time += dt;
+
+      // Smooth critically-damped spring for ceiling sliding panels
+      const prevOpen = state.open;
+      const stiffness = state.draggingMode === "swipe" ? 65.0 : 28.0;
+      const damping = state.draggingMode === "swipe" ? 15.0 : 9.8;
+      const force = (state.targetOpen - state.open) * stiffness;
+      state.openVel += (force - state.openVel * damping) * dt;
+      state.open = Math.max(0.0, Math.min(1.0, state.open + state.openVel * dt));
+      const openSpeed = (state.open - prevOpen) / Math.max(dt, 0.001);
+
+      // Smooth camera interpolation
+      const camLerp = 1 - Math.exp(-7.5 * dt);
+      state.yaw += (state.targetYaw - state.yaw) * camLerp;
+      state.pitch += (state.targetPitch - state.pitch) * camLerp;
+      for (let i = 0; i < 3; i++) {
+        state.camPos[i] += (state.targetCamPos[i] - state.camPos[i]) * camLerp;
+      }
+
+      // Smooth hover & swipe feedback decay
+      smoothHover += ((state.hoveringSkylight ? 1 : 0) - smoothHover) * (1 - Math.exp(-10 * dt));
+      state.swipePulse = Math.max(0, state.swipePulse - dt * 1.6);
+
+      const basis = getCameraBasis();
+
+      // Render WebGL2 3D Living Room + Sliding Skylight + Winter Aurora Sky
+      gl.useProgram(prog);
+      gl.bindVertexArray(vao);
+
+      gl.uniform2f(loc.uRes, glCanvas.width, glCanvas.height);
+      gl.uniform1f(loc.uTime, state.time);
+      gl.uniform3fv(loc.uCamPos, state.camPos);
+      gl.uniform3fv(loc.uCamForward, basis.forward);
+      gl.uniform3fv(loc.uCamRight, basis.right);
+      gl.uniform3fv(loc.uCamUp, basis.up);
+      gl.uniform1f(loc.uTanHalfFov, Math.tan(state.fovY * 0.5));
+
+      gl.uniform1f(loc.uOpen, state.open);
+      gl.uniform1f(loc.uCeilingY, state.ceilingY);
+      gl.uniform2f(loc.uSkySize, state.skyW, state.skyD);
+      gl.uniform1f(loc.uSkyCenterZ, state.skyCenterZ);
+      gl.uniform1f(loc.uSlabDepth, state.slabDepth);
+      gl.uniform1i(loc.uTheme, state.skyTheme);
+      gl.uniform1f(loc.uAuroraStr, state.auroraStrength);
+      gl.uniform1f(loc.uLampStr, state.lampStrength);
+      gl.uniform1f(loc.uShaftsOn, state.showShafts ? 1.0 : 0.0);
+      gl.uniform1f(loc.uHover, smoothHover);
+      gl.uniform1f(loc.uSwipePulse, state.swipePulse);
+
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      // Render synchronized 2D overlay (3D snowflakes, sparkles, ceiling gesture guide)
+      updateAndDrawOverlay(dt, basis);
+      syncOpenUI();
+      updateAudio(dt, openSpeed);
+
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+  })();
+  </script>
+</body>
+</html>

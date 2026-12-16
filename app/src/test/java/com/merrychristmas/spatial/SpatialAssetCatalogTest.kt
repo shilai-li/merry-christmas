@@ -1,0 +1,85 @@
+package com.merrychristmas.spatial
+
+import com.merrychristmas.spatial.model.CeilingPlacement
+import com.merrychristmas.spatial.model.FloorPlacement
+import com.merrychristmas.spatial.model.SkyTheme
+import com.merrychristmas.spatial.model.SurfaceSource
+import com.merrychristmas.spatial.model.TreeTheme
+import com.merrychristmas.spatial.scene.SpatialAssetCatalog
+import com.merrychristmas.spatial.scene.SpatialAssetId
+import com.merrychristmas.spatial.spatial.DefaultRoomSurfaceProvider
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SpatialAssetCatalogTest {
+
+    @Test
+    fun allExpectedGlbModelsAreRegisteredWithCanonicalPaths() {
+        val expectedFileNames = setOf(
+            "tree_trunk.glb",
+            "tree_tier_1.glb",
+            "tree_tier_2.glb",
+            "tree_tier_3.glb",
+            "tree_tier_4.glb",
+            "tree_ornaments.glb",
+            "star_topper.glb",
+            "snowflake_crystal.glb",
+            "ceiling_trim_panel.glb"
+        )
+
+        val actualFileNames = SpatialAssetCatalog.allAssets.map { it.fileName }.toSet()
+        assertEquals(expectedFileNames, actualFileNames)
+
+        SpatialAssetCatalog.allAssets.forEach { asset ->
+            assertEquals("models/${asset.fileName}", asset.assetRelativePath)
+            assertEquals("asset://models/${asset.fileName}", asset.assetUri)
+            assertTrue(asset.nominalHeightMeters > 0f)
+        }
+    }
+
+    @Test
+    fun foliageTiersAreOrderedBottomToTop() {
+        assertEquals(
+            listOf(
+                SpatialAssetId.TREE_TIER_1,
+                SpatialAssetId.TREE_TIER_2,
+                SpatialAssetId.TREE_TIER_3,
+                SpatialAssetId.TREE_TIER_4
+            ),
+            SpatialAssetCatalog.treeFoliageTiers
+        )
+    }
+
+    @Test
+    fun surfaceProviderFallsBackToHeadRelativeMetricsAndClampsCeiling() {
+        val provider = DefaultRoomSurfaceProvider()
+
+        val defaultCeiling = provider.resolveCeilingPlacement(headY = 1.55f)
+        assertEquals(2.75f, defaultCeiling.heightMeters, 0.001f)
+        assertEquals(SurfaceSource.MANUAL_FALLBACK, defaultCeiling.source)
+
+        val trackedCeiling = provider.resolveCeilingPlacement(detectedCeilingY = 2.90f)
+        assertEquals(2.90f, trackedCeiling.heightMeters, 0.001f)
+        assertEquals(SurfaceSource.PLANE_TRACKING, trackedCeiling.source)
+
+        val clampedCeiling = provider.resolveCeilingPlacement(manualOverrideHeight = 5.0f)
+        assertEquals(CeilingPlacement.MAX_CEILING_HEIGHT_METERS, clampedCeiling.heightMeters, 0.001f)
+        assertEquals(SurfaceSource.MANUAL_FALLBACK, clampedCeiling.source)
+
+        val defaultFloor = provider.resolveFloorPlacement(headY = 1.55f)
+        assertEquals(0.10f, defaultFloor.yMeters, 0.001f)
+        assertEquals(FloorPlacement.DEFAULT_TREE_DISTANCE_Z_METERS, defaultFloor.zMeters, 0.001f)
+    }
+
+    @Test
+    fun skyAndTreeThemesCycleCleanly() {
+        assertEquals(SkyTheme.CHRISTMAS_STARLIGHT_VEIL, SkyTheme.NORDIC_EMERALD_AURORA.next())
+        assertEquals(SkyTheme.SILENT_MIDNIGHT_CLEAR, SkyTheme.CHRISTMAS_STARLIGHT_VEIL.next())
+        assertEquals(SkyTheme.NORDIC_EMERALD_AURORA, SkyTheme.SILENT_MIDNIGHT_CLEAR.next())
+
+        assertEquals(TreeTheme.NORDIC_AURORA_GLOW, TreeTheme.WARM_CLASSIC_GOLD.next())
+        assertEquals(TreeTheme.FESTIVE_CANDY_ROSE, TreeTheme.NORDIC_AURORA_GLOW.next())
+        assertEquals(TreeTheme.WARM_CLASSIC_GOLD, TreeTheme.FESTIVE_CANDY_ROSE.next())
+    }
+}
