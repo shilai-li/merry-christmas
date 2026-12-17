@@ -21,7 +21,21 @@ enum class SpatialAssetId(
     TREE_ORNAMENTS("tree_ornaments.glb", defaultPivotAtBase = true, nominalHeightMeters = 1.60f),
     STAR_TOPPER("star_topper.glb", defaultPivotAtBase = false, nominalHeightMeters = 0.16f),
     SNOWFLAKE_CRYSTAL("snowflake_crystal.glb", defaultPivotAtBase = false, nominalHeightMeters = 0.06f),
-    CEILING_TRIM_PANEL("ceiling_trim_panel.glb", defaultPivotAtBase = false, nominalHeightMeters = 0.20f);
+    CEILING_TRIM_PANEL("ceiling_trim_panel.glb", defaultPivotAtBase = false, nominalHeightMeters = 0.20f),
+    SKY_HEMISPHERE("sky_hemisphere.glb", defaultPivotAtBase = false, nominalHeightMeters = 13.20f),
+    AURORA_CURTAIN_1("aurora_curtain_1.glb", defaultPivotAtBase = false, nominalHeightMeters = 4.50f),
+    AURORA_CURTAIN_2("aurora_curtain_2.glb", defaultPivotAtBase = false, nominalHeightMeters = 4.50f),
+    AURORA_CURTAIN_3("aurora_curtain_3.glb", defaultPivotAtBase = false, nominalHeightMeters = 4.50f),
+    HERO_TREE_BASE("hero_tree_base.glb", defaultPivotAtBase = true, nominalHeightMeters = 1.880f),
+    HERO_TREE_FOLIAGE("hero_tree_foliage.glb", defaultPivotAtBase = true, nominalHeightMeters = 2.052f),
+    HERO_TREE_DECOR("hero_tree_decor.glb", defaultPivotAtBase = true, nominalHeightMeters = 1.814f),
+    HERO_TREE_STAR("hero_tree_star.glb", defaultPivotAtBase = false, nominalHeightMeters = 0.340f),
+    HERO_SANTA("hero_santa.glb", defaultPivotAtBase = true, nominalHeightMeters = 1.750f),
+    HERO_SANTA_HATLESS("hero_santa_hatless.glb", defaultPivotAtBase = true, nominalHeightMeters = 1.658f),
+    SANTA_HAT("santa_hat.glb", defaultPivotAtBase = true, nominalHeightMeters = 0.317f),
+    MYSTERY_GIFT_BASE("mystery_gift_base.glb", defaultPivotAtBase = true, nominalHeightMeters = 0.192f),
+    MYSTERY_GIFT_LID("mystery_gift_lid.glb", defaultPivotAtBase = false, nominalHeightMeters = 0.117f),
+    PICO_SPACE_PRO("pico_space_pro.glb", defaultPivotAtBase = false, nominalHeightMeters = 0.104f);
 
     /** Path relative to `app/src/main/assets/`. */
     val assetRelativePath: String
@@ -45,6 +59,32 @@ object SpatialAssetCatalog {
         SpatialAssetId.TREE_TIER_2,
         SpatialAssetId.TREE_TIER_3,
         SpatialAssetId.TREE_TIER_4
+    )
+
+    val auroraCurtains: List<SpatialAssetId> = listOf(
+        SpatialAssetId.AURORA_CURTAIN_1,
+        SpatialAssetId.AURORA_CURTAIN_2,
+        SpatialAssetId.AURORA_CURTAIN_3
+    )
+
+    val heroTreeParts: List<SpatialAssetId> = listOf(
+        SpatialAssetId.HERO_TREE_BASE,
+        SpatialAssetId.HERO_TREE_FOLIAGE,
+        SpatialAssetId.HERO_TREE_DECOR,
+        SpatialAssetId.HERO_TREE_STAR
+    )
+
+    val introSantaAssets: List<SpatialAssetId> = listOf(
+        SpatialAssetId.HERO_SANTA_HATLESS,
+        SpatialAssetId.SANTA_HAT
+    )
+
+    val finaleAssets: List<SpatialAssetId> = heroTreeParts + listOf(
+        SpatialAssetId.HERO_SANTA_HATLESS,
+        SpatialAssetId.SANTA_HAT,
+        SpatialAssetId.MYSTERY_GIFT_BASE,
+        SpatialAssetId.MYSTERY_GIFT_LID,
+        SpatialAssetId.PICO_SPACE_PRO
     )
 
     /**

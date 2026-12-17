@@ -17,6 +17,12 @@ import kotlin.math.sin
 const val PICO_SPATIAL_DATA_PERMISSION: String = "com.picovr.permission.SPATIAL_DATA"
 
 /**
+ * Dangerous runtime permission required on PICO OS 6 for `HandTrackingProvider` in Full Space.
+ * Must be declared in `AndroidManifest.xml` and granted at runtime before starting hand tracking.
+ */
+const val PICO_HAND_TRACKING_PERMISSION: String = "com.picovr.permission.HAND_TRACKING"
+
+/**
  * Pure-Kotlin 3D vector in Stage world meters (right-handed, +X right, +Y up, +Z toward user),
  * allowing exact geometry math to run in JVM unit tests without native SDK dependencies.
  */
@@ -405,8 +411,202 @@ data class RoomSurfaceSnapshot(
 )
 
 /**
- * Evaluated exact transform layout for the Act 1 ceiling portal, sliding trim halves, and seam
- * guide in Stage world coordinates (meters, Y-up).
+ * Opening progress threshold above which the ceiling portal and its 4 boundary rails become
+ * visible (`open <= 0.005f` keeps the ceiling 100% clean real-world passthrough).
+ */
+const val CEILING_OPEN_VISIBILITY_THRESHOLD: Float = 0.005f
+
+/**
+ * Opening progress at which the 4-edge blurred ceiling-to-wall gradient veils reach full
+ * opacity (`open ∈ [0.005 .. 0.14]` eases in smoothly).
+ */
+const val CEILING_EDGE_FADE_IN_END: Float = 0.14f
+
+/** Vertical downward drop of the 4 wall-wash gradient curtains from `y = 0` to `y = -0.42 m`. */
+const val WALL_BLEND_HEIGHT_METERS: Float = 0.42f
+
+/** Tiny inward wall inset (`4 mm`) so vertical wall-wash curtains sit cleanly inside the walls. */
+const val WALL_BLEND_INSET_METERS: Float = 0.004f
+
+/** Inward horizontal reach (`38 cm`) of the 4 ceiling-edge blur veils from each wall into the sky. */
+const val CEILING_FEATHER_DEPTH_METERS: Float = 0.38f
+
+/** Vertical offset (`-4 mm`) of Left/Right ceiling-edge blur veils just below the ceiling plane. */
+const val CEILING_FEATHER_DROP_METERS: Float = 0.004f
+
+/** Slight extra vertical offset (`-4.8 mm`) for Front/Back blur veils to prevent corner z-fighting. */
+const val CEILING_FEATHER_CROSS_DROP_METERS: Float = 0.0048f
+
+/**
+ * Half of `ceiling_trim_panel.glb`'s `0.06 m` thickness along local Z (kept for boundary rail
+ * geometry helpers).
+ */
+const val CEILING_BOUNDARY_HALF_THICKNESS_METERS: Float = 0.03f
+
+/**
+ * Smooth cubic opacity envelope `[0f, 1f]` for all 4-edge blurred wall-blend curtains and
+ * inward ceiling-edge feather veils: exact `0f` while closed (`open <= 0.005f`), silky smoothstep
+ * fade-in over `[0.005f .. 0.14f]`, and `1f` once open past `14%`.
+ */
+fun computeCeilingEdgeBlendOpacity(openProgress: Float): Float {
+    val open = openProgress.coerceIn(0f, 1f)
+    if (open <= CEILING_OPEN_VISIBILITY_THRESHOLD) return 0f
+    if (open >= CEILING_EDGE_FADE_IN_END) return 1f
+    val t = ((open - CEILING_OPEN_VISIBILITY_THRESHOLD) /
+        (CEILING_EDGE_FADE_IN_END - CEILING_OPEN_VISIBILITY_THRESHOLD)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+/**
+ * Local-space (under `portalRoot`) transform specification for one unit-plane edge-blend strip
+ * (either a vertical wall-wash gradient curtain or a horizontal ceiling-edge feather strip).
+ */
+data class CeilingEdgeBlendStripLayout(
+    val localPosition: Vec3,
+    val localRotation: Quat4,
+    val scaleX: Float,
+    val scaleY: Float
+)
+
+/**
+ * Complete local-space layout for all 4 vertical wall-wash gradient curtains and all 4 horizontal
+ * ceiling-edge feather strips framing `[-halfW, leadingEdgeLocalX] × [-halfD, +halfD]`.
+ */
+data class CeilingEdgeBlendLayout(
+    val visible: Boolean,
+    val fadeAlpha: Float,
+    val leftWallCurtain: CeilingEdgeBlendStripLayout,
+    val rightWallCurtain: CeilingEdgeBlendStripLayout,
+    val frontWallCurtain: CeilingEdgeBlendStripLayout,
+    val backWallCurtain: CeilingEdgeBlendStripLayout,
+    val leftCeilingFeather: CeilingEdgeBlendStripLayout,
+    val rightCeilingFeather: CeilingEdgeBlendStripLayout,
+    val frontCeilingFeather: CeilingEdgeBlendStripLayout,
+    val backCeilingFeather: CeilingEdgeBlendStripLayout
+)
+
+private val EDGE_WALL_ROT_LEFT = Quat4.fromAxisAngleDegrees(Vec3(0f, 1f, 0f), 90f)
+private val EDGE_WALL_ROT_RIGHT = Quat4.fromAxisAngleDegrees(Vec3(0f, 1f, 0f), -90f)
+private val EDGE_WALL_ROT_FRONT = Quat4.IDENTITY
+private val EDGE_WALL_ROT_BACK = Quat4.fromAxisAngleDegrees(Vec3(0f, 1f, 0f), 180f)
+
+private val EDGE_PITCH_DOWN = Quat4.fromAxisAngleDegrees(Vec3(1f, 0f, 0f), 90f)
+private val EDGE_FEATHER_ROT_LEFT = Quat4.multiply(
+    Quat4.fromAxisAngleDegrees(Vec3(0f, 1f, 0f), -90f),
+    EDGE_PITCH_DOWN
+)
+private val EDGE_FEATHER_ROT_RIGHT = Quat4.multiply(
+    Quat4.fromAxisAngleDegrees(Vec3(0f, 1f, 0f), 90f),
+    EDGE_PITCH_DOWN
+)
+private val EDGE_FEATHER_ROT_FRONT = Quat4.multiply(
+    Quat4.fromAxisAngleDegrees(Vec3(0f, 1f, 0f), 180f),
+    EDGE_PITCH_DOWN
+)
+private val EDGE_FEATHER_ROT_BACK = EDGE_PITCH_DOWN
+
+/**
+ * Computes exact local-space placements for the 4 vertical wall-wash gradient curtains
+ * (`y ∈ [-0.36 m, 0]`, facing inward) and 4 horizontal ceiling-edge feather strips
+ * (`y ≈ -0.004 m`, extending up to `0.26 m` inward into the open sky).
+ */
+fun computeCeilingEdgeBlendLayout(
+    portalLayout: CeilingPortalLayout,
+    openProgress: Float
+): CeilingEdgeBlendLayout {
+    val fadeAlpha = computeCeilingEdgeBlendOpacity(openProgress)
+    val visible = portalLayout.showBoundaries && fadeAlpha > 0f
+
+    val fullD = portalLayout.fullDepthMeters
+    val halfD = fullD * 0.5f
+    val openW = portalLayout.openWidthMeters
+    val leftX = portalLayout.leftEdgeLocalX
+    val rightX = portalLayout.leadingEdgeLocalX
+    val centerX = portalLayout.openCenterLocalX
+
+    val wallInsetX = minOf(WALL_BLEND_INSET_METERS, openW * 0.25f)
+    val wallInsetZ = minOf(WALL_BLEND_INSET_METERS, fullD * 0.25f)
+    val wallCenterY = -WALL_BLEND_HEIGHT_METERS * 0.5f
+
+    // Keep inward ceiling feathers strictly inside the currently open rectangle
+    val lrFeatherDepth = minOf(CEILING_FEATHER_DEPTH_METERS, openW * 0.5f).coerceAtLeast(0.001f)
+    val fbFeatherDepth = minOf(CEILING_FEATHER_DEPTH_METERS, fullD * 0.5f).coerceAtLeast(0.001f)
+
+    return CeilingEdgeBlendLayout(
+        visible = visible,
+        fadeAlpha = fadeAlpha,
+        leftWallCurtain = CeilingEdgeBlendStripLayout(
+            localPosition = Vec3(leftX + wallInsetX, wallCenterY, 0f),
+            localRotation = EDGE_WALL_ROT_LEFT,
+            scaleX = fullD,
+            scaleY = WALL_BLEND_HEIGHT_METERS
+        ),
+        rightWallCurtain = CeilingEdgeBlendStripLayout(
+            localPosition = Vec3(rightX - wallInsetX, wallCenterY, 0f),
+            localRotation = EDGE_WALL_ROT_RIGHT,
+            scaleX = fullD,
+            scaleY = WALL_BLEND_HEIGHT_METERS
+        ),
+        frontWallCurtain = CeilingEdgeBlendStripLayout(
+            localPosition = Vec3(centerX, wallCenterY, -halfD + wallInsetZ),
+            localRotation = EDGE_WALL_ROT_FRONT,
+            scaleX = openW,
+            scaleY = WALL_BLEND_HEIGHT_METERS
+        ),
+        backWallCurtain = CeilingEdgeBlendStripLayout(
+            localPosition = Vec3(centerX, wallCenterY, halfD - wallInsetZ),
+            localRotation = EDGE_WALL_ROT_BACK,
+            scaleX = openW,
+            scaleY = WALL_BLEND_HEIGHT_METERS
+        ),
+        leftCeilingFeather = CeilingEdgeBlendStripLayout(
+            localPosition = Vec3(leftX + lrFeatherDepth * 0.5f, -CEILING_FEATHER_DROP_METERS, 0f),
+            localRotation = EDGE_FEATHER_ROT_LEFT,
+            scaleX = fullD,
+            scaleY = lrFeatherDepth
+        ),
+        rightCeilingFeather = CeilingEdgeBlendStripLayout(
+            localPosition = Vec3(rightX - lrFeatherDepth * 0.5f, -CEILING_FEATHER_DROP_METERS, 0f),
+            localRotation = EDGE_FEATHER_ROT_RIGHT,
+            scaleX = fullD,
+            scaleY = lrFeatherDepth
+        ),
+        frontCeilingFeather = CeilingEdgeBlendStripLayout(
+            localPosition = Vec3(centerX, -CEILING_FEATHER_CROSS_DROP_METERS, -halfD + fbFeatherDepth * 0.5f),
+            localRotation = EDGE_FEATHER_ROT_FRONT,
+            scaleX = openW,
+            scaleY = fbFeatherDepth
+        ),
+        backCeilingFeather = CeilingEdgeBlendStripLayout(
+            localPosition = Vec3(centerX, -CEILING_FEATHER_CROSS_DROP_METERS, halfD - fbFeatherDepth * 0.5f),
+            localRotation = EDGE_FEATHER_ROT_BACK,
+            scaleX = openW,
+            scaleY = fbFeatherDepth
+        )
+    )
+}
+
+/**
+ * Local-space (under `portalRoot`) and Stage world-space placement of one architectural ceiling
+ * boundary rail (`ceiling_trim_panel.glb`: `1.00 m` along X, `0.08 m` Y, `0.06 m` Z, underside
+ * flush at `y = 0`).
+ */
+data class CeilingBoundaryRailLayout(
+    val localPosition: Vec3,
+    val localYawDegrees: Float,
+    val scaleX: Float,
+    val worldPosition: Vec3
+)
+
+/**
+ * Evaluated exact transform layout for the Act 1 left-to-right ceiling portal, all 4 architectural
+ * boundary rails (Left, Right/Leading, Front, Back), and open portal corners in Stage world
+ * coordinates (meters, Y-up).
+ *
+ * When closed (`open <= 0.005f`), [showBoundaries] and [showSeamLine] are both `false` so the
+ * real ceiling stays 100% clean passthrough. As `open` advances `> 0.005f .. 1.0f`, the open sky
+ * grows from `-halfW` rightward to `leadingEdgeLocalX = -halfW + fullWidthMeters * open`, framed
+ * on all 4 edges through `100%` fully open (`[-halfW, +halfW] × [-halfD, +halfD]`).
  *
  * Used identically by [com.merrychristmas.spatial.scene.ChristmasSceneController] and JVM unit tests.
  */
@@ -416,24 +616,36 @@ data class CeilingPortalLayout(
     val fullWidthMeters: Float,
     val fullDepthMeters: Float,
     val openWidthMeters: Float,
+    val openCenterLocalX: Float,
+    val leftEdgeLocalX: Float,
+    val leadingEdgeLocalX: Float,
     val halfOpenOffsetMeters: Float,
     val rightAxisXZ: Vec3,
     val depthAxisXZ: Vec3,
+    val openPortalCenterWorldPos: Vec3,
+    val showBoundaries: Boolean,
+    val showSeamLine: Boolean,
+    val leftBoundary: CeilingBoundaryRailLayout,
+    val rightBoundary: CeilingBoundaryRailLayout,
+    val frontBoundary: CeilingBoundaryRailLayout,
+    val backBoundary: CeilingBoundaryRailLayout,
     val leftTrimWorldPos: Vec3,
     val rightTrimWorldPos: Vec3,
-    val seamCenterWorldPos: Vec3,
+    val frontTrimWorldPos: Vec3,
+    val backTrimWorldPos: Vec3,
     val openCornersWorld: List<Vec3>
 )
 
 /**
- * Computes exact Stage-space transforms for the ceiling portal, left/right sliding trim halves,
- * center seam guide, and open portal corners from a [CeilingPlacement] and [openProgress].
+ * Computes exact local-space and Stage-space transforms for the left-to-right ceiling portal,
+ * all 4 boundary trim rails (Left, Right/Leading, Front, Back), and open portal corners from a
+ * [CeilingPlacement] and [openProgress].
  */
 fun computeCeilingPortalLayout(
     ceiling: CeilingPlacement,
     openProgress: Float,
     trimDropMeters: Float = 0.008f,
-    seamDropMeters: Float = 0.010f
+    boundaryHalfThicknessMeters: Float = CEILING_BOUNDARY_HALF_THICKNESS_METERS
 ): CeilingPortalLayout {
     val open = openProgress.coerceIn(0f, 1f)
     val rad = (ceiling.yawDegrees * PI / 180.0).toFloat()
@@ -442,29 +654,64 @@ fun computeCeilingPortalLayout(
 
     val fullW = ceiling.widthMeters.coerceAtLeast(0.1f)
     val fullD = ceiling.depthMeters.coerceAtLeast(0.1f)
-    val openW = (open * fullW).coerceAtLeast(0.001f)
-    val halfOpen = open * fullW * 0.5f
+    val halfW = fullW * 0.5f
     val halfD = fullD * 0.5f
 
-    val center = Vec3(ceiling.centerXMeters, ceiling.heightMeters, ceiling.centerZMeters)
-    val leftTrim = Vec3(
-        x = center.x - right.x * halfOpen,
-        y = center.y - trimDropMeters,
-        z = center.z - right.z * halfOpen
-    )
-    val rightTrim = Vec3(
-        x = center.x + right.x * halfOpen,
-        y = center.y - trimDropMeters,
-        z = center.z + right.z * halfOpen
-    )
-    val seamCenter = Vec3(center.x, center.y - seamDropMeters, center.z)
+    val rawOpenW = open * fullW
+    val openW = rawOpenW.coerceAtLeast(0.001f)
+    val halfOpen = rawOpenW * 0.5f
+    val leftEdgeLocalX = -halfW
+    val leadingEdgeLocalX = -halfW + rawOpenW
+    val openCenterLocalX = -halfW + halfOpen
 
-    val halfOpenX = openW * 0.5f
+    val showBoundaries = open > CEILING_OPEN_VISIBILITY_THRESHOLD
+    val showSeamLine = false
+
+    val center = Vec3(ceiling.centerXMeters, ceiling.heightMeters, ceiling.centerZMeters)
+    val openPortalCenterWorld = center + right * openCenterLocalX
+
+    fun toWorld(local: Vec3): Vec3 = Vec3(
+        x = center.x + right.x * local.x + depth.x * local.z,
+        y = center.y + local.y,
+        z = center.z + right.z * local.x + depth.z * local.z
+    )
+
+    val leftLocalPos = Vec3(leftEdgeLocalX + boundaryHalfThicknessMeters, -trimDropMeters, 0f)
+    val rightLocalPos = Vec3(leadingEdgeLocalX - boundaryHalfThicknessMeters, -trimDropMeters, 0f)
+    val frontLocalPos = Vec3(openCenterLocalX, -trimDropMeters, -halfD + boundaryHalfThicknessMeters)
+    val backLocalPos = Vec3(openCenterLocalX, -trimDropMeters, halfD - boundaryHalfThicknessMeters)
+
+    val leftBoundary = CeilingBoundaryRailLayout(
+        localPosition = leftLocalPos,
+        localYawDegrees = 90f,
+        scaleX = fullD,
+        worldPosition = toWorld(leftLocalPos)
+    )
+    val rightBoundary = CeilingBoundaryRailLayout(
+        localPosition = rightLocalPos,
+        localYawDegrees = 90f,
+        scaleX = fullD,
+        worldPosition = toWorld(rightLocalPos)
+    )
+    val frontBoundary = CeilingBoundaryRailLayout(
+        localPosition = frontLocalPos,
+        localYawDegrees = 0f,
+        scaleX = openW,
+        worldPosition = toWorld(frontLocalPos)
+    )
+    val backBoundary = CeilingBoundaryRailLayout(
+        localPosition = backLocalPos,
+        localYawDegrees = 0f,
+        scaleX = openW,
+        worldPosition = toWorld(backLocalPos)
+    )
+
+    val openEndLocalX = leftEdgeLocalX + openW
     val corners = listOf(
-        center - right * halfOpenX - depth * halfD,
-        center + right * halfOpenX - depth * halfD,
-        center + right * halfOpenX + depth * halfD,
-        center - right * halfOpenX + depth * halfD
+        center + right * leftEdgeLocalX - depth * halfD,
+        center + right * openEndLocalX - depth * halfD,
+        center + right * openEndLocalX + depth * halfD,
+        center + right * leftEdgeLocalX + depth * halfD
     )
 
     return CeilingPortalLayout(
@@ -473,14 +720,688 @@ fun computeCeilingPortalLayout(
         fullWidthMeters = fullW,
         fullDepthMeters = fullD,
         openWidthMeters = openW,
+        openCenterLocalX = openCenterLocalX,
+        leftEdgeLocalX = leftEdgeLocalX,
+        leadingEdgeLocalX = leadingEdgeLocalX,
         halfOpenOffsetMeters = halfOpen,
         rightAxisXZ = right,
         depthAxisXZ = depth,
-        leftTrimWorldPos = leftTrim,
-        rightTrimWorldPos = rightTrim,
-        seamCenterWorldPos = seamCenter,
+        openPortalCenterWorldPos = openPortalCenterWorld,
+        showBoundaries = showBoundaries,
+        showSeamLine = showSeamLine,
+        leftBoundary = leftBoundary,
+        rightBoundary = rightBoundary,
+        frontBoundary = frontBoundary,
+        backBoundary = backBoundary,
+        leftTrimWorldPos = leftBoundary.worldPosition,
+        rightTrimWorldPos = rightBoundary.worldPosition,
+        frontTrimWorldPos = frontBoundary.worldPosition,
+        backTrimWorldPos = backBoundary.worldPosition,
         openCornersWorld = corners
     )
+}
+
+/**
+ * Re-orients a rectangular [CeilingPlacement] in 90° steps (keeping 0.0° flush alignment with all
+ * 4 real room walls) so its local `+X` opening axis points as closely as possible to the user's
+ * horizontal right vector `(-userForwardZ, userForwardX)`.
+ *
+ * Guarantees `dot(ceilingRightAxis, userRight) >= cos(45°) > 0`, so `-halfW` is genuinely on the
+ * user's LEFT and `+halfW` is on the user's RIGHT when swiping left -> right.
+ */
+fun orientCeilingLeftToRight(
+    ceiling: CeilingPlacement,
+    userForwardX: Float,
+    userForwardZ: Float
+): CeilingPlacement {
+    val fwdLen = hypot(userForwardX, userForwardZ)
+    if (!fwdLen.isFinite() || fwdLen < 1e-4f) return ceiling
+    val userRightX = -userForwardZ / fwdLen
+    val userRightZ = userForwardX / fwdLen
+
+    val baseYaw = ceiling.yawDegrees
+    val candidates = arrayOf(
+        Triple(wrapYaw180(baseYaw), ceiling.widthMeters, ceiling.depthMeters),
+        Triple(wrapYaw180(baseYaw + 180f), ceiling.widthMeters, ceiling.depthMeters),
+        Triple(wrapYaw180(baseYaw + 90f), ceiling.depthMeters, ceiling.widthMeters),
+        Triple(wrapYaw180(baseYaw - 90f), ceiling.depthMeters, ceiling.widthMeters)
+    )
+
+    var best = candidates[0]
+    var bestDot = Float.NEGATIVE_INFINITY
+    for (candidate in candidates) {
+        val rad = (candidate.first * PI / 180.0).toFloat()
+        val ux = cos(rad)
+        val uz = -sin(rad)
+        val dot = ux * userRightX + uz * userRightZ
+        if (dot > bestDot + 1e-4f) {
+            bestDot = dot
+            best = candidate
+        }
+    }
+
+    return ceiling.copy(
+        yawDegrees = best.first,
+        widthMeters = best.second,
+        depthMeters = best.third
+    )
+}
+
+/**
+ * Projects a horizontal drag delta `(dragX, dragZ)` onto the ceiling's left-to-right `+U` axis
+ * `(axisX, axisZ)` so dragging left -> right returns a positive opening delta and right -> left
+ * returns a negative closing delta.
+ */
+fun projectHorizontalDragAlongAxis(
+    dragX: Float,
+    dragZ: Float,
+    axisX: Float,
+    axisZ: Float
+): Float {
+    if (!dragX.isFinite() || !dragZ.isFinite()) return 0f
+    val (ux, uz) = normalizeHorizontal(axisX, axisZ)
+    return dragX * ux + dragZ * uz
+}
+
+/** Default inward wall margin for the glowing Tree Placement Reticle (`0.85 m`). */
+const val TREE_RETICLE_WALL_MARGIN_METERS: Float = 0.85f
+
+/** Minimum horizontal distance from the HMD for the Tree Placement Reticle (`1.15 m`). */
+const val TREE_RETICLE_MIN_DISTANCE_METERS: Float = 1.15f
+
+/** Maximum horizontal distance from the HMD for the Tree Placement Reticle (`3.40 m`). */
+const val TREE_RETICLE_MAX_DISTANCE_METERS: Float = 3.40f
+
+/** Fallback horizontal distance when looking above or parallel to the horizon (`2.05 m`). */
+const val TREE_RETICLE_FALLBACK_DISTANCE_METERS: Float = 2.05f
+
+/** Nominal real-world height of `hero_santa.glb` / assembled Santa in meters (`1.75 m`). */
+const val SANTA_NOMINAL_HEIGHT_METERS: Float = 1.75f
+
+/** Vertical room clearance reserve used to scale Santa's height safely below the ceiling. */
+const val SANTA_CEILING_CLEARANCE_RESERVE_METERS: Float = 0.85f
+
+/** Maximum plausible absolute Stage-space tracking coordinate (meters) to reject driver spikes. */
+const val MAX_VALID_TRACKING_COORD_METERS: Float = 50f
+
+/** Maximum plausible distance from HMD for a tracked hand or controller used in direct grabbing. */
+const val MAX_HAND_REACH_FROM_HEAD_METERS: Float = 1.25f
+
+/**
+ * Exact glTF Y-up snap anchor (meters, at `1.0x` scale) of `santa_hat.glb`'s lower fur-brim pivot
+ * relative to `hero_santa_hatless.glb`'s `(0, 0, 0)` grounded origin (verified round-trip height
+ * `1.75000 m` exact from `@santa-hat-split` #128).
+ */
+const val SANTA_HAT_SNAP_X_METERS: Float = 0.026308f
+const val SANTA_HAT_SNAP_Y_METERS: Float = 1.565982f
+const val SANTA_HAT_SNAP_Z_METERS: Float = -0.105502f
+
+/** Miniature Santa uniform scale during the opening hat ritual (`0.36 * 1.75 m = 0.63 m` tall). */
+const val MINI_SANTA_SCALE: Float = 0.36f
+/** Distance ahead of the user's locked launch horizontal facing for miniature Santa (`0.90 m`). */
+const val MINI_SANTA_DISTANCE_AHEAD_METERS: Float = 0.90f
+/** Vertical drop below the user's locked launch head height for miniature Santa's base (`0.34 m`). */
+const val MINI_SANTA_BELOW_HEAD_METERS: Float = 0.34f
+/** Floating Santa hat offset to the user's right of miniature Santa (`0.30 m`). */
+const val SANTA_HAT_REST_RIGHT_OFFSET_METERS: Float = 0.30f
+/** Floating Santa hat offset closer toward the user relative to miniature Santa (`0.10 m`). */
+const val SANTA_HAT_REST_CLOSER_OFFSET_METERS: Float = 0.10f
+/** Vertical drop below the user's locked launch head height for the floating hat rest spot (`0.14 m`). */
+const val SANTA_HAT_REST_BELOW_HEAD_METERS: Float = 0.14f
+
+/**
+ * Returns [sample] only when non-null and its capture [timestampMs] is within [maxAgeMs] of
+ * [nowMs], preventing stale poses after tracking callbacks stop.
+ */
+fun <T> freshTrackingSampleOrNull(sample: T?, timestampMs: Long, nowMs: Long, maxAgeMs: Long): T? {
+    if (sample == null || timestampMs <= 0L) return null
+    val ageMs = nowMs - timestampMs
+    return if (ageMs in 0L..maxAgeMs) sample else null
+}
+
+/**
+ * Returns true when [samplePos] is finite, within [MAX_VALID_TRACKING_COORD_METERS], and within
+ * [maxReachMeters] of [headPos].
+ */
+fun isWithinArmReach(
+    samplePos: Vec3,
+    headPos: Vec3,
+    maxReachMeters: Float = MAX_HAND_REACH_FROM_HEAD_METERS
+): Boolean {
+    if (!samplePos.isFinite() || !headPos.isFinite()) return false
+    if (abs(samplePos.x) > MAX_VALID_TRACKING_COORD_METERS ||
+        abs(samplePos.y) > MAX_VALID_TRACKING_COORD_METERS ||
+        abs(samplePos.z) > MAX_VALID_TRACKING_COORD_METERS
+    ) return false
+    val dx = samplePos.x - headPos.x
+    val dy = samplePos.y - headPos.y
+    val dz = samplePos.z - headPos.z
+    val dist = kotlin.math.sqrt(dx * dx + dy * dy + dz * dz)
+    return dist.isFinite() && dist <= maxReachMeters
+}
+
+/**
+ * Computes miniature Santa's locked anchor base position in Stage meters (`~0.90 m` ahead of
+ * [launchHeadPos] along [launchForwardXZ], at `headY - 0.34 m`), clamped cleanly inside the
+ * captured [ceiling] footprint and vertical floor/ceiling clearance.
+ */
+fun computeMiniSantaAnchorPosition(
+    launchHeadPos: Vec3,
+    launchForwardXZ: Vec3,
+    ceiling: CeilingPlacement,
+    floorY: Float,
+    distanceAheadMeters: Float = MINI_SANTA_DISTANCE_AHEAD_METERS,
+    belowHeadMeters: Float = MINI_SANTA_BELOW_HEAD_METERS,
+    wallMarginMeters: Float = 0.40f,
+    miniScale: Float = MINI_SANTA_SCALE,
+    nominalHeightMeters: Float = SANTA_NOMINAL_HEIGHT_METERS
+): Vec3 {
+    val (fx, fz) = if (hypot(launchForwardXZ.x, launchForwardXZ.z) > 0.10f) {
+        normalizeHorizontal(launchForwardXZ.x, launchForwardXZ.z)
+    } else {
+        0f to -1f
+    }
+    val rawX = launchHeadPos.x + fx * distanceAheadMeters
+    val rawZ = launchHeadPos.z + fz * distanceAheadMeters
+    val (clampedX, clampedZ) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+        x = rawX,
+        z = rawZ,
+        ceiling = ceiling,
+        wallMarginMeters = wallMarginMeters
+    )
+    val minY = floorY + 0.12f
+    val maxY = maxOf(minY, ceiling.heightMeters - miniScale * nominalHeightMeters - 0.16f)
+    val y = (launchHeadPos.y - belowHeadMeters).coerceIn(minY, maxY)
+    return Vec3(clampedX, y, clampedZ)
+}
+
+/**
+ * Computes the floating Santa hat's inviting rest position (`~0.30 m` to the user's right of
+ * [miniSantaPos], `+0.10 m` closer toward the user, at `headY - 0.14 m`), clamped cleanly inside
+ * the room bounds.
+ */
+fun computeSantaHatRestPosition(
+    miniSantaPos: Vec3,
+    launchHeadPos: Vec3,
+    launchForwardXZ: Vec3,
+    ceiling: CeilingPlacement,
+    floorY: Float,
+    rightOffsetMeters: Float = SANTA_HAT_REST_RIGHT_OFFSET_METERS,
+    closerOffsetMeters: Float = SANTA_HAT_REST_CLOSER_OFFSET_METERS,
+    belowHeadMeters: Float = SANTA_HAT_REST_BELOW_HEAD_METERS,
+    wallMarginMeters: Float = 0.25f
+): Vec3 {
+    val (fx, fz) = if (hypot(launchForwardXZ.x, launchForwardXZ.z) > 0.10f) {
+        normalizeHorizontal(launchForwardXZ.x, launchForwardXZ.z)
+    } else {
+        0f to -1f
+    }
+    // Right-handed Y-up: userRight = cross(forward, up) = (-fz, fx)
+    val rx = -fz
+    val rz = fx
+    val rawX = miniSantaPos.x + rx * rightOffsetMeters - fx * closerOffsetMeters
+    val rawZ = miniSantaPos.z + rz * rightOffsetMeters - fz * closerOffsetMeters
+    val (clampedX, clampedZ) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+        x = rawX,
+        z = rawZ,
+        ceiling = ceiling,
+        wallMarginMeters = wallMarginMeters
+    )
+    val minY = floorY + 0.35f
+    val maxY = maxOf(minY, ceiling.heightMeters - 0.30f)
+    val y = (launchHeadPos.y - belowHeadMeters).coerceIn(minY, maxY)
+    return Vec3(clampedX, y, clampedZ)
+}
+
+/**
+ * Transforms Santa's local hat-snap anchor [snapLocal] (in glTF Y-up meters at `1.0x` scale) into
+ * Stage world meters given Santa's current [santaPos], [santaYawDegrees], and [santaScale].
+ */
+fun computeSantaHeadSnapWorldPos(
+    santaPos: Vec3,
+    santaYawDegrees: Float,
+    santaScale: Float,
+    snapLocal: Vec3 = Vec3(SANTA_HAT_SNAP_X_METERS, SANTA_HAT_SNAP_Y_METERS, SANTA_HAT_SNAP_Z_METERS)
+): Vec3 {
+    val qYaw = Quat4.fromAxisAngleDegrees(Vec3(0f, 1f, 0f), santaYawDegrees)
+    return santaPos + qYaw.rotate(snapLocal * santaScale)
+}
+
+/**
+ * Computes miniature Santa's elevated waiting-hover position near the open starry sky while the
+ * user chooses where to plant the Christmas tree.
+ */
+fun computeSantaWaitingHoverPosition(
+    miniSantaAnchorPos: Vec3,
+    launchForwardXZ: Vec3,
+    ceiling: CeilingPlacement,
+    floorY: Float,
+    miniScale: Float = MINI_SANTA_SCALE,
+    nominalHeightMeters: Float = SANTA_NOMINAL_HEIGHT_METERS
+): Vec3 {
+    val (fx, fz) = if (hypot(launchForwardXZ.x, launchForwardXZ.z) > 0.10f) {
+        normalizeHorizontal(launchForwardXZ.x, launchForwardXZ.z)
+    } else {
+        0f to -1f
+    }
+    val (clampedX, clampedZ) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+        x = miniSantaAnchorPos.x + fx * 0.40f,
+        z = miniSantaAnchorPos.z + fz * 0.40f,
+        ceiling = ceiling,
+        wallMarginMeters = 0.45f
+    )
+    val minY = floorY + 0.55f
+    val maxY = maxOf(minY, ceiling.heightMeters - miniScale * nominalHeightMeters - 0.22f)
+    val desiredY = maxOf(miniSantaAnchorPos.y + 0.44f, ceiling.heightMeters - 1.00f)
+    return Vec3(clampedX, desiredY.coerceIn(minY, maxY), clampedZ)
+}
+
+/**
+ * Pure-Kotlin 3D ray `(origin, direction)` in Stage world meters (right-handed Y-up).
+ */
+data class SpatialRay(
+    val origin: Vec3,
+    val direction: Vec3
+) {
+    fun isValid(): Boolean = origin.isFinite() && direction.isFinite() &&
+        (direction.x * direction.x + direction.y * direction.y + direction.z * direction.z) > 1e-6f
+}
+
+/**
+ * Evaluated Stage-space hover pose and ceiling-safe uniform scale for Santa Claus.
+ */
+data class SantaHoverPose(
+    val position: Vec3,
+    val yawDegrees: Float,
+    val scale: Float
+)
+
+/**
+ * Evaluated Stage-space hover pose for the floating mysterious gift box.
+ */
+data class GiftHoverPose(
+    val position: Vec3,
+    val yawDegrees: Float
+)
+
+/**
+ * Intersects a 3D Stage-space ray `(rayOrigin, rayDirection)` with the horizontal plane
+ * `y = planeY`, returning the forward hit point or `null` when parallel, behind the ray,
+ * non-finite, or farther than [maxDistanceMeters].
+ */
+fun intersectRayWithHorizontalPlane(
+    rayOrigin: Vec3,
+    rayDirection: Vec3,
+    planeY: Float,
+    maxDistanceMeters: Float = 25f
+): Vec3? {
+    if (!rayOrigin.isFinite() || !rayDirection.isFinite() || !planeY.isFinite()) return null
+    val dirY = rayDirection.y
+    if (abs(dirY) < 1e-4f) return null
+    val t = (planeY - rayOrigin.y) / dirY
+    if (!t.isFinite() || t <= 0.02f || t > maxDistanceMeters) return null
+    val hx = rayOrigin.x + rayDirection.x * t
+    val hz = rayOrigin.z + rayDirection.z * t
+    if (!hx.isFinite() || !hz.isFinite()) return null
+    return Vec3(hx, planeY, hz)
+}
+
+/**
+ * Computes the clamped Stage-space floor position for the glowing Tree Placement Reticle by
+ * intersecting the user's gaze or right-hand pointing ray with `y = floorY`, clamping horizontal
+ * distance from the HMD to `[minDistanceMeters .. maxDistanceMeters]`, and clamping cleanly inside
+ * the captured [ceiling] room footprint with [wallMarginMeters] clearance.
+ */
+fun computeTreeReticleTarget(
+    rayOrigin: Vec3,
+    rayDirection: Vec3,
+    headPos: Vec3,
+    headForwardXZ: Vec3,
+    floorY: Float,
+    ceiling: CeilingPlacement,
+    minDistanceMeters: Float = TREE_RETICLE_MIN_DISTANCE_METERS,
+    maxDistanceMeters: Float = TREE_RETICLE_MAX_DISTANCE_METERS,
+    fallbackDistanceMeters: Float = TREE_RETICLE_FALLBACK_DISTANCE_METERS,
+    wallMarginMeters: Float = TREE_RETICLE_WALL_MARGIN_METERS
+): Vec3 {
+    val safeMin = minDistanceMeters.coerceAtLeast(0.40f)
+    val safeMax = maxDistanceMeters.coerceAtLeast(safeMin)
+    val safeFallback = fallbackDistanceMeters.coerceIn(safeMin, safeMax)
+    val safeHeadX = if (headPos.x.isFinite()) headPos.x else 0f
+    val safeHeadZ = if (headPos.z.isFinite()) headPos.z else 0f
+
+    val hit = intersectRayWithHorizontalPlane(rayOrigin, rayDirection, floorY)
+    val (rawX, rawZ) = if (hit != null) {
+        val dx = hit.x - safeHeadX
+        val dz = hit.z - safeHeadZ
+        val dist = hypot(dx, dz)
+        if (dist > 1e-4f) {
+            val clampedDist = dist.coerceIn(safeMin, safeMax)
+            (safeHeadX + (dx / dist) * clampedDist) to (safeHeadZ + (dz / dist) * clampedDist)
+        } else {
+            val (fx, fz) = resolveFallbackForwardXZ(rayDirection, headForwardXZ)
+            (safeHeadX + fx * safeFallback) to (safeHeadZ + fz * safeFallback)
+        }
+    } else {
+        val (fx, fz) = resolveFallbackForwardXZ(rayDirection, headForwardXZ)
+        (safeHeadX + fx * safeFallback) to (safeHeadZ + fz * safeFallback)
+    }
+
+    val (clampedX, clampedZ) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+        x = rawX,
+        z = rawZ,
+        ceiling = ceiling,
+        wallMarginMeters = wallMarginMeters
+    )
+    return Vec3(clampedX, floorY, clampedZ)
+}
+
+/**
+ * Computes the right-handed `+Y` yaw (in degrees) so an entity at [fromPos] whose authored front
+ * points along local `+Z` (shifted by [forwardAxisYawOffsetDegrees]) faces horizontally toward
+ * [userPos].
+ */
+fun computeYawFacingUserDegrees(
+    fromPos: Vec3,
+    userPos: Vec3,
+    forwardAxisYawOffsetDegrees: Float = 0f
+): Float {
+    val dx = userPos.x - fromPos.x
+    val dz = userPos.z - fromPos.z
+    if (!dx.isFinite() || !dz.isFinite() || hypot(dx, dz) < 1e-4f) {
+        return wrapYaw180(forwardAxisYawOffsetDegrees)
+    }
+    val baseYaw = Math.toDegrees(atan2(dx.toDouble(), dz.toDouble())).toFloat()
+    return wrapYaw180(baseYaw + forwardAxisYawOffsetDegrees)
+}
+
+/**
+ * Computes an upright, gently pitch-clamped billboard quaternion whose local `+Z` front normal
+ * faces [userPos] from [fromPos] (ideal for floating Cloud Crystal `AttachmentPanel` cards).
+ */
+fun computeBillboardFacingUser(
+    fromPos: Vec3,
+    userPos: Vec3,
+    maxPitchDegrees: Float = 18f
+): Quat4 {
+    val dx = userPos.x - fromPos.x
+    val dy = userPos.y - fromPos.y
+    val dz = userPos.z - fromPos.z
+    val horiz = hypot(dx, dz)
+    if (!horiz.isFinite() || horiz < 1e-4f) return Quat4.IDENTITY
+    val yawDeg = Math.toDegrees(atan2(dx.toDouble(), dz.toDouble())).toFloat()
+    val rawPitchDeg = -Math.toDegrees(atan2(dy.toDouble(), horiz.toDouble())).toFloat()
+    val pitchDeg = rawPitchDeg.coerceIn(-maxPitchDegrees, maxPitchDegrees)
+    val qYaw = Quat4.fromAxisAngleDegrees(Vec3(0f, 1f, 0f), yawDeg)
+    val qPitch = Quat4.fromAxisAngleDegrees(Vec3(1f, 0f, 0f), pitchDeg)
+    return Quat4.multiply(qYaw, qPitch)
+}
+
+/**
+ * Computes Santa's ceiling-safe uniform scale, tastefully centered in `0.72..0.85` and dynamically
+ * clamped to `(ceilingY - floorY - 0.85f) / 1.75f` so his hat always clears the ceiling cleanly.
+ */
+fun computeSantaCeilingSafeScale(
+    ceilingY: Float,
+    floorY: Float,
+    preferredScale: Float = 0.80f,
+    maxScale: Float = 0.85f,
+    nominalHeightMeters: Float = SANTA_NOMINAL_HEIGHT_METERS
+): Float {
+    val roomHeight = (ceilingY - floorY).coerceAtLeast(1.40f)
+    val ceilingLimited = ((roomHeight - SANTA_CEILING_CLEARANCE_RESERVE_METERS) /
+        nominalHeightMeters.coerceAtLeast(0.5f)).coerceAtLeast(0.35f)
+    return preferredScale.coerceIn(0.72f, maxScale).coerceAtMost(ceilingLimited)
+}
+
+/**
+ * Computes a ceiling-safe uniform scale for the hero botanical Christmas tree (`~2.25 m` tall) so
+ * its star topper never clips into an unusually low ceiling while staying `1.0x` in normal rooms.
+ */
+fun computeHeroTreeScale(
+    ceilingY: Float,
+    floorY: Float,
+    nominalTreeHeightMeters: Float,
+    topClearanceMeters: Float = 0.14f
+): Float {
+    val roomHeight = (ceilingY - floorY).coerceAtLeast(1.50f)
+    val safeNominal = nominalTreeHeightMeters.coerceAtLeast(0.50f)
+    return ((roomHeight - topClearanceMeters) / safeNominal).coerceIn(0.62f, 1.0f)
+}
+
+/**
+ * Computes Santa Claus's Stage-space hovering pose: gliding smoothly down from above the open tree
+ * area along a gentle curved arc over [arrivalProgress] (`0..1`), then hovering ~[sideOffsetMeters]
+ * to the user-right of [treePos] (falling back to user-left if clamped too close to a wall) with
+ * gentle bobbing and continuous yaw facing [headPos].
+ *
+ * Pass a captured [sideReferenceHeadPos] (e.g. from when the tree was placed) so Santa stays
+ * anchored beside the tree when the user walks around while still turning to face [headPos].
+ */
+fun computeSantaHoverPose(
+    treePos: Vec3,
+    headPos: Vec3,
+    ceiling: CeilingPlacement,
+    floorY: Float,
+    arrivalProgress: Float,
+    elapsedSeconds: Float,
+    sideReferenceHeadPos: Vec3 = headPos,
+    sideOffsetMeters: Float = 0.95f,
+    baseHoverHeightAboveFloor: Float = 0.78f,
+    bobAmplitudeMeters: Float = 0.08f,
+    nominalSantaHeightMeters: Float = SANTA_NOMINAL_HEIGHT_METERS,
+    preferredScale: Float = 0.80f,
+    wallMarginMeters: Float = 0.50f,
+    forwardAxisYawOffsetDegrees: Float = 0f,
+    startPos: Vec3? = null,
+    startScale: Float? = null
+): SantaHoverPose {
+    val baseScale = computeSantaCeilingSafeScale(
+        ceilingY = ceiling.heightMeters,
+        floorY = floorY,
+        preferredScale = preferredScale,
+        nominalHeightMeters = nominalSantaHeightMeters
+    )
+
+    val toTreeX = treePos.x - sideReferenceHeadPos.x
+    val toTreeZ = treePos.z - sideReferenceHeadPos.z
+    val (fx, fz) = if (hypot(toTreeX, toTreeZ) > 0.10f) {
+        normalizeHorizontal(toTreeX, toTreeZ)
+    } else {
+        0f to -1f
+    }
+    // Right-handed Y-up: userRight = cross(forward, up) = (-fz, fx)
+    val rx = -fz
+    val rz = fx
+
+    val rightCand = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+        x = treePos.x + rx * sideOffsetMeters,
+        z = treePos.z + rz * sideOffsetMeters,
+        ceiling = ceiling,
+        wallMarginMeters = wallMarginMeters
+    )
+    val rightClearance = hypot(rightCand.first - treePos.x, rightCand.second - treePos.z)
+    val (endX, endZ) = if (rightClearance >= sideOffsetMeters * 0.65f) {
+        rightCand
+    } else {
+        val leftCand = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+            x = treePos.x - rx * sideOffsetMeters,
+            z = treePos.z - rz * sideOffsetMeters,
+            ceiling = ceiling,
+            wallMarginMeters = wallMarginMeters
+        )
+        val leftClearance = hypot(leftCand.first - treePos.x, leftCand.second - treePos.z)
+        if (leftClearance > rightClearance) leftCand else rightCand
+    }
+
+    val scaledHeight = baseScale * nominalSantaHeightMeters
+    val maxSafeHoverY = ceiling.heightMeters - scaledHeight - bobAmplitudeMeters - 0.08f
+    val minHoverY = floorY + 0.15f
+    val desiredHoverY = floorY + baseHoverHeightAboveFloor.coerceIn(0.65f, 0.95f)
+    val endY = desiredHoverY.coerceAtMost(maxSafeHoverY).coerceAtLeast(minHoverY)
+
+    val t = arrivalProgress.coerceIn(0f, 1f)
+    val inv = 1f - t
+    val eased = 1f - inv * inv * inv
+    val rawX: Float
+    val rawZ: Float
+    val baseY: Float
+    val resolvedScale: Float
+    if (startPos != null) {
+        val smoothT = if (t < 0.5f) 4f * t * t * t else 1f - (-2f * t + 2f) * (-2f * t + 2f) * (-2f * t + 2f) / 2f
+        val arcLift = sin(t * PI.toFloat()) * 0.14f
+        rawX = startPos.x + (endX - startPos.x) * smoothT
+        rawZ = startPos.z + (endZ - startPos.z) * smoothT
+        val maxArcY = ceiling.heightMeters - baseScale * nominalSantaHeightMeters * 0.65f - 0.10f
+        baseY = (startPos.y + (endY - startPos.y) * smoothT + arcLift).coerceAtMost(maxOf(endY, maxArcY))
+        val fromScale = (startScale ?: MINI_SANTA_SCALE).coerceIn(0.15f, baseScale)
+        resolvedScale = fromScale + (baseScale - fromScale) * smoothT
+    } else {
+        val orbitEnv = sin(t * PI.toFloat()) * (1f - 0.45f * t)
+        val orbitAngle = t * 1.15f * PI.toFloat()
+        val arcRadius = 0.42f * orbitEnv
+        val defaultStartX = treePos.x
+        val defaultStartZ = treePos.z
+        val defaultStartY = maxOf(ceiling.heightMeters - 0.15f, endY + 0.90f)
+        rawX = defaultStartX + (endX - defaultStartX) * eased + cos(orbitAngle) * arcRadius
+        rawZ = defaultStartZ + (endZ - defaultStartZ) * eased + sin(orbitAngle) * arcRadius
+        baseY = defaultStartY + (endY - defaultStartY) * eased
+        val arrivalScaleFactor = if (t < 0.22f) {
+            0.28f + 0.72f * (t / 0.22f)
+        } else {
+            1f
+        }
+        resolvedScale = baseScale * arrivalScaleFactor
+    }
+    val (x, z) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+        x = rawX,
+        z = rawZ,
+        ceiling = ceiling,
+        wallMarginMeters = minOf(wallMarginMeters, 0.35f)
+    )
+    val bob = sin(elapsedSeconds * 1.85f) * bobAmplitudeMeters * eased
+    val y = baseY + bob
+
+    val pos = Vec3(x, y, z)
+    val yaw = computeYawFacingUserDegrees(pos, headPos, forwardAxisYawOffsetDegrees)
+    return SantaHoverPose(position = pos, yawDegrees = yaw, scale = resolvedScale)
+}
+
+/**
+ * Computes the comfortable reachable Stage-space hover anchor for the mysterious gift box
+ * (`~1.05 m` ahead of HMD horizontal gaze at `headY - 0.16 m`, clamped inside the room bounds).
+ */
+fun computeGiftAnchorPosition(
+    headPos: Vec3,
+    headForwardXZ: Vec3,
+    ceiling: CeilingPlacement,
+    floorY: Float,
+    distanceAheadMeters: Float = 1.05f,
+    heightBelowHeadMeters: Float = 0.16f,
+    wallMarginMeters: Float = 0.35f
+): Vec3 {
+    val (fx, fz) = if (hypot(headForwardXZ.x, headForwardXZ.z) > 0.10f) {
+        normalizeHorizontal(headForwardXZ.x, headForwardXZ.z)
+    } else {
+        0f to -1f
+    }
+    val rawX = headPos.x + fx * distanceAheadMeters
+    val rawZ = headPos.z + fz * distanceAheadMeters
+    val (clampedX, clampedZ) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+        x = rawX,
+        z = rawZ,
+        ceiling = ceiling,
+        wallMarginMeters = wallMarginMeters
+    )
+    val minY = floorY + 0.55f
+    val maxY = maxOf(minY, ceiling.heightMeters - 0.65f)
+    val y = (headPos.y - heightBelowHeadMeters).coerceIn(minY, maxY)
+    return Vec3(clampedX, y, clampedZ)
+}
+
+/**
+ * Evaluates the mysterious gift box's smooth drift from [santaOriginPos] to [anchorPos], including
+ * a gentle graceful float arc, steady hover bob, and slow ambient spin while sealed.
+ */
+fun computeGiftHoverPose(
+    santaOriginPos: Vec3,
+    anchorPos: Vec3,
+    driftProgress: Float,
+    elapsedSeconds: Float,
+    bobAmplitudeMeters: Float = 0.024f,
+    spinDegreesPerSecond: Float = 16f,
+    isOpened: Boolean = false
+): GiftHoverPose {
+    val t = driftProgress.coerceIn(0f, 1f)
+    val eased = if (t < 0.5f) {
+        4f * t * t * t
+    } else {
+        val u = -2f * t + 2f
+        1f - (u * u * u) / 2f
+    }
+    val arcLift = sin(t * PI.toFloat()) * 0.14f
+    val bob = sin(elapsedSeconds * 2.05f) * bobAmplitudeMeters * eased
+    val pos = Vec3(
+        x = santaOriginPos.x + (anchorPos.x - santaOriginPos.x) * eased,
+        y = santaOriginPos.y + (anchorPos.y - santaOriginPos.y) * eased + arcLift + bob,
+        z = santaOriginPos.z + (anchorPos.z - santaOriginPos.z) * eased
+    )
+    val yaw = if (isOpened) 0f else (elapsedSeconds * spinDegreesPerSecond) % 360f
+    return GiftHoverPose(position = pos, yawDegrees = yaw)
+}
+
+/**
+ * Convenience overload computing the gift hover pose directly from the user's current head pose
+ * and room bounds.
+ */
+fun computeGiftHoverPose(
+    santaPos: Vec3,
+    headPos: Vec3,
+    headForwardXZ: Vec3,
+    ceiling: CeilingPlacement,
+    floorY: Float,
+    driftProgress: Float,
+    elapsedSeconds: Float,
+    distanceAheadMeters: Float = 1.05f,
+    heightBelowHeadMeters: Float = 0.16f,
+    wallMarginMeters: Float = 0.35f,
+    spinDegreesPerSecond: Float = 16f,
+    isOpened: Boolean = false
+): GiftHoverPose {
+    val anchor = computeGiftAnchorPosition(
+        headPos = headPos,
+        headForwardXZ = headForwardXZ,
+        ceiling = ceiling,
+        floorY = floorY,
+        distanceAheadMeters = distanceAheadMeters,
+        heightBelowHeadMeters = heightBelowHeadMeters,
+        wallMarginMeters = wallMarginMeters
+    )
+    val origin = Vec3(santaPos.x, santaPos.y + 0.62f, santaPos.z)
+    return computeGiftHoverPose(
+        santaOriginPos = origin,
+        anchorPos = anchor,
+        driftProgress = driftProgress,
+        elapsedSeconds = elapsedSeconds,
+        spinDegreesPerSecond = spinDegreesPerSecond,
+        isOpened = isOpened
+    )
+}
+
+private fun resolveFallbackForwardXZ(rayDirection: Vec3, headForwardXZ: Vec3): Pair<Float, Float> {
+    if (hypot(rayDirection.x, rayDirection.z) > 0.25f) {
+        return normalizeHorizontal(rayDirection.x, rayDirection.z)
+    }
+    if (hypot(headForwardXZ.x, headForwardXZ.z) > 0.10f) {
+        return normalizeHorizontal(headForwardXZ.x, headForwardXZ.z)
+    }
+    return 0f to -1f
+}
+
+private fun wrapYaw180(deg: Float): Float {
+    if (!deg.isFinite()) return 0f
+    val wrapped = ((deg % 360f) + 540f) % 360f - 180f
+    return if (abs(wrapped) < 1e-4f) 0f else wrapped
 }
 
 /**

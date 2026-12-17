@@ -1,0 +1,4160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Merry Christmas MR — Whole-App Design Presentation</title>
+<style>
+  :root {
+    --bg-void: #040710;
+    --bg-deep: #070d1d;
+    --bg-nordic: #0a1628;
+    --glass: rgba(11, 18, 36, 0.78);
+    --glass-strong: rgba(9, 15, 30, 0.88);
+    --glass-soft: rgba(12, 20, 40, 0.68);
+    --border: rgba(255, 255, 255, 0.11);
+    --border-hi: rgba(255, 255, 255, 0.22);
+    --gold: #F5D38C;
+    --gold-dim: rgba(245, 211, 140, 0.16);
+    --gold-line: rgba(245, 211, 140, 0.42);
+    --emerald: #63F0C8;
+    --emerald-dim: rgba(99, 240, 200, 0.15);
+    --emerald-line: rgba(99, 240, 200, 0.42);
+    --pico-blue: #2563EB;
+    --pico-sky: #6BA5FF;
+    --pico-dim: rgba(37, 99, 235, 0.20);
+    --rose: #F497B6;
+    --rose-dim: rgba(244, 151, 182, 0.16);
+    --violet: #A78BFA;
+    --ink: #F4F7FC;
+    --ink-2: rgba(226, 234, 248, 0.78);
+    --ink-3: rgba(188, 203, 228, 0.58);
+    --cc-bg: rgba(244, 248, 255, 0.86);
+    --cc-bg-soft: rgba(238, 244, 255, 0.72);
+    --cc-ink: #1C1E21;
+    --cc-ink-2: rgba(28, 30, 33, 0.70);
+    --cc-pill: rgba(255, 255, 255, 0.92);
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", "Noto Sans", "Noto Sans CJK SC", "PingFang SC", system-ui, sans-serif;
+    --font-serif: "New York", "Iowan Old Style", "Georgia", "Noto Serif", "Songti SC", serif;
+    --font-mono: "SF Mono", "JetBrains Mono", "Cascadia Mono", "Fira Code", ui-monospace, monospace;
+    --r-xl: 28px;
+    --r-lg: 22px;
+    --r-md: 16px;
+    --r-sm: 12px;
+    --stage-scale: 0.9;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-void);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    user-select: none;
+  }
+
+  /* Ambient Nordic backdrop */
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background:
+      radial-gradient(ellipse 80% 58% at 18% 8%, rgba(28, 78, 108, 0.42), transparent 64%),
+      radial-gradient(ellipse 68% 50% at 84% 12%, rgba(72, 54, 152, 0.32), transparent 62%),
+      radial-gradient(ellipse 72% 48% at 62% 96%, rgba(164, 114, 48, 0.14), transparent 60%),
+      linear-gradient(168deg, #040711 0%, #071022 48%, #050a16 100%);
+    overflow: hidden;
+  }
+
+  .aurora-wash {
+    position: absolute;
+    inset: -12%;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 46% 24% at 70% 18%, rgba(99, 240, 200, 0.14), transparent 70%),
+      radial-gradient(ellipse 42% 20% at 32% 20%, rgba(107, 165, 255, 0.10), transparent 70%),
+      radial-gradient(ellipse 36% 18% at 82% 30%, rgba(167, 139, 250, 0.11), transparent 70%);
+    filter: blur(42px);
+    transform: translate3d(0, 0, 0);
+    transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.9s ease;
+    animation: auroraDrift 22s ease-in-out infinite alternate;
+  }
+
+  @keyframes auroraDrift {
+    0%   { transform: translate3d(-1.5%, -1%, 0) scale(1); opacity: 0.88; }
+    50%  { transform: translate3d(1.2%, 1.4%, 0) scale(1.04); opacity: 1; }
+    100% { transform: translate3d(2.4%, -0.8%, 0) scale(1.01); opacity: 0.82; }
+  }
+
+  #starfield {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* Centered 16:9 scaled keynote viewport */
+  .viewport {
+    position: fixed;
+    inset: 0 0 48px 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  .stage {
+    position: relative;
+    width: 1600px;
+    height: 900px;
+    transform: scale(var(--stage-scale));
+    transform-origin: center center;
+    flex-shrink: 0;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    padding: 46px 68px 34px 68px;
+    display: flex;
+    flex-direction: column;
+    opacity: 0;
+    visibility: hidden;
+    transform: translate3d(28px, 0, 0) scale(0.992);
+    pointer-events: none;
+  }
+
+  body.is-ready .slide {
+    transition: opacity 0.40s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.46s cubic-bezier(0.22, 1, 0.36, 1),
+                visibility 0s linear 0.46s;
+  }
+
+  .slide.is-prev {
+    transform: translate3d(-28px, 0, 0) scale(0.992);
+  }
+
+  .slide.is-active {
+    opacity: 1;
+    visibility: visible;
+    transform: translate3d(0, 0, 0) scale(1);
+    pointer-events: auto;
+  }
+
+  body.is-ready .slide.is-active {
+    transition: opacity 0.44s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.50s cubic-bezier(0.22, 1, 0.36, 1),
+                visibility 0s linear 0s;
+  }
+
+  /* Header rhythm */
+  .slide-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 28px;
+    margin-bottom: 24px;
+    flex-shrink: 0;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--emerald);
+    margin-bottom: 10px;
+  }
+
+  .eyebrow .num {
+    color: var(--gold);
+  }
+
+  .eyebrow .dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--gold);
+    box-shadow: 0 0 8px var(--gold);
+  }
+
+  .slide-title {
+    font-size: 42px;
+    font-weight: 680;
+    line-height: 1.09;
+    letter-spacing: -0.028em;
+    color: var(--ink);
+  }
+
+  .slide-title em {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 400;
+    background: linear-gradient(100deg, #F9E3AE 0%, #F5D38C 42%, #8BF5D9 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    padding-right: 4px;
+  }
+
+  .slide-sub {
+    font-size: 15.5px;
+    line-height: 1.45;
+    color: var(--ink-2);
+    max-width: 1240px;
+    margin-top: 8px;
+  }
+
+  .head-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 15px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.055);
+    border: 1px solid var(--border);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-2);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .head-pill .pulse {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--emerald);
+    box-shadow: 0 0 10px var(--emerald);
+  }
+
+  /* Glass cards */
+  .card {
+    background: var(--glass);
+    backdrop-filter: blur(18px) saturate(135%);
+    -webkit-backdrop-filter: blur(18px) saturate(135%);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13), 0 18px 46px rgba(2, 5, 14, 0.42);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card-soft {
+    background: rgba(11, 18, 36, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: var(--r-md);
+  }
+
+  .card-gold {
+    border-color: var(--gold-line);
+    background: linear-gradient(155deg, rgba(56, 48, 36, 0.84), rgba(11, 18, 36, 0.84) 55%);
+  }
+
+  .card-emerald {
+    border-color: var(--emerald-line);
+    background: linear-gradient(155deg, rgba(16, 48, 48, 0.84), rgba(11, 18, 36, 0.84) 55%);
+  }
+
+  /* Badges / Tags */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .tag-emerald { background: var(--emerald-dim); color: #8DF8DA; border-color: rgba(99, 240, 200, 0.34); }
+  .tag-gold    { background: var(--gold-dim); color: #FBE2A8; border-color: rgba(245, 211, 140, 0.38); }
+  .tag-blue    { background: var(--pico-dim); color: #9EC5FF; border-color: rgba(107, 165, 255, 0.38); }
+  .tag-rose    { background: var(--rose-dim); color: #F9BFD3; border-color: rgba(244, 151, 182, 0.36); }
+  .tag-muted   { background: rgba(255,255,255,0.06); color: var(--ink-3); border-color: rgba(255,255,255,0.12); }
+
+  .mono { font-family: var(--font-mono); font-size: 0.9em; }
+  .gold { color: var(--gold); }
+  .emerald { color: var(--emerald); }
+  .sky { color: var(--pico-sky); }
+  .rose { color: var(--rose); }
+
+  /* Body stretch helpers */
+  .body-flex { flex: 1; display: flex; flex-direction: column; min-height: 0; gap: 18px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; min-height: 0; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; min-height: 0; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; min-height: 0; }
+
+  /* ==================== SLIDE 1: COVER ==================== */
+  .s1-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1.02fr 0.98fr;
+    align-items: center;
+    gap: 36px;
+    min-height: 0;
+  }
+
+  .s1-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: rgba(245, 211, 140, 0.09);
+    border: 1px solid rgba(245, 211, 140, 0.34);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--gold);
+    margin-bottom: 26px;
+  }
+
+  .s1-title {
+    font-size: 86px;
+    font-weight: 720;
+    line-height: 0.98;
+    letter-spacing: -0.038em;
+    color: #FFFFFF;
+    margin-bottom: 22px;
+  }
+
+  .s1-title .mr-accent {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 400;
+    background: linear-gradient(115deg, #FDE8B8 0%, #F5D38C 40%, #63F0C8 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    padding-left: 8px;
+  }
+
+  .s1-lead {
+    font-family: var(--font-serif);
+    font-size: 27px;
+    line-height: 1.38;
+    font-weight: 400;
+    color: rgba(235, 242, 255, 0.88);
+    max-width: 600px;
+    margin-bottom: 18px;
+  }
+
+  .s1-desc {
+    font-size: 15.5px;
+    line-height: 1.6;
+    color: var(--ink-3);
+    max-width: 560px;
+    margin-bottom: 34px;
+  }
+
+  .s1-meta {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    max-width: 690px;
+  }
+
+  .s1-meta-item {
+    padding: 13px 15px;
+    border-radius: 15px;
+    background: rgba(11, 18, 36, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(12px);
+  }
+
+  .s1-meta-k {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--ink-3);
+    margin-bottom: 5px;
+  }
+
+  .s1-meta-v {
+    font-size: 14.5px;
+    font-weight: 640;
+    color: var(--ink);
+    line-height: 1.25;
+  }
+
+  .s1-meta-s {
+    font-size: 11.5px;
+    color: var(--emerald);
+    margin-top: 2px;
+    font-family: var(--font-mono);
+  }
+
+  .s1-art-wrap {
+    position: relative;
+    width: 100%;
+    height: 700px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .s1-hint {
+    margin-top: 22px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+    color: var(--ink-3);
+  }
+
+  kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-2);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+  }
+
+  /* ==================== SLIDE 2: INSIGHT ==================== */
+  .s2-compare {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    min-height: 0;
+  }
+
+  .s2-card {
+    padding: 22px 26px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .s2-card.flat {
+    background: rgba(16, 19, 28, 0.56);
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .s2-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .s2-card-title {
+    font-size: 21px;
+    font-weight: 660;
+    letter-spacing: -0.015em;
+  }
+
+  .s2-svg-box {
+    flex: 1;
+    border-radius: 16px;
+    background: rgba(4, 8, 18, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 260px;
+    overflow: hidden;
+  }
+
+  .s2-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px 18px;
+    list-style: none;
+  }
+
+  .s2-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    font-size: 13.5px;
+    line-height: 1.38;
+    color: var(--ink-2);
+  }
+
+  .s2-list li .ico {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .ico-bad { background: rgba(248, 113, 113, 0.16); color: #FCA5A5; border: 1px solid rgba(248, 113, 113, 0.3); }
+  .ico-good { background: var(--emerald-dim); color: var(--emerald); border: 1px solid rgba(99, 240, 200, 0.35); }
+
+  .pillars-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    flex-shrink: 0;
+  }
+
+  .pillar {
+    padding: 15px 18px;
+    border-radius: 16px;
+    background: rgba(11, 18, 36, 0.68);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .pillar-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .pillar h4 { font-size: 15px; font-weight: 660; color: var(--ink); }
+  .pillar p { font-size: 12.8px; line-height: 1.42; color: var(--ink-3); }
+
+  /* ==================== SLIDE 3: EMOTIONAL ARC ==================== */
+  .arc-panel {
+    padding: 18px 24px 12px;
+    flex: 1.15;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .arc-legend {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+
+  .legend-items { display: flex; gap: 18px; align-items: center; }
+  .legend-dot { width: 10px; height: 3px; border-radius: 3px; display: inline-block; margin-right: 6px; vertical-align: middle; }
+
+  .act-cards {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    flex-shrink: 0;
+  }
+
+  .act-card {
+    padding: 18px 20px;
+    cursor: pointer;
+    transition: transform 0.22s ease, border-color 0.22s ease, background 0.22s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .act-card:hover { transform: translateY(-2px); border-color: var(--border-hi); }
+
+  .act-card.is-selected {
+    transform: translateY(-3px);
+    border-color: var(--gold-line);
+    background: linear-gradient(160deg, rgba(245, 211, 140, 0.13), rgba(14, 23, 44, 0.72) 60%);
+    box-shadow: 0 14px 36px rgba(245, 211, 140, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  }
+
+  .act-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .act-time {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--ink-3);
+  }
+
+  .act-card h3 {
+    font-size: 18px;
+    font-weight: 660;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+
+  .act-card p {
+    font-size: 13px;
+    line-height: 1.46;
+    color: var(--ink-2);
+    flex: 1;
+  }
+
+  .act-foot {
+    padding-top: 9px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--emerald);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .arc-node { cursor: pointer; transition: transform 0.2s ease; }
+
+  /* ==================== SLIDE 4: LIVE FOUNDATION ==================== */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    flex-shrink: 0;
+  }
+
+  .kpi {
+    padding: 18px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .kpi-val {
+    font-size: 38px;
+    font-weight: 720;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.05;
+  }
+
+  .kpi-label {
+    font-size: 13px;
+    color: var(--ink-2);
+    line-height: 1.32;
+  }
+
+  .kpi-sub {
+    font-family: var(--font-mono);
+    font-size: 11.2px;
+    color: var(--ink-3);
+    margin-top: 2px;
+  }
+
+  .s4-main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1.38fr 0.62fr;
+    gap: 20px;
+    min-height: 0;
+  }
+
+  .score-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 14px;
+    min-height: 0;
+  }
+
+  .score-item {
+    padding: 16px 19px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .score-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .score-item h4 { font-size: 15.5px; font-weight: 650; color: var(--ink); }
+  .score-item p { font-size: 12.8px; line-height: 1.42; color: var(--ink-2); }
+
+  .score-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 2px;
+  }
+
+  .score-track {
+    flex: 1;
+    height: 4px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+  }
+
+  .score-fill {
+    height: 100%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--emerald), #8BF5D9);
+  }
+
+  .score-code {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+
+  .depth-card {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .depth-card h4 { font-size: 15.5px; font-weight: 650; margin-bottom: 3px; }
+  .depth-card .sub { font-size: 12px; color: var(--ink-3); margin-bottom: 8px; }
+
+  /* ==================== SLIDE 5: VISUAL REALISM ==================== */
+  .craft-col {
+    padding: 20px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+  }
+
+  .craft-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .craft-col h3 { font-size: 19.5px; font-weight: 660; letter-spacing: -0.015em; }
+  .craft-subtitle { font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
+
+  .craft-svg {
+    height: 248px;
+    border-radius: 16px;
+    background: rgba(4, 8, 18, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .craft-points {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+  }
+
+  .craft-points li {
+    font-size: 13px;
+    line-height: 1.42;
+    color: var(--ink-2);
+    padding-left: 15px;
+    position: relative;
+  }
+
+  .craft-points li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 7px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--gold);
+  }
+
+  .craft-points.em li::before { background: var(--emerald); }
+  .craft-points.bl li::before { background: var(--pico-sky); }
+
+  .craft-points strong { color: var(--ink); font-weight: 620; }
+
+  .craft-spec {
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-family: var(--font-mono);
+    font-size: 11.2px;
+    color: var(--ink-2);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .pipeline-strip {
+    padding: 12px 20px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.038);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.8px;
+    color: var(--ink-2);
+    flex-shrink: 0;
+  }
+
+  /* ==================== SLIDE 6: SOUNDSCAPE ==================== */
+  .audio-board {
+    flex: 1;
+    padding: 20px 24px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+
+  .audio-axis {
+    display: grid;
+    grid-template-columns: 310px 1fr 140px;
+    gap: 16px;
+    padding: 0 18px 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+
+  .audio-acts-hdr {
+    display: grid;
+    grid-template-columns: 12% 28% 30% 30%;
+  }
+
+  .audio-rows {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    min-height: 0;
+  }
+
+  .audio-row {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 310px 1fr 140px;
+    gap: 16px;
+    align-items: center;
+    padding: 8px 14px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+  }
+
+  .audio-row:hover { background: rgba(255, 255, 255, 0.055); border-color: rgba(255, 255, 255, 0.16); }
+  .audio-rows.has-focus .audio-row:not(.is-focused) { opacity: 0.44; }
+  .audio-row.is-focused { background: rgba(245, 211, 140, 0.075); border-color: var(--gold-line); }
+
+  .audio-meta h4 { font-size: 14.5px; font-weight: 650; color: var(--ink); display: flex; align-items: center; gap: 8px; }
+  .audio-meta p { font-size: 12px; color: var(--ink-3); margin-top: 3px; line-height: 1.3; }
+
+  .audio-wave-wrap {
+    height: 62px;
+    width: 100%;
+    position: relative;
+  }
+
+  .audio-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+    text-align: right;
+  }
+
+  .audio-freq { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-2); }
+  .audio-route { font-size: 11px; color: var(--ink-3); }
+
+  .audio-detail-bar {
+    padding: 10px 16px;
+    border-radius: 11px;
+    background: rgba(99, 240, 200, 0.07);
+    border: 1px solid rgba(99, 240, 200, 0.22);
+    font-size: 12.8px;
+    color: var(--ink-2);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .audio-foot {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    flex-shrink: 0;
+  }
+
+  .audio-foot .card-soft {
+    padding: 13px 17px;
+  }
+  .audio-foot h5 { font-size: 14px; font-weight: 650; color: var(--ink); margin-bottom: 3px; }
+  .audio-foot p { font-size: 12.4px; line-height: 1.4; color: var(--ink-3); }
+
+  /* ==================== SLIDE 7: 6 DELIGHT IDEAS ==================== */
+  .bento-6 {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 20px;
+    min-height: 0;
+  }
+
+  .delight-card {
+    padding: 22px 24px 19px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    transition: transform 0.22s ease, border-color 0.22s ease;
+  }
+
+  .delight-card:hover { transform: translateY(-3px); border-color: var(--border-hi); }
+
+  .delight-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .delight-icon {
+    width: 68px;
+    height: 68px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .delight-num {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--ink-3);
+    margin-bottom: 6px;
+    text-align: right;
+  }
+
+  .delight-card h3 {
+    font-size: 20px;
+    font-weight: 660;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+
+  .delight-card p {
+    font-size: 13.8px;
+    line-height: 1.5;
+    color: var(--ink-2);
+    flex: 1;
+  }
+
+  .delight-hook {
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.085);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-family: var(--font-mono);
+    font-size: 11.2px;
+    color: var(--emerald);
+  }
+
+  .delight-hook .effort { color: var(--ink-3); }
+
+  /* ==================== SLIDE 8: CLOUD CRYSTAL WATCH ==================== */
+  .s8-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1.08fr 0.92fr;
+    gap: 24px;
+    min-height: 0;
+  }
+
+  .cc-stage {
+    padding: 22px 26px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background:
+      radial-gradient(circle at 26% 32%, rgba(99, 240, 200, 0.20), transparent 46%),
+      radial-gradient(circle at 76% 68%, rgba(245, 211, 140, 0.22), transparent 50%),
+      radial-gradient(circle at 52% 22%, rgba(37, 99, 235, 0.22), transparent 52%),
+      rgba(12, 20, 38, 0.72);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+
+  .cc-preview-area {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    gap: 28px;
+    transition: opacity 0.16s ease, transform 0.18s ease;
+  }
+
+  /* Authentic PICO OS 6.3 Cloud Crystal light glass */
+  .cc-glass {
+    background: linear-gradient(155deg, rgba(252, 254, 255, 0.90), rgba(235, 242, 252, 0.80));
+    backdrop-filter: blur(28px) saturate(170%);
+    -webkit-backdrop-filter: blur(28px) saturate(170%);
+    border: 1.5px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 22px 54px rgba(3, 8, 22, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+    color: var(--cc-ink);
+  }
+
+  .watch-dial-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .watch-dial {
+    width: 218px;
+    height: 218px;
+    border-radius: 50%;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  .watch-ring {
+    position: absolute;
+    inset: 6px;
+    width: calc(100% - 12px);
+    height: calc(100% - 12px);
+    pointer-events: none;
+  }
+
+  .watch-time {
+    font-size: 40px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: #1C1E21;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  .watch-status {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #2563EB;
+    margin-top: 4px;
+  }
+
+  .watch-pct {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: rgba(28, 30, 33, 0.62);
+    margin-bottom: 8px;
+  }
+
+  .watch-actions {
+    display: flex;
+    gap: 6px;
+  }
+
+  /* Eye-focus-only frosted white capsule (transparent at rest!) */
+  .cc-btn {
+    border: none;
+    background: transparent;
+    color: #1C1E21;
+    font-family: var(--font-sans);
+    font-size: 11.8px;
+    font-weight: 600;
+    padding: 5px 11px;
+    border-radius: 18px;
+    cursor: pointer;
+    transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+    position: relative;
+  }
+
+  .cc-btn:hover, .cc-btn.is-hovered {
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.10);
+  }
+
+  .cc-btn.is-active {
+    color: #2563EB;
+  }
+
+  .cc-btn.is-active:hover {
+    color: #1D4ED8;
+  }
+
+  .watch-drawer-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .watch-drawer {
+    width: 410px;
+    border-radius: 28px;
+    padding: 18px 20px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .wd-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .wd-title { font-size: 14.5px; font-weight: 700; color: #1C1E21; }
+  .wd-sub { font-size: 11px; color: rgba(28, 30, 33, 0.65); }
+
+  .wd-slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 2px;
+  }
+
+  .wd-track {
+    flex: 1;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(28, 30, 33, 0.12);
+    position: relative;
+  }
+
+  .wd-fill {
+    width: 82%;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #2563EB, #3B82F6);
+  }
+
+  .wd-thumb {
+    position: absolute;
+    left: 82%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+    border: 1px solid rgba(37, 99, 235, 0.25);
+  }
+
+  .wd-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(28, 30, 33, 0.08);
+  }
+
+  .wd-new-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding-top: 8px;
+    border-top: 1px dashed rgba(37, 99, 235, 0.28);
+  }
+
+  .wd-new-label {
+    grid-column: 1 / -1;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #2563EB;
+    margin-bottom: 2px;
+  }
+
+  .wd-new-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-radius: 14px;
+    font-size: 11.8px;
+    font-weight: 600;
+    color: #1C1E21;
+    cursor: pointer;
+    transition: background-color 120ms ease, box-shadow 120ms ease;
+  }
+
+  .wd-new-item:hover {
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.10);
+  }
+
+  .wd-new-item .mini {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: #2563EB;
+    font-weight: 700;
+  }
+
+  .dim-caption {
+    font-family: var(--font-mono);
+    font-size: 11.2px;
+    color: var(--ink-2);
+    text-align: center;
+  }
+
+  .s8-right {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+  }
+
+  .cone-card {
+    padding: 18px 22px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1.08;
+  }
+
+  .gaze-ctrl {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+  }
+
+  .gaze-ctrl input[type="range"] {
+    flex: 1;
+    accent-color: var(--emerald);
+    cursor: pointer;
+    height: 5px;
+  }
+
+  .gaze-readout {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    min-width: 155px;
+    text-align: right;
+    color: var(--ink);
+  }
+
+  .watch-specs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .watch-spec {
+    padding: 14px 16px;
+  }
+  .watch-spec h5 { font-size: 13.8px; font-weight: 650; color: var(--ink); margin-bottom: 4px; }
+  .watch-spec p { font-size: 12.2px; line-height: 1.4; color: var(--ink-3); }
+
+  /* ==================== SLIDE 9: ROOM ERGONOMICS ==================== */
+  .s9-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 22px;
+    min-height: 0;
+  }
+
+  .plan-card {
+    padding: 18px 22px 14px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .plan-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .plan-head h3 { font-size: 17.5px; font-weight: 650; }
+  .plan-svg-wrap {
+    flex: 1;
+    border-radius: 16px;
+    background: rgba(4, 8, 18, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .safety-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    flex-shrink: 0;
+  }
+
+  .safety-row .card-soft {
+    padding: 13px 18px;
+  }
+  .safety-row h5 { font-size: 14px; font-weight: 650; margin-bottom: 3px; }
+  .safety-row p { font-size: 12.5px; line-height: 1.4; color: var(--ink-2); }
+
+  /* ==================== SLIDE 10: PERFORMANCE ==================== */
+  .seg-toggle {
+    display: inline-flex;
+    padding: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border);
+    gap: 2px;
+  }
+
+  .seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--ink-3);
+    font-family: var(--font-sans);
+    font-size: 12.2px;
+    font-weight: 600;
+    padding: 6px 13px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease;
+  }
+
+  .seg-btn.is-active {
+    background: rgba(255, 255, 255, 0.15);
+    color: #FFFFFF;
+  }
+
+  .perf-top {
+    padding: 20px 24px 18px;
+    flex-shrink: 0;
+  }
+
+  .perf-mid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    min-height: 0;
+  }
+
+  .perf-box {
+    padding: 18px 22px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+
+  .perf-box-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .perf-box-hdr h4 { font-size: 16.5px; font-weight: 650; }
+  .perf-box-hdr span { font-family: var(--font-mono); font-size: 12px; color: var(--ink-3); }
+
+  .perf-bar-group {
+    transition: opacity 0.22s ease;
+  }
+  .perf-bar-group.is-dimmed { opacity: 0.25; }
+
+  .guard-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    flex-shrink: 0;
+  }
+
+  .guard-row .card-soft {
+    padding: 12px 16px;
+  }
+  .guard-row h5 { font-size: 13.5px; font-weight: 650; color: var(--ink); margin-bottom: 3px; }
+  .guard-row p { font-size: 12px; line-height: 1.38; color: var(--ink-3); }
+
+  /* ==================== SLIDE 11: ROADMAP & STORYBOARD ==================== */
+  .roadmap-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+    flex-shrink: 0;
+  }
+
+  .rm-col {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+
+  .rm-col.is-dimmed { opacity: 0.26; transform: scale(0.99); }
+
+  .rm-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .rm-hdr h3 { font-size: 17px; font-weight: 660; display: flex; align-items: center; gap: 8px; }
+  .rm-dates { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-3); }
+
+  .rm-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6.5px;
+  }
+
+  .rm-list li {
+    font-size: 12.8px;
+    line-height: 1.38;
+    color: var(--ink-2);
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+
+  .rm-chk {
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+    border: 1.5px solid rgba(255, 255, 255, 0.28);
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .rm-col.p0 .rm-chk { border-color: var(--emerald); }
+  .rm-col.p1 .rm-chk { border-color: var(--gold); }
+  .rm-col.p2 .rm-chk { border-color: var(--pico-sky); }
+
+  .storyboard-wrap {
+    flex: 1;
+    padding: 16px 20px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+
+  .sb-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 12px;
+    min-height: 0;
+  }
+
+  .sb-shot {
+    padding: 10px 11px;
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.036);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+  }
+
+  .sb-shot:hover, .sb-shot.is-selected {
+    border-color: var(--gold-line);
+    background: rgba(245, 211, 140, 0.08);
+    transform: translateY(-2px);
+  }
+
+  .sb-time {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--gold);
+    font-weight: 600;
+  }
+
+  .sb-frame {
+    height: 98px;
+    border-radius: 9px;
+    background: rgba(4, 8, 18, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    overflow: hidden;
+  }
+
+  .sb-shot h5 { font-size: 13px; font-weight: 660; color: var(--ink); }
+  .sb-shot p { font-size: 11.4px; line-height: 1.34; color: var(--ink-2); flex: 1; }
+  .sb-sfx {
+    font-family: var(--font-mono);
+    font-size: 10.2px;
+    color: var(--emerald);
+    padding-top: 5px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .submit-bar {
+    padding: 12px 20px;
+    border-radius: 14px;
+    background: linear-gradient(90deg, rgba(245, 211, 140, 0.14), rgba(99, 240, 200, 0.08));
+    border: 1px solid rgba(245, 211, 140, 0.42);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    flex-shrink: 0;
+  }
+
+  .submit-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 13.5px;
+    color: var(--ink);
+  }
+
+  .copy-btn {
+    border: 1px solid rgba(245, 211, 140, 0.55);
+    background: rgba(245, 211, 140, 0.16);
+    color: #FDE9BA;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 650;
+    padding: 6px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.18s ease, transform 0.15s ease;
+  }
+
+  .copy-btn:hover { background: rgba(245, 211, 140, 0.28); transform: translateY(-1px); }
+
+  /* ==================== BOTTOM CHROME ==================== */
+  .chrome {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 48px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    background: linear-gradient(180deg, rgba(4, 7, 16, 0) 0%, rgba(4, 7, 16, 0.86) 55%);
+    backdrop-filter: blur(10px);
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+
+  .progress-track {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 9.09%;
+    background: linear-gradient(90deg, var(--emerald), var(--gold));
+    box-shadow: 0 0 12px rgba(245, 211, 140, 0.65);
+  }
+  body.is-ready .progress-fill {
+    transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .chrome-left, .chrome-right, .chrome-center {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .chrome-brand {
+    font-weight: 600;
+    color: var(--ink-2);
+    letter-spacing: -0.01em;
+  }
+
+  .chrome-dots {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .chrome-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    border: none;
+    background: rgba(255, 255, 255, 0.20);
+    cursor: pointer;
+    transition: width 0.25s ease, background 0.25s ease;
+    padding: 0;
+  }
+
+  .chrome-dot:hover { background: rgba(255, 255, 255, 0.48); }
+  .chrome-dot.is-active {
+    width: 24px;
+    background: linear-gradient(90deg, var(--emerald), var(--gold));
+  }
+
+  .nav-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--ink-2);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  }
+
+  .nav-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+    border-color: rgba(255, 255, 255, 0.28);
+  }
+
+  .nav-btn:disabled { opacity: 0.32; cursor: default; }
+
+  .slide-counter {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink-2);
+    min-width: 54px;
+    text-align: center;
+  }
+
+  /* ==================== OVERVIEW DRAWER ==================== */
+  .overview {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(4, 7, 16, 0.88);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    display: flex;
+    flex-direction: column;
+    padding: 36px 56px 40px;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.26s ease, visibility 0s linear 0.26s;
+  }
+
+  .overview.is-open {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.26s ease, visibility 0s linear 0s;
+  }
+
+  .ov-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+
+  .ov-hdr h2 { font-size: 24px; font-weight: 660; letter-spacing: -0.02em; }
+
+  .ov-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-auto-rows: minmax(140px, 1fr);
+    gap: 16px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  .ov-item {
+    padding: 18px 20px;
+    border-radius: 18px;
+    background: rgba(16, 26, 48, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-align: left;
+    color: var(--ink);
+    font-family: var(--font-sans);
+    transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  }
+
+  .ov-item:hover {
+    transform: translateY(-2px);
+    border-color: rgba(255, 255, 255, 0.30);
+    background: rgba(24, 38, 68, 0.85);
+  }
+
+  .ov-item.is-current {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 1px rgba(245, 211, 140, 0.45), 0 12px 30px rgba(245, 211, 140, 0.14);
+  }
+
+  .ov-num { font-family: var(--font-mono); font-size: 12px; color: var(--emerald); letter-spacing: 0.1em; }
+  .ov-title { font-size: 16.5px; font-weight: 650; line-height: 1.25; margin: 8px 0 4px; }
+  .ov-desc { font-size: 12.2px; color: var(--ink-3); line-height: 1.35; }
+
+  /* SVG text halo for clean readability over guide lines */
+  .svg-halo {
+    paint-order: stroke;
+    stroke: #070E1E;
+    stroke-width: 5px;
+    stroke-linejoin: round;
+  }
+  @keyframes slowSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  @keyframes gentlePulse { 0%, 100% { opacity: 0.65; } 50% { opacity: 1; } }
+  .spin-slow { transform-origin: 360px 295px; animation: slowSpin 110s linear infinite; }
+  .pulse-soft { animation: gentlePulse 4.2s ease-in-out infinite; }
+</style>
+</head>
+<body>
+
+<div class="backdrop">
+  <div class="aurora-wash" id="auroraWash"></div>
+</div>
+<canvas id="starfield" aria-hidden="true"></canvas>
+
+<main class="viewport" aria-live="polite">
+  <div class="stage" id="stage">
+
+    <!-- ==================== SLIDE 1: COVER ==================== -->
+    <section class="slide" data-title="Whole-App Design Vision" data-eyebrow="Cover" data-desc="Whole-app spatial vision for PICO Space Pro.">
+      <div class="s1-grid">
+        <div>
+          <div class="s1-kicker">
+            <span style="width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px var(--gold);"></span>
+            PICO × TRAE 「圣诞空间奇境」 · DESIGN VISION
+          </div>
+          <h1 class="s1-title">Merry<br/>Christmas<span class="mr-accent">MR</span></h1>
+          <p class="s1-lead">Turning your real home into a living winter sanctuary.</p>
+          <p class="s1-desc">
+            A whole-app spatial product design &amp; craft blueprint for making our Mixed Reality experience feel genuinely monumental, intimate, and award-ready — built on PICO OS 6.3 and verified live on PICO Space Pro.
+          </p>
+          <div class="s1-meta">
+            <div class="s1-meta-item">
+              <div class="s1-meta-k">Hardware</div>
+              <div class="s1-meta-v">PICO Space Pro</div>
+              <div class="s1-meta-s">B3110 · arm64</div>
+            </div>
+            <div class="s1-meta-item">
+              <div class="s1-meta-k">Platform</div>
+              <div class="s1-meta-v">PICO OS 6.3</div>
+              <div class="s1-meta-s">SDK BOM 6.3.4</div>
+            </div>
+            <div class="s1-meta-item">
+              <div class="s1-meta-k">Optics &amp; Rate</div>
+              <div class="s1-meta-v">3840×2160 / eye</div>
+              <div class="s1-meta-s">90 FPS target</div>
+            </div>
+            <div class="s1-meta-item">
+              <div class="s1-meta-k">Contest Ship</div>
+              <div class="s1-meta-v">Dec 24, 2026</div>
+              <div class="s1-meta-s" style="color:var(--gold);">8 days left</div>
+            </div>
+          </div>
+          <div class="s1-hint">
+            <span>Navigate with</span> <kbd>←</kbd> <kbd>→</kbd> <kbd>Space</kbd> <span>or press</span> <kbd>G</kbd> <span>for slide overview</span>
+          </div>
+        </div>
+
+        <!-- Architectural Celestial Dome & Ceiling Portal Illustration (editorial fine-line SVG) -->
+        <div class="s1-art-wrap">
+          <svg viewBox="20 0 760 660" width="760" height="660" role="img" aria-label="Celestial ceiling portal opening above a calm minimalist room">
+            <defs>
+              <radialGradient id="s1DomeGlow" cx="50%" cy="44%" r="48%">
+                <stop offset="0%" stop-color="#1E4A72" stop-opacity="0.62"/>
+                <stop offset="46%" stop-color="#102247" stop-opacity="0.46"/>
+                <stop offset="78%" stop-color="#081024" stop-opacity="0.22"/>
+                <stop offset="100%" stop-color="#040710" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="s1Aurora1" x1="12%" y1="65%" x2="88%" y2="20%">
+                <stop offset="0%" stop-color="#63F0C8" stop-opacity="0"/>
+                <stop offset="28%" stop-color="#63F0C8" stop-opacity="0.62"/>
+                <stop offset="62%" stop-color="#5B9BFF" stop-opacity="0.42"/>
+                <stop offset="88%" stop-color="#A78BFA" stop-opacity="0.52"/>
+                <stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="s1Aurora2" x1="18%" y1="40%" x2="86%" y2="62%">
+                <stop offset="0%" stop-color="#63F0C8" stop-opacity="0"/>
+                <stop offset="40%" stop-color="#63F0C8" stop-opacity="0.34"/>
+                <stop offset="75%" stop-color="#F5D38C" stop-opacity="0.24"/>
+                <stop offset="100%" stop-color="#F5D38C" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="s1Shaft" x1="50%" y1="0%" x2="50%" y2="100%">
+                <stop offset="0%" stop-color="#F5D38C" stop-opacity="0.22"/>
+                <stop offset="45%" stop-color="#63F0C8" stop-opacity="0.08"/>
+                <stop offset="100%" stop-color="#F5D38C" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="s1PortalStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#63F0C8" stop-opacity="0.9"/>
+                <stop offset="50%" stop-color="#F5D38C" stop-opacity="0.95"/>
+                <stop offset="100%" stop-color="#6BA5FF" stop-opacity="0.75"/>
+              </linearGradient>
+              <radialGradient id="s1FloorPool" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#F5D38C" stop-opacity="0.38"/>
+                <stop offset="55%" stop-color="#F5D38C" stop-opacity="0.09"/>
+                <stop offset="100%" stop-color="#F5D38C" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="s1Orbit" x1="0%" y1="50%" x2="100%" y2="50%">
+                <stop offset="0%" stop-color="#F5D38C" stop-opacity="0.05"/>
+                <stop offset="55%" stop-color="#F5D38C" stop-opacity="0.85"/>
+                <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.95"/>
+              </linearGradient>
+              <clipPath id="s1DomeClip">
+                <circle cx="360" cy="295" r="245"/>
+              </clipPath>
+              <filter id="s1Blur" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="14"/>
+              </filter>
+              <filter id="s1SoftGlow" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="5" result="b"/>
+                <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+
+            <!-- Outer dome atmospheric halo -->
+            <circle cx="360" cy="295" r="305" fill="url(#s1DomeGlow)"/>
+
+            <!-- Rotating subtle celestial astrolabe ring -->
+            <g class="spin-slow" opacity="0.55">
+              <circle cx="360" cy="295" r="268" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="1" stroke-dasharray="2 10"/>
+              <circle cx="360" cy="295" r="245" fill="none" stroke="rgba(245,211,140,0.20)" stroke-width="1"/>
+              <line x1="360" y1="20" x2="360" y2="38" stroke="rgba(245,211,140,0.55)" stroke-width="1.2"/>
+              <line x1="360" y1="552" x2="360" y2="570" stroke="rgba(245,211,140,0.35)" stroke-width="1.2"/>
+              <line x1="85" y1="295" x2="103" y2="295" stroke="rgba(99,240,200,0.45)" stroke-width="1.2"/>
+              <line x1="617" y1="295" x2="635" y2="295" stroke="rgba(99,240,200,0.45)" stroke-width="1.2"/>
+            </g>
+
+            <!-- Depth sphere guide rings (12m / 10.6m / 9.4m) -->
+            <circle cx="360" cy="295" r="208" fill="none" stroke="rgba(99,240,200,0.12)" stroke-width="1"/>
+            <circle cx="360" cy="295" r="168" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1" stroke-dasharray="4 7"/>
+
+            <!-- Inside clipped 6K dome -->
+            <g clip-path="url(#s1DomeClip)">
+              <!-- Sweeping aurora ribbons -->
+              <path d="M90 315 C195 210, 290 155, 390 198 C475 234, 545 162, 640 120 L640 196 C540 245, 465 300, 378 265 C282 226, 200 288, 95 365 Z"
+                    fill="url(#s1Aurora1)" filter="url(#s1Blur)"/>
+              <path d="M120 220 C235 160, 355 268, 470 218 C545 186, 595 225, 635 265 L635 318 C575 278, 520 250, 448 278 C338 320, 232 218, 120 268 Z"
+                    fill="url(#s1Aurora2)" filter="url(#s1Blur)"/>
+
+              <!-- Authentic mini constellations from ConstellationCatalog.kt -->
+              <!-- Orion (center-lower-left) -->
+              <g stroke="rgba(165, 224, 255, 0.44)" stroke-width="1.15" fill="none">
+                <polyline points="268,266 290,252 318,272 308,306 322,350 274,352 284,308 268,266 318,272"/>
+                <line x1="284" y1="308" x2="308" y2="306"/>
+              </g>
+              <g filter="url(#s1SoftGlow)">
+                <circle cx="268" cy="266" r="3.4" fill="#FFAE5C"/> <!-- Betelgeuse -->
+                <circle cx="318" cy="272" r="2.2" fill="#CBE4FF"/>
+                <circle cx="290" cy="252" r="1.6" fill="#CBE4FF"/>
+                <circle cx="284" cy="308" r="2.1" fill="#CBE4FF"/>
+                <circle cx="296" cy="307" r="2.5" fill="#F2F7FF"/> <!-- Alnilam -->
+                <circle cx="308" cy="306" r="2.0" fill="#CBE4FF"/>
+                <circle cx="274" cy="352" r="2.0" fill="#CBE4FF"/>
+                <circle cx="322" cy="350" r="3.5" fill="#9ED4FF"/> <!-- Rigel -->
+              </g>
+
+              <!-- Cassiopeia (upper right) -->
+              <polyline points="428,176 452,198 478,178 504,200 526,174" fill="none" stroke="rgba(245,211,140,0.48)" stroke-width="1.15"/>
+              <g fill="#FCE6B4" filter="url(#s1SoftGlow)">
+                <circle cx="428" cy="176" r="2.1"/><circle cx="452" cy="198" r="2.6"/><circle cx="478" cy="178" r="2.5"/>
+                <circle cx="504" cy="200" r="2.0"/><circle cx="526" cy="174" r="1.8"/>
+              </g>
+
+              <!-- Ursa Minor / Polaris (near zenith) -->
+              <polyline points="356,104 348,124 346,144 356,162 364,182 384,180 376,164 356,162" fill="none" stroke="rgba(165,245,220,0.42)" stroke-width="1"/>
+              <circle cx="356" cy="104" r="3.3" fill="#FFFFFF" filter="url(#s1SoftGlow)"/>
+              <circle cx="364" cy="182" r="2.2" fill="#FFBE7B"/>
+
+              <!-- Cygnus (left) -->
+              <g stroke="rgba(165,245,220,0.40)" stroke-width="1">
+                <line x1="204" y1="168" x2="210" y2="238"/>
+                <line x1="170" y1="202" x2="242" y2="196"/>
+              </g>
+              <circle cx="204" cy="168" r="2.8" fill="#F2F7FF" filter="url(#s1SoftGlow)"/>
+              <circle cx="206" cy="199" r="2.3" fill="#FFE8C2"/>
+
+              <!-- Taurus V (right) -->
+              <polyline points="440,268 474,284 494,296 474,308 438,314" fill="none" stroke="rgba(255,215,160,0.38)" stroke-width="1"/>
+              <circle cx="468" cy="308" r="2.9" fill="#FFAD5B" filter="url(#s1SoftGlow)"/>
+
+              <!-- Shooting star arc -->
+              <line x1="478" y1="126" x2="562" y2="162" stroke="url(#s1Orbit)" stroke-width="1.8" stroke-linecap="round" class="pulse-soft"/>
+              <circle cx="562" cy="162" r="2.8" fill="#FFFFFF" filter="url(#s1SoftGlow)"/>
+
+              <!-- Subtle delicate crescent moon -->
+              <path d="M518 242 A18 18 0 1 1 498 220 A14 14 0 1 0 518 242 Z" fill="#F9E9C2" opacity="0.88" filter="url(#s1SoftGlow)"/>
+
+              <!-- Santa celestial stardust orbital trail -->
+              <path d="M168 352 C228 292, 472 280, 540 338 C572 366, 474 402, 372 396"
+                    fill="none" stroke="url(#s1Orbit)" stroke-width="2" stroke-dasharray="1 0" opacity="0.85"/>
+              <path d="M180 356 C240 298, 466 286, 532 340"
+                    fill="none" stroke="rgba(245,211,140,0.45)" stroke-width="5" filter="url(#s1SoftGlow)" opacity="0.45"/>
+              <circle cx="372" cy="396" r="4" fill="#FFF7DF" filter="url(#s1SoftGlow)"/>
+            </g>
+
+            <!-- Soft volumetric light shaft spilling downward into the real room -->
+            <polygon points="186,438 534,438 468,612 252,612" fill="url(#s1Shaft)"/>
+
+            <!-- Isometric architectural ceiling portal frame (sliding open left -> right) -->
+            <g transform="translate(0, 12)">
+              <!-- Soft feathered portal rim -->
+              <polygon points="145,428 258,382 575,382 462,428" fill="rgba(8, 18, 38, 0.36)" stroke="url(#s1PortalStroke)" stroke-width="1.8"/>
+              <!-- Remaining subtle sliding panel indicator on right edge -->
+              <polygon points="498,382 575,382 462,428 385,428" fill="rgba(255,255,255,0.035)" stroke="rgba(255,255,255,0.16)" stroke-width="1" stroke-dasharray="4 4"/>
+              <!-- Leading edge glide arrow -->
+              <line x1="418" y1="405" x2="452" y2="405" stroke="#63F0C8" stroke-width="1.5"/>
+              <polyline points="445,400 452,405 445,410" fill="none" stroke="#63F0C8" stroke-width="1.5"/>
+            </g>
+
+            <!-- Minimal architectural room horizon lines -->
+            <g stroke="rgba(255,255,255,0.13)" stroke-width="1" fill="none">
+              <line x1="145" y1="440" x2="145" y2="578" stroke-dasharray="2 6"/>
+              <line x1="575" y1="394" x2="575" y2="532" stroke-dasharray="2 6"/>
+              <line x1="462" y1="440" x2="462" y2="578" stroke-dasharray="2 6"/>
+              <polygon points="145,578 258,532 575,532 462,578" fill="rgba(255,255,255,0.02)"/>
+            </g>
+
+            <!-- Warm floor bounce pool + editorial wireframe silhouette of descending star & Nordmann fir -->
+            <ellipse cx="360" cy="560" rx="112" ry="26" fill="url(#s1FloorPool)"/>
+            <ellipse cx="360" cy="560" rx="46" ry="10" fill="rgba(0,0,0,0.48)"/>
+            <!-- Delicate geometric/botanical light-tree motif (minimalist architectural lines) -->
+            <g transform="translate(360, 560)" opacity="0.92">
+              <line x1="0" y1="0" x2="0" y2="-112" stroke="rgba(245,211,140,0.55)" stroke-width="1.4"/>
+              <path d="M-46 -12 Q-20 -20 0 -38 Q20 -20 46 -12" fill="none" stroke="#63F0C8" stroke-width="1.35" opacity="0.72"/>
+              <path d="M-38 -34 Q-16 -42 0 -58 Q16 -42 38 -34" fill="none" stroke="#63F0C8" stroke-width="1.3" opacity="0.80"/>
+              <path d="M-29 -56 Q-12 -64 0 -78 Q12 -64 29 -56" fill="none" stroke="#8CF7DA" stroke-width="1.25" opacity="0.86"/>
+              <path d="M-19 -78 Q-8 -84 0 -96 Q8 -84 19 -78" fill="none" stroke="#B4FCE8" stroke-width="1.2" opacity="0.92"/>
+              <!-- Warm starlight micro-points -->
+              <circle cx="-24" cy="-22" r="2" fill="#F5D38C"/><circle cx="22" cy="-20" r="1.8" fill="#F5D38C"/>
+              <circle cx="-18" cy="-46" r="1.8" fill="#FFE6B3"/><circle cx="15" cy="-48" r="2.1" fill="#F5D38C"/>
+              <circle cx="-9" cy="-70" r="1.7" fill="#FFFFFF"/><circle cx="10" cy="-68" r="1.6" fill="#F5D38C"/>
+              <!-- 4-point topper star -->
+              <path d="M0 -126 L2.8 -114.8 L14 -112 L2.8 -109.2 L0 -98 L-2.8 -109.2 L-14 -112 L-2.8 -114.8 Z" fill="#FFF2CE" filter="url(#s1SoftGlow)"/>
+            </g>
+
+            <!-- Floating snow motes -->
+            <g fill="#FFFFFF" opacity="0.65">
+              <circle cx="290" cy="462" r="1.5"/><circle cx="332" cy="488" r="1.8"/><circle cx="408" cy="472" r="1.4"/>
+              <circle cx="430" cy="512" r="1.6"/><circle cx="312" cy="526" r="1.2"/><circle cx="386" cy="510" r="1.7"/>
+              <circle cx="268" cy="500" r="1.3"/><circle cx="446" cy="458" r="1.2"/>
+            </g>
+
+            <!-- Minimal telemetry labels -->
+            <g font-family="ui-monospace, monospace" font-size="11" fill="rgba(218,231,252,0.72)">
+              <text x="602" y="192">12.0 m · 6K DOME</text>
+              <line x1="566" y1="188" x2="594" y2="188" stroke="rgba(255,255,255,0.28)"/>
+              <text x="602" y="298">9.4 m · 6 CONSTELLATIONS</text>
+              <line x1="568" y1="294" x2="594" y2="294" stroke="rgba(99,240,200,0.40)"/>
+              <text x="602" y="408">2.75 m · CEILING PORTAL</text>
+              <line x1="556" y1="404" x2="594" y2="404" stroke="rgba(245,211,140,0.45)"/>
+              <text x="518" y="564">0.00 m · FLOOR ANCHOR</text>
+              <line x1="468" y1="560" x2="510" y2="560" stroke="rgba(255,255,255,0.28)"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 2: CORE INSIGHT ==================== -->
+    <section class="slide" data-title="The Core Insight" data-eyebrow="02 · Thesis" data-desc="Why most MR Christmas apps feel flat vs. true spatial transformation.">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow"><span class="num">02 / 11</span><span class="dot"></span>The Core Insight</div>
+          <h2 class="slide-title">Not a sticker in passthrough. <em>A transformation of your room.</em></h2>
+          <p class="slide-sub">Judges try dozens of holiday demos in a row. The ones that win don’t drop props into a camera feed — they respect the architecture you already live in.</p>
+        </div>
+        <div class="head-pill">Inspired by <em>Pillow</em> Stargazer</div>
+      </div>
+
+      <div class="body-flex">
+        <div class="s2-compare">
+          <!-- Flat / Typical -->
+          <div class="card s2-card flat">
+            <div class="s2-card-head">
+              <div>
+                <div class="s2-card-title" style="color:rgba(226,232,240,0.78);">Typical MR Holiday App</div>
+                <div style="font-size:12.5px;color:var(--ink-3);margin-top:2px;">“Model viewer floating in passthrough”</div>
+              </div>
+              <span class="tag tag-rose">Forgettable</span>
+            </div>
+            <div class="s2-svg-box">
+              <svg viewBox="0 0 600 280" width="100%" height="100%">
+                <!-- Raw wireframe room -->
+                <g stroke="rgba(255,255,255,0.12)" fill="none" stroke-width="1.2">
+                  <polygon points="80,220 185,165 515,165 410,220" fill="rgba(255,255,255,0.02)"/>
+                  <polygon points="80,68 185,28 515,28 410,68"/>
+                  <line x1="80" y1="68" x2="80" y2="220"/><line x1="185" y1="28" x2="185" y2="165"/>
+                  <line x1="515" y1="28" x2="515" y2="165"/><line x1="410" y1="68" x2="410" y2="220"/>
+                </g>
+                <!-- Harsh misaligned cutout rectangle -->
+                <rect x="235" y="44" width="128" height="30" fill="#182742" stroke="#F87171" stroke-width="1.6"/>
+                <text x="299" y="63" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#FCA5A5">HARD SQUARE CUT</text>
+                <!-- Floating plastic cone tree hovering off floor -->
+                <polygon points="350,122 320,178 380,178" fill="rgba(110,140,125,0.35)" stroke="rgba(248,113,113,0.65)" stroke-width="1.4" stroke-dasharray="4 3"/>
+                <line x1="350" y1="178" x2="350" y2="196" stroke="#F87171" stroke-width="1.2" stroke-dasharray="2 2"/>
+                <text x="350" y="210" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#FCA5A5">NO CONTACT SHADOW</text>
+                <!-- Loud blocking dark menu window right in FOV -->
+                <rect x="138" y="96" width="150" height="82" rx="10" fill="rgba(12,14,20,0.92)" stroke="rgba(255,255,255,0.28)" stroke-width="1.3"/>
+                <rect x="152" y="110" width="84" height="8" rx="4" fill="rgba(255,255,255,0.28)"/>
+                <rect x="152" y="126" width="122" height="14" rx="5" fill="rgba(255,255,255,0.12)"/>
+                <rect x="152" y="146" width="122" height="14" rx="5" fill="rgba(255,255,255,0.12)"/>
+                <text x="213" y="193" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#FCA5A5">BLOCKS CENTER FOV</text>
+                <!-- Clipped prop through wall -->
+                <circle cx="465" cy="142" r="14" fill="rgba(248,113,113,0.18)" stroke="#F87171" stroke-width="1.3"/>
+                <line x1="465" y1="118" x2="465" y2="168" stroke="#F87171" stroke-width="1" stroke-dasharray="2 2"/>
+                <text x="488" y="146" font-family="ui-monospace,monospace" font-size="9.5" fill="#FCA5A5">WALL CLIP</text>
+              </svg>
+            </div>
+            <ul class="s2-list">
+              <li><span class="ico ico-bad">×</span><span>Ignores real room bounds &amp; wall seams</span></li>
+              <li><span class="ico ico-bad">×</span><span>Weightless cones floating over the floor</span></li>
+              <li><span class="ico ico-bad">×</span><span>Permanent dark menu glued to your face</span></li>
+              <li><span class="ico ico-bad">×</span><span>Everything spawns at once — zero suspense</span></li>
+            </ul>
+          </div>
+
+          <!-- Ours / Spatial Sanctuary -->
+          <div class="card s2-card card-emerald">
+            <div class="s2-card-head">
+              <div>
+                <div class="s2-card-title">Merry Christmas MR</div>
+                <div style="font-size:12.5px;color:var(--emerald);margin-top:2px;">True architectural spatial sanctuary</div>
+              </div>
+              <span class="tag tag-emerald">Award-Grade</span>
+            </div>
+            <div class="s2-svg-box">
+              <svg viewBox="0 0 600 280" width="100%" height="100%">
+                <defs>
+                  <linearGradient id="s2Sky" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#0D2847"/>
+                    <stop offset="50%" stop-color="#154D57"/>
+                    <stop offset="100%" stop-color="#221D4A"/>
+                  </linearGradient>
+                  <linearGradient id="s2Wash" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#63F0C8" stop-opacity="0.28"/>
+                    <stop offset="100%" stop-color="#63F0C8" stop-opacity="0"/>
+                  </linearGradient>
+                  <radialGradient id="s2Bounce" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#F5D38C" stop-opacity="0.45"/>
+                    <stop offset="100%" stop-color="#F5D38C" stop-opacity="0"/>
+                  </radialGradient>
+                </defs>
+                <!-- Soft 0.42m wall wash -->
+                <polygon points="80,72 185,32 185,78 80,118" fill="url(#s2Wash)"/>
+                <polygon points="185,32 515,32 515,78 185,78" fill="url(#s2Wash)"/>
+                <polygon points="515,32 410,72 410,118 515,78" fill="url(#s2Wash)"/>
+                <!-- Full ceiling portal aligned to walls -->
+                <polygon points="80,72 185,32 515,32 410,72" fill="url(#s2Sky)" stroke="#63F0C8" stroke-width="1.6"/>
+                <!-- Stars & aurora ribbon inside ceiling -->
+                <path d="M138 60 Q245 38 352 56 T474 42" fill="none" stroke="#63F0C8" stroke-width="2.6" opacity="0.68"/>
+                <circle cx="215" cy="48" r="1.6" fill="#FFF"/><circle cx="288" cy="44" r="2" fill="#F5D38C"/>
+                <circle cx="386" cy="50" r="1.5" fill="#FFF"/><circle cx="430" cy="44" r="1.8" fill="#9ED4FF"/>
+                <text x="300" y="21" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#8DF8DA">ROOM-CAPTURED PORTAL · 0.42 m SOFT BLEND</text>
+                <!-- Room wireframe -->
+                <g stroke="rgba(255,255,255,0.16)" fill="none" stroke-width="1.2">
+                  <polygon points="80,224 185,168 515,168 410,224" fill="rgba(255,255,255,0.02)"/>
+                  <line x1="80" y1="72" x2="80" y2="224"/><line x1="185" y1="32" x2="185" y2="168"/>
+                  <line x1="515" y1="32" x2="515" y2="168"/><line x1="410" y1="72" x2="410" y2="224"/>
+                </g>
+                <!-- Grounded warm tree with bounce + contact shadow -->
+                <ellipse cx="356" cy="196" rx="58" ry="15" fill="url(#s2Bounce)"/>
+                <ellipse cx="356" cy="196" rx="26" ry="6.5" fill="rgba(0,0,0,0.62)"/>
+                <g transform="translate(356,196)">
+                  <line x1="0" y1="0" x2="0" y2="-76" stroke="#F5D38C" stroke-width="1.4" opacity="0.7"/>
+                  <path d="M-28 -8 Q-12 -14 0 -28 Q12 -14 28 -8" fill="none" stroke="#63F0C8" stroke-width="1.6"/>
+                  <path d="M-22 -26 Q-10 -32 0 -46 Q10 -32 22 -26" fill="none" stroke="#63F0C8" stroke-width="1.5"/>
+                  <path d="M-15 -44 Q-6 -49 0 -62 Q6 -49 15 -44" fill="none" stroke="#8DF8DA" stroke-width="1.4"/>
+                  <circle cx="0" cy="-78" r="4" fill="#F5D38C"/>
+                  <circle cx="-11" cy="-20" r="1.8" fill="#F5D38C"/><circle cx="10" cy="-34" r="1.8" fill="#F5D38C"/>
+                </g>
+                <text x="356" y="242" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#F5D38C">CONTACT SHADOW + WARM BOUNCE</text>
+                <!-- Tiny wrist-tucked Cloud Crystal watch -->
+                <circle cx="158" cy="186" r="12" fill="rgba(244,248,255,0.88)" stroke="#2563EB" stroke-width="1.8"/>
+                <text x="158" y="212" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#9EC5FF">WRIST DIAL (6.2 cm)</text>
+                <!-- Orbit ring strictly inside portal -->
+                <path d="M220 58 Q330 40 426 56" fill="none" stroke="#F5D38C" stroke-width="1.2" stroke-dasharray="3 3"/>
+              </svg>
+            </div>
+            <ul class="s2-list">
+              <li><span class="ico ico-good">✓</span><span>Portal snaps to exact scanned ceiling &amp; walls</span></li>
+              <li><span class="ico ico-good">✓</span><span>Contact shadows + warm floor light spill</span></li>
+              <li><span class="ico ico-good">✓</span><span>UI hides on your wrist until you glance</span></li>
+              <li><span class="ico ico-good">✓</span><span>4-act ritual paced with 60 Hz physical sound</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="pillars-row">
+          <div class="pillar">
+            <div class="pillar-top"><h4>01 · Real-Room Respect</h4><span class="emerald mono">SENSE</span></div>
+            <p>Reads PICO OS 6 <span class="mono">CEILING</span>, <span class="mono">WALL</span>, <span class="mono">FLOOR</span> &amp; <span class="mono">TABLE</span> scans — with effortless manual fallback when rooms aren’t scanned.</p>
+          </div>
+          <div class="pillar">
+            <div class="pillar-top"><h4>02 · Physical Weight</h4><span class="gold mono">MASS</span></div>
+            <p>Monumental <span class="mono">60 Hz</span> sliding-stone rumble, damped swipe inertia, and slow snowfall give virtual magic real architectural gravity.</p>
+          </div>
+          <div class="pillar">
+            <div class="pillar-top"><h4>03 · Emotional Pacing</h4><span class="rose mono">ARC</span></div>
+            <p>Starts in pure silence, earns awe overhead, creates warmth with Santa’s personal greeting, and culminates in a living tree.</p>
+          </div>
+          <div class="pillar">
+            <div class="pillar-top"><h4>04 · Zero UI Clutter</h4><span class="sky mono">CLEAN</span></div>
+            <p>No floating chrome during stargazing. Settings live in a Cloud Crystal wrist watch that feathers away cleanly past <span class="mono">58°</span>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 3: 4-ACT EMOTIONAL ARC ==================== -->
+    <section class="slide" data-title="4-Act Emotional Arc" data-eyebrow="03 · Narrative" data-desc="Visual pacing from quiet real room to living Christmas tree finale.">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow"><span class="num">03 / 11</span><span class="dot"></span>The 4-Act Emotional Arc &amp; Ritual Loop</div>
+          <h2 class="slide-title">Four deliberate beats. <em>From quiet room to wonder.</em></h2>
+          <p class="slide-sub">Click any act below to inspect its pacing peak. The loop settles into a serene, replayable sanctuary you can keep open all evening.</p>
+        </div>
+        <div class="head-pill">~55 s Story · ∞ Replay Loop</div>
+      </div>
+
+      <div class="body-flex">
+        <div class="card arc-panel">
+          <div class="arc-legend">
+            <div class="legend-items">
+              <span><i class="legend-dot" style="background:linear-gradient(90deg,#63F0C8,#F5D38C);"></i>Emotional Resonance Curve</span>
+              <span><i class="legend-dot" style="background:#6BA5FF;height:2px;border-top:2px dashed #6BA5FF;background:none;"></i>Audio Energy Envelope</span>
+              <span><i class="legend-dot" style="background:rgba(255,255,255,0.35);"></i>Click nodes 0–3 to highlight</span>
+            </div>
+            <span class="mono" id="arcActiveHint" style="color:var(--gold);">Inspecting: Act 2 · Santa’s Arrival &amp; Personal Blessing</span>
+          </div>
+
+          <svg viewBox="0 0 1410 315" width="100%" height="100%" style="flex:1;min-height:0;" id="arcSvg">
+            <defs>
+              <linearGradient id="arcStroke" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#94A3B8"/>
+                <stop offset="22%" stop-color="#63F0C8"/>
+                <stop offset="56%" stop-color="#F5D38C"/>
+                <stop offset="82%" stop-color="#F497B6"/>
+                <stop offset="100%" stop-color="#F5D38C"/>
+              </linearGradient>
+              <linearGradient id="arcFill" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#F5D38C" stop-opacity="0.26"/>
+                <stop offset="52%" stop-color="#63F0C8" stop-opacity="0.11"/>
+                <stop offset="100%" stop-color="#040710" stop-opacity="0"/>
+              </linearGradient>
+              <filter id="arcGlow" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="5" result="g"/>
+                <feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+
+            <!-- Horizontal subtle intensity guides -->
+            <g stroke="rgba(255,255,255,0.07)" stroke-width="1">
+              <line x1="92" y1="54" x2="1365" y2="54"/>
+              <line x1="92" y1="114" x2="1365" y2="114"/>
+              <line x1="92" y1="174" x2="1365" y2="174"/>
+              <line x1="92" y1="234" x2="1365" y2="234"/>
+            </g>
+            <g font-family="ui-monospace,monospace" font-size="11" fill="rgba(195,210,234,0.48)">
+              <text x="12" y="58">PEAK JOY</text>
+              <text x="12" y="118">AWE</text>
+              <text x="12" y="178">CURIOSITY</text>
+              <text x="12" y="238">STILLNESS</text>
+            </g>
+
+            <!-- Act vertical band shading -->
+            <rect class="arc-band" data-act="0" x="92" y="26" width="160" height="232" fill="rgba(255,255,255,0.015)"/>
+            <rect class="arc-band" data-act="1" x="252" y="26" width="320" height="232" fill="rgba(99,240,200,0.03)"/>
+            <rect class="arc-band" data-act="2" x="572" y="26" width="380" height="232" fill="rgba(245,211,140,0.07)"/>
+            <rect class="arc-band" data-act="3" x="952" y="26" width="413" height="232" fill="rgba(244,151,182,0.03)"/>
+
+            <g stroke="rgba(255,255,255,0.10)" stroke-dasharray="4 5">
+              <line x1="252" y1="26" x2="252" y2="258"/>
+              <line x1="572" y1="26" x2="572" y2="258"/>
+              <line x1="952" y1="26" x2="952" y2="258"/>
+            </g>
+
+            <!-- Audio envelope (dashed blue) -->
+            <path d="M98,242 L248,240 C295,234 328,142 390,148 C455,154 510,205 588,200 C672,194 742,126 836,136 C915,144 980,152 1086,92 C1178,44 1230,156 1360,168"
+                  fill="none" stroke="rgba(107,165,255,0.55)" stroke-width="2" stroke-dasharray="6 5"/>
+
+            <!-- Filled area beneath main emotional arc -->
+            <path d="M98,236 C165,236 205,232 252,220 C318,200 356,112 438,108 C508,104 538,142 608,136 C688,128 730,78 812,84 C885,90 924,132 992,102 C1058,72 1106,42 1172,50 C1248,60 1282,118 1360,118 L1360,258 L98,258 Z"
+                  fill="url(#arcFill)"/>
+
+            <!-- Main emotional arc curve -->
+            <path d="M98,236 C165,236 205,232 252,220 C318,200 356,112 438,108 C508,104 538,142 608,136 C688,128 730,78 812,84 C885,90 924,132 992,102 C1058,72 1106,42 1172,50 C1248,60 1282,118 1360,118"
+                  fill="none" stroke="url(#arcStroke)" stroke-width="4" stroke-linecap="round" filter="url(#arcGlow)"/>
+
+            <!-- Sub-milestone ticks -->
+            <g fill="rgba(226,234,248,0.88)" font-size="11.5" class="svg-halo">
+              <circle cx="290" cy="204" r="3.5" fill="#63F0C8" stroke="none"/>
+              <text x="312" y="232" text-anchor="middle" fill="#8DF8DA">Seal break · 3 s</text>
+
+              <circle cx="660" cy="120" r="3.5" fill="#F5D38C" stroke="none"/>
+              <text x="660" y="150" text-anchor="middle" fill="#FDE6B0">Sleigh orbit · 16 s</text>
+
+              <circle cx="916" cy="112" r="3.5" fill="#F5D38C" stroke="none"/>
+              <text x="908" y="142" text-anchor="middle" fill="#FDE6B0">Blessing · 32 s</text>
+
+              <circle cx="1308" cy="116" r="3.5" fill="#63F0C8" stroke="none"/>
+              <text x="1300" y="148" text-anchor="middle" fill="#8DF8DA">∞ Sanctuary · 55 s+</text>
+            </g>
+
+            <!-- Interactive Act nodes -->
+            <g class="arc-node" data-act="0">
+              <circle cx="164" cy="234" r="14" fill="rgba(148,163,184,0.16)" stroke="#CBD5E1" stroke-width="1.5"/>
+              <circle cx="164" cy="234" r="5" fill="#FFFFFF"/>
+              <text x="164" y="206" text-anchor="middle" font-size="13" font-weight="650" fill="#E2E8F0">Act 0 · Quiet</text>
+            </g>
+            <g class="arc-node" data-act="1">
+              <circle cx="432" cy="108" r="16" fill="rgba(99,240,200,0.18)" stroke="#63F0C8" stroke-width="2"/>
+              <circle cx="432" cy="108" r="5.5" fill="#FFFFFF"/>
+              <text x="432" y="78" text-anchor="middle" font-size="13.5" font-weight="650" fill="#8DF8DA">Act 1 · Sky Reveal</text>
+            </g>
+            <g class="arc-node" data-act="2">
+              <circle cx="808" cy="84" r="20" fill="rgba(245,211,140,0.22)" stroke="#F5D38C" stroke-width="2.4"/>
+              <circle cx="808" cy="84" r="6" fill="#FFFFFF"/>
+              <text x="808" y="52" text-anchor="middle" font-size="13.5" font-weight="700" fill="#FDE6B0">Act 2 · Santa Descent</text>
+            </g>
+            <g class="arc-node" data-act="3">
+              <circle cx="1168" cy="50" r="16" fill="rgba(244,151,182,0.20)" stroke="#F497B6" stroke-width="2"/>
+              <circle cx="1168" cy="50" r="5.5" fill="#FFFFFF"/>
+              <text x="1168" y="24" text-anchor="middle" font-size="13.5" font-weight="650" fill="#F9BFD3">Act 3 · Tree Finale</text>
+            </g>
+
+            <!-- Time axis -->
+            <g font-family="ui-monospace,monospace" font-size="11.5" fill="rgba(195,210,234,0.58)">
+              <text x="98" y="280">0 s</text>
+              <text x="252" y="280" text-anchor="middle">3 s</text>
+              <text x="432" y="280" text-anchor="middle">10 s</text>
+              <text x="572" y="280" text-anchor="middle">14 s</text>
+              <text x="808" y="280" text-anchor="middle">26 s</text>
+              <text x="952" y="280" text-anchor="middle">34 s</text>
+              <text x="1168" y="280" text-anchor="middle">46 s</text>
+              <text x="1352" y="280" text-anchor="end">55 s+</text>
+            </g>
+
+            <!-- Replay loop arrow -->
+            <path d="M1336,288 C1336,304 1280,308 1190,308 L292,308 C220,308 182,302 172,288"
+                  fill="none" stroke="rgba(245,211,140,0.34)" stroke-width="1.3" stroke-dasharray="4 4"/>
+            <polyline points="168,295 172,287 179,293" fill="none" stroke="rgba(245,211,140,0.55)" stroke-width="1.3"/>
+            <text x="750" y="304" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="rgba(245,211,140,0.68)">REPLAYABLE ANYTIME · SLIDE CEILING · TAP TREE · MAKE WISHES · WATCH DRAWER</text>
+          </svg>
+        </div>
+
+        <div class="act-cards" id="actCards">
+          <div class="card act-card" data-act="0">
+            <div class="act-top"><span class="tag tag-muted">Act 0</span><span class="act-time">0 – 3 s</span></div>
+            <h3>Quiet Real Room</h3>
+            <p>100% pure VST passthrough on launch. Zero floating ceiling seam, zero clutter in view. The Cloud Crystal watch waits silently on your wrist.</p>
+            <div class="act-foot"><span>Trigger: Launch</span><span style="color:var(--ink-3);">Silence</span></div>
+          </div>
+          <div class="card act-card" data-act="1">
+            <div class="act-top"><span class="tag tag-emerald">Act 1 · Shipped</span><span class="act-time">3 – 14 s</span></div>
+            <h3>Stone-Gate Sky Reveal</h3>
+            <p>Slow left→right swipe glides the ceiling open with a <span class="mono">60 Hz</span> <em>Pillow</em>-inspired rumble, soft blurred wall edges, <span class="mono">6144²</span> Blender sky, 3D aurora &amp; 6 constellations.</p>
+            <div class="act-foot"><span>Sound 08 WAVs</span><span>3 Sky Themes</span></div>
+          </div>
+          <div class="card act-card is-selected" data-act="2">
+            <div class="act-top"><span class="tag tag-gold">Act 2 · Next</span><span class="act-time">14 – 34 s</span></div>
+            <h3>Santa’s Arrival &amp; Blessing</h3>
+            <p>Distant sleigh bells arc overhead → glowing stardust orbit loops inside the open sky → slow spiral descent → natural eye contact, wave &amp; heartfelt Cloud Crystal blessing.</p>
+            <div class="act-foot"><span>3D Panning Bells</span><span>1.6 m Greeting</span></div>
+          </div>
+          <div class="card act-card" data-act="3">
+            <div class="act-top"><span class="tag tag-rose">Act 3 · Upgrade</span><span class="act-time">34 – 55 s+</span></div>
+            <h3>Living Tree Finale</h3>
+            <p>A realistic botanical Nordmann fir blooms beneath the open sky: trunk rises, whorls unfold, warm lights ripple bottom-to-top, gifts &amp; gentle snowfall settle in.</p>
+            <div class="act-foot"><span>Celesta Finale</span><span>0.11–0.22 m/s</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 4: LIVE FOUNDATION ==================== -->
+    <section class="slide" data-title="What We’ve Built & Verified" data-eyebrow="04 · Foundation" data-desc="Live verified scorecard on PICO Space Pro with real repository metrics.">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow"><span class="num">04 / 11</span><span class="dot"></span>Live Foundation · Real Repo Scorecard</div>
+          <h2 class="slide-title">A verified 90 FPS foundation <em>already running on hardware.</em></h2>
+          <p class="slide-sub">Every metric below reflects the live <span class="mono">com.merrychristmas.spatial</span> Kotlin + Compose Spatial codebase on PICO Space Pro (<span class="mono">StageStyle.Mixed</span>).</p>
+        </div>
+        <div class="head-pill"><span class="pulse"></span>Act 1 + Core Engine Live</div>
+      </div>
+
+      <div class="body-flex">
+        <div class="kpi-row">
+          <div class="card kpi">
+            <div class="kpi-val emerald">67 / 67</div>
+            <div class="kpi-label">JVM unit tests passing</div>
+            <div class="kpi-sub">8 suites · Room 19 · Ritual 11 · Sky 11 · +26</div>
+          </div>
+          <div class="card kpi">
+            <div class="kpi-val gold">6144²</div>
+            <div class="kpi-label">Zero-stretch Blender sky domes</div>
+            <div class="kpi-sub">3 themes · 4.1 MB WebP · 144 MB active VRAM</div>
+          </div>
+          <div class="card kpi">
+            <div class="kpi-val">6 <span style="font-size:20px;color:var(--ink-3);font-weight:500;">/ 39 ★</span></div>
+            <div class="kpi-label">3D winter constellations</div>
+            <div class="kpi-sub">38 edges + 120 bg stars + 2 shooting stars</div>
+          </div>
+          <div class="card kpi">
+            <div class="kpi-val sky">90 FPS</div>
+            <div class="kpi-label">Baseline display target</div>
+            <div class="kpi-sub">60 Hz ECS loop · 0 per-frame Compose recomps</div>
+          </div>
+        </div>
+
+        <div class="s4-main">
+          <div class="score-grid">
+            <div class="card score-item">
+              <div class="score-top"><h4>Multi-Story Room Capture</h4><span class="tag tag-emerald">Verified</span></div>
+              <p>Aligns portal &amp; floor to <span class="mono">CEILING</span>, <span class="mono">WALL</span>, <span class="mono">MESH</span> &amp; <span class="mono">FLOOR</span> anchors within <span class="mono">[headY−2.6, +3.5 m]</span>; manual fallback at <span class="mono">headY + 1.20 m</span>.</p>
+              <div class="score-bar-row"><div class="score-track"><div class="score-fill" style="width:100%;"></div></div><span class="score-code">RoomSurfaceProvider.kt</span></div>
+            </div>
+            <div class="card score-item">
+              <div class="score-top"><h4>6K Sky + Curved 3D Aurora</h4><span class="tag tag-emerald">Verified</span></div>
+              <p>3 Blender themes (<em>Nordic Emerald</em>, <em>Christmas Veil</em>, <em>Midnight Clear</em>) + 3 curved <span class="mono">aurora_curtain_*.glb</span> ribbons &amp; async OOM-safe loader.</p>
+              <div class="score-bar-row"><div class="score-track"><div class="score-fill" style="width:100%;"></div></div><span class="score-code">SkyDomeAssetLoader.kt</span></div>
+            </div>
+            <div class="card score-item">
+              <div class="score-top"><h4>Soft 4-Wall Gradient Blend</h4><span class="tag tag-emerald">Verified</span></div>
+              <p><span class="mono">0.42 m</span> vertical wall-wash curtains paired with <span class="mono">0.38 m</span> horizontal ceiling feathers erase harsh rectangular portal edges.</p>
+              <div class="score-bar-row"><div class="score-track"><div class="score-fill" style="width:100%;"></div></div><span class="score-code">ChristmasSceneController.kt</span></div>
+            </div>
+            <div class="card score-item">
+              <div class="score-top"><h4>Sound 08 Stone-Gate Audio</h4><span class="tag tag-emerald">Verified</span></div>
+              <p>3 bundled <span class="mono">44.1 kHz</span> 16-bit stereo WAVs (<span class="mono">848 KB</span>, CC0 1.0 + physical synth), velocity-mapped <span class="mono">0.90–1.06×</span> loop + 9 celesta chimes.</p>
+              <div class="score-bar-row"><div class="score-track"><div class="score-fill" style="width:100%;"></div></div><span class="score-code">HolidaySoundEngine.kt</span></div>
+            </div>
+            <div class="card score-item">
+              <div class="score-top"><h4>Slow 3D Snowfall Pool</h4><span class="tag tag-emerald">Verified</span></div>
+              <p>36 pre-allocated <span class="mono">snowflake_crystal.glb</span> falling at <span class="mono">0.11–0.22 m/s</span> with <span class="mono">11–17 cm</span> sway &amp; <span class="mono">12–32°/s</span> spin.</p>
+              <div class="score-bar-row"><div class="score-track"><div class="score-fill" style="width:100%;"></div></div><span class="score-code">SNOWFLAKE_POOL_SIZE = 36</span></div>
+            </div>
+            <div class="card score-item">
+              <div class="score-top"><h4>Cloud Crystal Hand Watch</h4><span class="tag tag-emerald">Verified</span></div>
+              <p><span class="mono">6.2 cm</span> Ø wrist dial + <span class="mono">22×15 cm</span> drawer, knuckle-derived dorsal normal, <span class="mono">0°–48°</span> gaze cone, eye-focus-only capsules &amp; <span class="mono">Pin in Space</span>.</p>
+              <div class="score-bar-row"><div class="score-track"><div class="score-fill" style="width:100%;"></div></div><span class="score-code">WristWatchTracker.kt</span></div>
+            </div>
+          </div>
+
+          <!-- Stereoscopic Depth Stack SVG -->
+          <div class="card depth-card">
+            <h4>Stereoscopic Sky Depth Stack</h4>
+            <div class="sub">Exact portal-local shell radii (true parallax)</div>
+            <svg viewBox="0 0 380 420" width="100%" height="100%" style="flex:1;">
+              <defs>
+                <linearGradient id="dStack" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.28"/>
+                  <stop offset="50%" stop-color="#63F0C8" stop-opacity="0.16"/>
+                  <stop offset="100%" stop-color="#F5D38C" stop-opacity="0.12"/>
+                </linearGradient>
+              </defs>
+              <!-- Concentric overhead arcs -->
+              <path d="M24 114 Q190 10 356 114" fill="none" stroke="#A78BFA" stroke-width="2.4"/>
+              <text x="190" y="34" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#DDD6FE" font-weight="600" class="svg-halo">R = 12.0 m · 6K Sky Dome</text>
+
+              <path d="M40 160 Q190 66 340 160" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.5" stroke-dasharray="2 6"/>
+              <text x="190" y="92" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.2" fill="rgba(255,255,255,0.84)" class="svg-halo">R = 10.6 m · 120 Fibonacci Stars</text>
+
+              <path d="M54 202 Q190 118 326 202" fill="none" stroke="#9ED4FF" stroke-width="1.5" stroke-dasharray="14 8"/>
+              <text x="190" y="142" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.2" fill="#9ED4FF" class="svg-halo">R = 10.2 m · 2× Shooting Stars</text>
+
+              <path d="M68 242 Q190 168 312 242" fill="none" stroke="#F5D38C" stroke-width="2"/>
+              <circle cx="148" cy="202" r="2.8" fill="#F5D38C"/><circle cx="190" cy="194" r="2.8" fill="#FFF"/><circle cx="232" cy="202" r="2.8" fill="#9ED4FF"/>
+              <text x="190" y="184" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.2" fill="#FDE6B0" font-weight="600" class="svg-halo">R = 9.4 m · 6 Constellations</text>
+
+              <path d="M84 278 Q190 218 296 278" fill="none" stroke="#63F0C8" stroke-width="3.8" opacity="0.72"/>
+              <text x="190" y="232" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.2" fill="#8DF8DA" class="svg-halo">~6–8 m · 3× Aurora Curtains</text>
+
+              <!-- Santa planned orbit -->
+              <ellipse cx="190" cy="280" rx="94" ry="15" fill="none" stroke="#F497B6" stroke-width="1.5" stroke-dasharray="4 4"/>
+              <text x="190" y="284" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#F9BFD3" class="svg-halo">~4.5 m · Santa Orbit (Act 2)</text>
+
+              <!-- Ceiling portal -->
+              <line x1="60" y1="322" x2="320" y2="322" stroke="#63F0C8" stroke-width="2.2"/>
+              <rect x="60" y="322" width="260" height="14" fill="url(#dStack)" opacity="0.6"/>
+              <text x="190" y="314" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#FFFFFF">2.75 m · Ceiling Portal</text>
+
+              <!-- Viewer eye + floor -->
+              <circle cx="190" cy="368" r="7" fill="#FFFFFF" opacity="0.9"/>
+              <path d="M190 368 L138 322 M190 368 L242 322" stroke="rgba(255,255,255,0.22)" stroke-width="1"/>
+              <text x="206" y="372" font-family="ui-monospace,monospace" font-size="10" fill="rgba(255,255,255,0.72)">HMD · 1.55 m</text>
+              <line x1="48" y1="402" x2="332" y2="402" stroke="rgba(255,255,255,0.28)" stroke-width="1.2"/>
+              <text x="190" y="416" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="rgba(255,255,255,0.55)">0.00 m · FLOOR (13 GLBs · 772 KB today)</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 5: VISUAL REALISM & CRAFT ==================== -->
+    <section class="slide" data-title="Visual Realism & Asset Craft" data-eyebrow="05 · Art Direction" data-desc="Botanical Nordmann fir, sculpted Santa proportions, and MR floor grounding.">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow"><span class="num">05 / 11</span><span class="dot"></span>Deep Dive 1 · Visual Realism &amp; Asset Craft</div>
+          <h2 class="slide-title">Why craft makes MR believable. <em>Heirloom assets, zero plastic.</em></h2>
+          <p class="slide-sub">At <span class="mono">3840×2160</span> per eye, viewers immediately spot smooth cones and flat silhouettes. Upgrading the two hero models plus floor grounding transforms perceived quality.</p>
+        </div>
+        <div class="head-pill">Blender → <span class="mono">.glb</span> (AgX)</div>
+      </div>
+
+      <div class="body-flex">
+        <div class="grid-3" style="flex:1;">
+          <!-- Tree -->
+          <div class="card craft-col">
+            <div class="craft-head">
+              <div>
+                <h3>Botanical Nordmann Fir</h3>
+                <div class="craft-subtitle">Replacing 4 stacked cone tiers</div>
+              </div>
+              <span class="tag tag-emerald">35–45k tris</span>
+            </div>
+            <div class="craft-svg">
+              <svg viewBox="0 0 410 236" width="100%" height="100%">
+                <!-- Left: old stacked cones -->
+                <g transform="translate(98, 204)" opacity="0.45">
+                  <rect x="-5" y="-16" width="10" height="16" fill="#6B5A4C"/>
+                  <polygon points="-44,-14 0,-64 44,-14" fill="rgba(120,160,140,0.3)" stroke="#94A3B8" stroke-width="1.2"/>
+                  <polygon points="-36,-48 0,-94 36,-48" fill="rgba(120,160,140,0.3)" stroke="#94A3B8" stroke-width="1.2"/>
+                  <polygon points="-28,-80 0,-122 28,-80" fill="rgba(120,160,140,0.3)" stroke="#94A3B8" stroke-width="1.2"/>
+                  <polygon points="-19,-110 0,-148 19,-110" fill="rgba(120,160,140,0.3)" stroke="#94A3B8" stroke-width="1.2"/>
+                  <text x="0" y="18" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#94A3B8">NOW · 4 CONES</text>
+                </g>
+                <!-- Arrow -->
+                <path d="M168 124 L204 124" stroke="#63F0C8" stroke-width="1.6"/>
+                <polyline points="197,119 204,124 197,129" fill="none" stroke="#63F0C8" stroke-width="1.6"/>
+                <!-- Right: botanical branching silhouette with interior micro-LED depth -->
+                <g transform="translate(296, 204)">
+                  <line x1="0" y1="0" x2="0" y2="-156" stroke="#8C6B4F" stroke-width="3.6" stroke-linecap="round"/>
+                  <!-- Sweeping botanical whorls -->
+                  <g stroke="#2B8A6E" stroke-width="2" fill="none" stroke-linecap="round">
+                    <path d="M0 -24 C-26 -22 -48 -14 -68 -8 M-34 -18 L-48 -28 M-50 -14 L-60 -20"/>
+                    <path d="M0 -24 C26 -22 48 -14 68 -8 M34 -18 L48 -28 M50 -14 L60 -20"/>
+                    <path d="M0 -52 C-24 -50 -44 -42 -60 -34 M-28 -47 L-42 -58 M-44 -42 L-54 -48"/>
+                    <path d="M0 -52 C24 -50 44 -42 60 -34 M28 -47 L42 -58 M44 -42 L54 -48"/>
+                    <path d="M0 -80 C-20 -78 -36 -70 -50 -62 M-24 -75 L-35 -85"/>
+                    <path d="M0 -80 C20 -78 36 -70 50 -62 M24 -75 L35 -85"/>
+                    <path d="M0 -108 C-16 -106 -28 -99 -38 -90 M-18 -102 L-26 -112"/>
+                    <path d="M0 -108 C16 -106 28 -99 38 -90 M18 -102 L26 -112"/>
+                    <path d="M0 -132 C-10 -130 -18 -124 -25 -116"/>
+                    <path d="M0 -132 C10 -130 18 -124 25 -116"/>
+                  </g>
+                  <!-- Soft foliage volume halo -->
+                  <path d="M0 -158 C18 -126 52 -64 68 -8 C32 2 -32 2 -68 -8 C-52 -64 -18 -126 0 -158 Z" fill="rgba(99,240,200,0.09)"/>
+                  <!-- Recessed warm micro-LEDs (2200-2700K) -->
+                  <g fill="#F5D38C">
+                    <circle cx="-18" cy="-22" r="2.2"/><circle cx="14" cy="-26" r="2.0"/><circle cx="38" cy="-15" r="1.8"/><circle cx="-42" cy="-16" r="1.8"/>
+                    <circle cx="-26" cy="-46" r="2.2"/><circle cx="8" cy="-50" r="2.3"/><circle cx="30" cy="-44" r="1.9"/>
+                    <circle cx="-16" cy="-74" r="2.1"/><circle cx="18" cy="-72" r="2.0"/><circle cx="-4" cy="-86" r="1.8"/>
+                    <circle cx="-10" cy="-102" r="1.9"/><circle cx="12" cy="-100" r="1.8"/><circle cx="0" cy="-126" r="1.9"/>
+                  </g>
+                  <!-- Star topper -->
+                  <path d="M0 -172 L2.5 -162 L12 -159 L2.5 -156 L0 -146 L-2.5 -156 L-12 -159 L-2.5 -162 Z" fill="#FFF3D1"/>
+                  <text x="0" y="18" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#8DF8DA">TARGET · ALPHA SPRIGS</text>
+                </g>
+              </svg>
+            </div>
+            <ul class="craft-points em">
+              <li><strong>Organic whorls &amp; gaps:</strong> Sweeping boughs expose recessed bark core and deep dark-pine silhouette breaks instead of solid cones.</li>
+              <li><strong>Alpha-tested needle sprigs:</strong> Tight-cut <span class="mono">MASK</span> cards give feathery outlines at 4K/eye without translucent sorting glitches.</li>
+              <li><strong>Interior micro-LED depth:</strong> Warm <span class="mono">2200–2700K</span> bulbs tucked inside boughs at <span class="mono">1.8–2.5</span> AgX emissive so gold never clips white.</li>
+              <li><strong>Modular growth:</strong> Separate trunk, 4–5 whorl tiers, blown-glass baubles, and star preserve staged spring-eased bloom.</li>
+            </ul>
+            <div class="craft-spec"><span>Height: ~1.85–2.0 m</span><span class="emerald">Atlas: 2K PBR + Alpha</span></div>
+          </div>
+
+          <!-- Santa -->
+          <div class="card craft-col">
+            <div class="craft-head">
+              <div>
+                <h3>Warm, Sculpted Santa</h3>
+                <div class="craft-subtitle">Naturalistic presence &amp; room-safe scale</div>
+              </div>
+              <span class="tag tag-gold">20–25k tris</span>
+            </div>
+            <div class="craft-svg">
+              <svg viewBox="0 0 410 236" width="100%" height="100%">
+                <!-- Ceiling clearance line -->
+                <line x1="28" y1="26" x2="382" y2="26" stroke="#63F0C8" stroke-width="1.2" stroke-dasharray="4 4"/>
+                <text x="34" y="20" font-family="ui-monospace,monospace" font-size="9.5" fill="#8DF8DA">TYPICAL CEILING · 2.40–2.75 m</text>
+                <!-- Floor -->
+                <line x1="28" y1="208" x2="382" y2="208" stroke="rgba(255,255,255,0.22)" stroke-width="1.2"/>
+
+                <!-- Left: Minimalist editorial proportion silhouette (standing 1.75m, NOT cartoon!) -->
+                <g transform="translate(132, 208)">
+                  <!-- Headroom gap indicator -->
+                  <line x1="0" y1="-182" x2="0" y2="-130" stroke="rgba(245,211,140,0.45)" stroke-width="1" stroke-dasharray="2 3"/>
+                  <text x="8" y="-154" font-family="ui-monospace,monospace" font-size="9.5" fill="#F5D38C">≥ 0.65 m clear</text>
+                  <!-- Architectural figure wireform -->
+                  <ellipse cx="0" cy="-114" rx="13" ry="15" fill="rgba(245,211,140,0.12)" stroke="#F5D38C" stroke-width="1.4"/>
+                  <path d="M-24 -96 C-16 -100 16 -100 24 -96 L32 -40 C16 -34 -16 -34 -32 -40 Z" fill="rgba(210,72,92,0.16)" stroke="rgba(244,151,182,0.75)" stroke-width="1.4"/>
+                  <!-- Raised gentle greeting arm -->
+                  <path d="M24 -92 C40 -98 50 -114 54 -126" fill="none" stroke="#F5D38C" stroke-width="2" stroke-linecap="round"/>
+                  <circle cx="54" cy="-128" r="3.5" fill="#F5D38C"/>
+                  <!-- Legs / boots -->
+                  <line x1="-11" y1="-36" x2="-13" y2="0" stroke="rgba(255,255,255,0.45)" stroke-width="2"/>
+                  <line x1="11" y1="-36" x2="13" y2="0" stroke="rgba(255,255,255,0.45)" stroke-width="2"/>
+                  <!-- Belt line -->
+                  <line x1="-26" y1="-64" x2="26" y2="-64" stroke="#F5D38C" stroke-width="1.5"/>
+                  <rect x="-5" y="-68" width="10" height="8" rx="1.5" fill="none" stroke="#F5D38C" stroke-width="1.3"/>
+                  <text x="0" y="18" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#FDE6B0">STANDING · 1.75 m</text>
+                </g>
+
+                <!-- Right: Hovering-sleigh / sky-descent transition option -->
+                <g transform="translate(292, 180)">
+                  <ellipse cx="0" cy="18" rx="46" ry="8" fill="rgba(245,211,140,0.16)" stroke="rgba(245,211,140,0.45)" stroke-width="1" stroke-dasharray="3 3"/>
+                  <!-- Sleek sleigh runner arc -->
+                  <path d="M-46 2 L32 2 C46 2 52 -8 46 -16" fill="none" stroke="#F5D38C" stroke-width="1.6"/>
+                  <path d="M-38 -2 C-34 -24 -12 -32 22 -30 C32 -29 36 -18 32 -2 Z" fill="rgba(245,211,140,0.09)" stroke="rgba(255,255,255,0.45)" stroke-width="1.2"/>
+                  <!-- Seated silhouette -->
+                  <circle cx="-4" cy="-70" r="11" fill="rgba(245,211,140,0.14)" stroke="#F5D38C" stroke-width="1.3"/>
+                  <path d="M-20 -56 L14 -56 L20 -28 L-24 -28 Z" fill="rgba(210,72,92,0.16)" stroke="rgba(244,151,182,0.7)" stroke-width="1.3"/>
+                  <text x="0" y="46" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#9EC5FF">OR HOVER-SLEIGH · 1.50 m</text>
+                </g>
+              </svg>
+            </div>
+            <ul class="craft-points">
+              <li><strong>Human proportions, warm aura:</strong> Realistic head-to-body ratio, soft crinkled smile, and kind eyes — never bobblehead or toy-like.</li>
+              <li><strong>Layered sculpted beard:</strong> Flowing tapered lock clusters with subtle rim shading instead of a single smooth white blob.</li>
+              <li><strong>Tactile velvet &amp; shearling:</strong> Deep crimson brushed coat (soft roughness breakup), matte cream trim, aged brass buckle, subtle lantern.</li>
+              <li><strong>Room-respectful staging:</strong> <span class="mono">~1.75 m</span> standing (or cozy hovering-sleigh transition) keeps <span class="mono">≥ 0.65 m</span> headroom below <span class="mono">2.4–2.75 m</span> ceilings.</li>
+            </ul>
+            <div class="craft-spec"><span>Rig: Idle + Wave + Look-At</span><span class="gold">Orbit: Far LOD</span></div>
+          </div>
+
+          <!-- MR Grounding -->
+          <div class="card craft-col">
+            <div class="craft-head">
+              <div>
+                <h3>MR Passthrough Grounding</h3>
+                <div class="craft-subtitle">Making pixels belong in your room</div>
+              </div>
+              <span class="tag tag-blue">3 Light Cues</span>
+            </div>
+            <div class="craft-svg">
+              <svg viewBox="0 0 410 236" width="100%" height="100%">
+                <defs>
+                  <linearGradient id="s5Rim" x1="50%" y1="0%" x2="50%" y2="100%">
+                    <stop offset="0%" stop-color="#63F0C8" stop-opacity="0.32"/>
+                    <stop offset="100%" stop-color="#63F0C8" stop-opacity="0"/>
+                  </linearGradient>
+                  <radialGradient id="s5WarmPool" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#F5D38C" stop-opacity="0.62"/>
+                    <stop offset="55%" stop-color="#F5D38C" stop-opacity="0.20"/>
+                    <stop offset="100%" stop-color="#F5D38C" stop-opacity="0"/>
+                  </radialGradient>
+                  <radialGradient id="s5AO" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#000000" stop-opacity="0.92"/>
+                    <stop offset="70%" stop-color="#000000" stop-opacity="0.48"/>
+                    <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+                  </radialGradient>
+                </defs>
+                <!-- Cool sky rim from above -->
+                <polygon points="105,18 305,18 270,130 140,130" fill="url(#s5Rim)"/>
+                <text x="205" y="34" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#8DF8DA">1. COOL ZENITH RIM LIGHT (AURORA)</text>
+
+                <!-- Real VST floor slab -->
+                <polygon points="28,176 92,140 318,140 382,176" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
+                <polygon points="28,176 382,176 382,190 28,190" fill="rgba(255,255,255,0.03)"/>
+                <text x="58" y="212" font-family="ui-monospace,monospace" font-size="9.5" fill="rgba(255,255,255,0.52)">REAL VST FLOOR PLANE (Y = 0.00 m)</text>
+
+                <!-- 3. Warm additive bounce pool -->
+                <ellipse cx="205" cy="158" rx="116" ry="26" fill="url(#s5WarmPool)"/>
+                <!-- 2. Soft multiply contact shadow blob -->
+                <ellipse cx="205" cy="158" rx="48" ry="12" fill="url(#s5AO)"/>
+                <ellipse cx="264" cy="162" rx="18" ry="5" fill="url(#s5AO)"/>
+
+                <!-- Tree skirt + gift silhouette -->
+                <ellipse cx="205" cy="154" rx="34" ry="8" fill="rgba(240,234,220,0.22)" stroke="#F5D38C" stroke-width="1.2"/>
+                <path d="M168 148 L205 62 L242 148 Z" fill="rgba(36,92,76,0.52)" stroke="#63F0C8" stroke-width="1.3"/>
+                <circle cx="205" cy="112" r="5" fill="#F5D38C"/>
+                <!-- Gift box -->
+                <rect x="252" y="140" width="22" height="20" rx="2" fill="rgba(244,151,182,0.32)" stroke="#F5D38C" stroke-width="1.2"/>
+                <line x1="263" y1="140" x2="263" y2="160" stroke="#F5D38C" stroke-width="1.4"/>
+
+                <!-- Callout pointers -->
+                <g font-family="ui-monospace,monospace" font-size="9.5">
+                  <line x1="168" y1="158" x2="88" y2="122" stroke="rgba(255,255,255,0.4)"/>
+                  <text x="34" y="116" fill="#FFFFFF">2. CONTACT AO</text>
+                  <line x1="296" y1="158" x2="328" y2="118" stroke="#F5D38C"/>
+                  <text x="292" y="110" fill="#F5D38C">3. WARM BOUNCE</text>
+                </g>
+              </svg>
+            </div>
+            <ul class="craft-points bl">
+              <li><strong>Soft contact shadow blobs:</strong> A single feather-radial AO quad (<span class="mono">Y + 0.002 m</span>) tucked under the tree skirt &amp; each gift instantly eliminates “floating.”</li>
+              <li><strong>Warm floor bounce pool:</strong> Subtle additive <span class="mono">2400K</span> amber radial glow spills onto real hardwood or rug pixels, pulsing gently with fairy lights.</li>
+              <li><strong>Cool aurora zenith rim:</strong> <span class="mono">DirectionalLightComponent</span> tints shoulders &amp; upper needles to match the active 6K sky theme.</li>
+              <li><strong>Matching color temperature:</strong> Keep virtual contrast calibrated to real room VST exposure — never overly neon.</li>
+            </ul>
+            <div class="craft-spec"><span>Cost: 2–3 unlit quads</span><span class="sky">~0.1 ms GPU · Huge lift</span></div>
+          </div>
+        </div>
+
+        <div class="pipeline-strip">
+          <span><strong class="gold">Clean Asset Boundary:</strong> <span class="mono">SpatialAssetRenderer</span> swaps <span class="mono">.glb</span> models without touching gesture, stage, or Room Capture code.</span>
+          <span class="mono" style="color:var(--ink-3);">assets/blender/*.blend → app/src/main/assets/models/*.glb · export_yup=True · noCompress</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 6: SOUNDSCAPE ARCHITECTURE ==================== -->
+    <section class="slide" data-title="Soundscape Architecture" data-eyebrow="06 · Audio Design" data-desc="5-layer dynamic spatial audio timeline from 60 Hz stone gate to glass clinks.">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow"><span class="num">06 / 11</span><span class="dot"></span>Deep Dive 2 · Soundscape Architecture</div>
+          <h2 class="slide-title">Sound creates <em>fifty percent of the magic.</em></h2>
+          <p class="slide-sub">Visuals impress the eyes; frequency depth and 3D panning convince the brain. Click any layer to solo-inspect its mix behavior.</p>
+        </div>
+        <div class="head-pill"><span class="pulse"></span>5 Dynamic Layers · CC0 + Original</div>
+      </div>
+
+      <div class="body-flex">
+        <div class="card audio-board">
+          <div class="audio-axis">
+            <span>Layer &amp; Role</span>
+            <div class="audio-acts-hdr">
+              <span>Act 0 · Quiet</span>
+              <span>Act 1 · Sky Reveal</span>
+              <span>Act 2 · Santa Arrival</span>
+              <span>Act 3 · Living Tree</span>
+            </div>
+            <span style="text-align:right;">Band &amp; Space</span>
+          </div>
+
+          <div class="audio-rows" id="audioRows">
+            <!-- Layer 1 -->
+            <div class="audio-row" data-layer="1" data-note="L1 Stone-Gate (08): Already bundled! 3 uncompressed 44.1 kHz 16-bit stereo WAVs (848 KB). Volume & playback rate (0.90–1.06×) track real-time swipe speed; cushioned settle fires at 99.2% open.">
+              <div class="audio-meta">
+                <h4><span class="tag tag-emerald">L1 · Shipped</span> Stone-Gate Slide</h4>
+                <p>Candidate <span class="mono">08</span> · start, loop &amp; settle WAVs</p>
+              </div>
+              <div class="audio-wave-wrap">
+                <svg viewBox="0 0 906 60" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+                  <line x1="109" y1="0" x2="109" y2="60" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3"/>
+                  <line x1="362" y1="0" x2="362" y2="60" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3"/>
+                  <line x1="634" y1="0" x2="634" y2="60" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3"/>
+                  <path d="M112,52 L128,18 L148,24 L174,14 L214,16 L256,12 L294,20 L328,15 L344,8 L358,52 Z" fill="rgba(99,240,200,0.34)" stroke="#63F0C8" stroke-width="1.8"/>
+                  <text x="235" y="39" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#E6FFF7" class="svg-halo">60 Hz rumble · velocity-mapped</text>
+                </svg>
+              </div>
+              <div class="audio-right">
+                <span class="audio-freq emerald">40 – 80 Hz</span>
+                <span class="audio-route">Overhead Stereo</span>
+              </div>
+            </div>
+
+            <!-- Layer 2 -->
+            <div class="audio-row" data-layer="2" data-note="L2 Arctic Night Air & Sub-Pad: Seamless stereo loop cross-fading in with ceiling openProgress (capped at −24 LUFS). Ducks smoothly by −4 dB whenever Santa speaks or stone gate moves.">
+              <div class="audio-meta">
+                <h4><span class="tag tag-blue">L2 · P1</span> Arctic Air &amp; Sub-Pad</h4>
+                <p>Soft winter breeze + warm maj9 breath bed</p>
+              </div>
+              <div class="audio-wave-wrap">
+                <svg viewBox="0 0 906 60" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+                  <line x1="109" y1="0" x2="109" y2="60" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3"/>
+                  <line x1="362" y1="0" x2="362" y2="60" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3"/>
+                  <line x1="634" y1="0" x2="634" y2="60" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3"/>
+                  <path d="M128,52 C194,50 256,30 360,28 C452,26 504,38 576,38 C648,38 710,26 900,28 L900,52 Z" fill="rgba(107,165,255,0.28)" stroke="#6BA5FF" stroke-width="1.8"/>
+                  <text x="536" y="47" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#CFE2FF">−4 dB duck during greeting</text>
+                </svg>
+              </div>
+              <div class="audio-right">
+                <span class="audio-freq sky">65 – 320 Hz</span>
+                <span class="audio-route">Ambient Bed</span>
+              </div>
+            </div>
+
+            <!-- Layer 3 -->
+            <div class="audio-row" data-layer="3" data-note="L3 3D Overhead Sleigh Bells: Attached to Santa’s orbital entity at R = 4.5 m so the user instinctively looks up and tracks his arc before seeing him clearly. Softens cleanly as he lands to wave.">
+              <div class="audio-meta">
+                <h4><span class="tag tag-gold">L3 · P0</span> Spatial Sleigh Bells</h4>
+                <p>Pans overhead with Santa’s <span class="mono">4.5 m</span> orbit</p>
+              </div>
+              <div class="audio-wave-wrap">
+                <svg viewBox="0 0 906 60" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+                  <line x1="109" y1="0" x2="109" y2="60" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3"/>
+                  <line x1="362" y1="0" x2="362" y2="60" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3"/>
+                  <line x1="634" y1="0" x2="634" y2="60" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3"/>
+                  <path d="M348,52 Q382,36 414,40 Q446,16 478,28 Q512,10 544,24 Q574,18 602,38 Q622,48 640,52 Z" fill="rgba(245,211,140,0.34)" stroke="#F5D38C" stroke-width="1.8"/>
+                  <text x="494" y="42" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#FFF1CF" class="svg-halo">L → Zenith → R → Descent (3D pan)</text>
+                </svg>
+              </div>
+              <div class="audio-right">
+                <span class="audio-freq gold">2.5 – 8 kHz</span>
+                <span class="audio-route">3D Tracking Source</span>
+              </div>
+            </div>
+
+            <!-- Layer 4 -->
+            <div class="audio-row" data-layer="4" data-note="L4 Greeting & Blessing Chime: Warm optional voice greeting (EN/ZH toggle, mute-safe Cloud Crystal subtitle) anchored at Santa (1.6 m), paired with existing synthesized celesta chords for the tree finale.">
+              <div class="audio-meta">
+                <h4><span class="tag tag-rose">L4 · P0</span> Greeting &amp; Chime</h4>
+                <p>Warm Santa voice + celesta ritual chords</p>
+              </div>
+              <div class="audio-wave-wrap">
+                <svg viewBox="0 0 906 60" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+                  <line x1="109" y1="0" x2="109" y2="60" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3"/>
+                  <line x1="362" y1="0" x2="362" y2="60" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3"/>
+                  <line x1="634" y1="0" x2="634" y2="60" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3"/>
+                  <path d="M548,52 C564,14 590,10 612,20 C628,28 640,18 652,52 Z" fill="rgba(244,151,182,0.38)" stroke="#F497B6" stroke-width="1.8"/>
+                  <path d="M694,52 L708,24 L722,44 L736,18 L750,40 L764,10 L796,52 Z" fill="rgba(245,211,140,0.32)" stroke="#F5D38C" stroke-width="1.6"/>
+                  <text x="600" y="42" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#FFE4EE" class="svg-halo">“Merry…”</text>
+                  <text x="746" y="43" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#FFF1CF" class="svg-halo">Topper chord</text>
+                </svg>
+              </div>
+              <div class="audio-right">
+                <span class="audio-freq rose">250 Hz – 6 kHz</span>
+                <span class="audio-route">3D Point (1.6 m)</span>
+              </div>
+            </div>
+
+            <!-- Layer 5 -->
+            <div class="audio-row" data-layer="5" data-note="L5 Hearth Crackle & Glass Clinks: Delicate distant fireplace warmth anchored near the tree base, plus responsive one-shots — pentatonic harp notes on constellation gaze and blown-glass clinks on ornament tap.">
+              <div class="audio-meta">
+                <h4><span class="tag tag-blue">L5 · P1</span> Hearth &amp; Glass Clinks</h4>
+                <p>Soft crackle + ornament / harp reactions</p>
+              </div>
+              <div class="audio-wave-wrap">
+                <svg viewBox="0 0 906 60" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+                  <line x1="109" y1="0" x2="109" y2="60" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3"/>
+                  <line x1="362" y1="0" x2="362" y2="60" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3"/>
+                  <line x1="634" y1="0" x2="634" y2="60" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3"/>
+                  <path d="M654,52 L680,36 L900,34 L900,52 Z" fill="rgba(167,139,250,0.24)" stroke="#A78BFA" stroke-width="1.5"/>
+                  <!-- Interactive sparkle transients -->
+                  <g stroke="#F5D38C" stroke-width="2" stroke-linecap="round">
+                    <line x1="796" y1="50" x2="796" y2="16"/>
+                    <line x1="830" y1="50" x2="830" y2="22"/>
+                    <line x1="864" y1="50" x2="864" y2="14"/>
+                    <line x1="886" y1="50" x2="886" y2="26"/>
+                  </g>
+                  <text x="734" y="47" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#E9D5FF">soft hearth</text>
+                </svg>
+              </div>
+              <div class="audio-right">
+                <span class="audio-freq" style="color:#C4B5FD;">120 Hz – 12 kHz</span>
+                <span class="audio-route">3D at Tree (1.9 m)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="audio-detail-bar" id="audioDetail">
+            <span><strong class="emerald">Mix Tip:</strong> Click any layer row above to inspect its exact spatial routing, ducking rule, and Android asset format.</span>
+            <span class="mono" style="font-size:11px;color:var(--ink-3);">SoundPool maxStreams = 8</span>
+          </div>
+        </div>
+
+        <div class="audio-foot">
+          <div class="card-soft">
+            <h5>Zero-Copy Playback</h5>
+            <p>All <span class="mono">.wav</span> assets sit under <span class="mono">noCompress</span> and load via <span class="mono">AssetFileDescriptor</span> — zero startup stall or cache duplication.</p>
+          </div>
+          <div class="card-soft">
+            <h5>Spatial-First Attention</h5>
+            <p>Overhead 3D sleigh bells naturally guide the user’s eyes upward before Santa descends — no ugly floating “LOOK UP” arrow needed.</p>
+          </div>
+          <div class="card-soft">
+            <h5>100% Clean Provenance</h5>
+            <p>Original physical-acoustics synthesis + CC0 1.0 Public Domain foley only (documented in <span class="mono">CC0_PROVENANCE.txt</span>). Safe for Vibe Lab review.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 7: 6 DELIGHT IDEAS ==================== -->
+    <section class="slide" data-title="6 High-Impact Delight Ideas" data-eyebrow="07 · Delight" data-desc="Six intimate, shareable MR interactions that make the app unforgettable.">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow"><span class="num">07 / 11</span><span class="dot"></span>Deep Dive 3 · Making It Truly Wonderful</div>
+          <h2 class="slide-title">Six moments people film <em>and share with friends.</em></h2>
+          <p class="slide-sub">Every idea reuses tracking &amp; geometry we already built — high emotional surprise, tiny code footprint, zero clutter.</p>
+        </div>
+        <div class="head-pill">Low Scope · High Magic</div>
+      </div>
+
+      <div class="bento-6">
+        <!-- 1. Make-a-Wish Star -->
+        <div class="card delight-card card-gold">
+          <div class="delight-top">
+            <div class="delight-icon">
+              <svg viewBox="0 0 48 48" width="44" height="44">
+                <path d="M24 38 C24 30 24 26 24 18" stroke="#F5D38C" stroke-width="1.6" stroke-dasharray="2 3"/>
+                <path d="M12 36 Q24 44 36 36" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M24 6 L26.5 13.5 L34 16 L26.5 18.5 L24 26 L21.5 18.5 L14 16 L21.5 13.5 Z" fill="#F5D38C"/>
+                <circle cx="14" cy="10" r="1.4" fill="#63F0C8"/><circle cx="35" cy="11" r="1.2" fill="#FFF"/>
+              </svg>
+            </div>
+            <div><div class="delight-num">01 / SIGNATURE</div><span class="tag tag-gold">P1 · Must-Try</span></div>
+          </div>
+          <h3>Make-a-Wish Star</h3>
+          <p>Pinch a glowing floating star seed in your palm, raise it, and release. It drifts cleanly through your open ceiling to become a <strong>new permanent twinkling star</strong> in the sky.</p>
+          <div class="delight-hook"><span>Hand pinch → PortalWorld</span><span class="effort">Persists in prefs</span></div>
+        </div>
+
+        <!-- 2. Gaze Constellation Discovery -->
+        <div class="card delight-card">
+          <div class="delight-top">
+            <div class="delight-icon">
+              <svg viewBox="0 0 48 48" width="44" height="44">
+                <polyline points="10,20 18,30 26,18 34,30 40,16" fill="none" stroke="#63F0C8" stroke-width="1.6"/>
+                <circle cx="10" cy="20" r="2.3" fill="#FFF"/><circle cx="18" cy="30" r="3" fill="#F5D38C"/>
+                <circle cx="26" cy="18" r="2.6" fill="#9ED4FF"/><circle cx="34" cy="30" r="2.2" fill="#FFF"/><circle cx="40" cy="16" r="2" fill="#FFF"/>
+                <circle cx="26" cy="18" r="7.5" fill="none" stroke="rgba(99,240,200,0.45)" stroke-width="1.2" stroke-dasharray="3 2"/>
+              </svg>
+            </div>
+            <div><div class="delight-num">02 / WONDER</div><span class="tag tag-emerald">P1 · Quick Win</span></div>
+          </div>
+          <h3>Gaze Constellation Discovery</h3>
+          <p>Look straight at Orion, Cassiopeia, Taurus, or Cygnus for <span class="mono">0.8 s</span> to softly illuminate its name and play a delicate <strong>harmonic harp note</strong>.</p>
+          <div class="delight-hook"><span>6 asterisms already built</span><span class="effort">Head-ray dot</span></div>
+        </div>
+
+        <!-- 3. Interactive Tree Ornaments -->
+        <div class="card delight-card">
+          <div class="delight-top">
+            <div class="delight-icon">
+              <svg viewBox="0 0 48 48" width="44" height="44">
+                <line x1="24" y1="6" x2="24" y2="14" stroke="#F5D38C" stroke-width="1.5"/>
+                <rect x="20" y="13" width="8" height="4" rx="1.5" fill="#F5D38C"/>
+                <circle cx="24" cy="28" r="11" fill="rgba(244,151,182,0.28)" stroke="#F497B6" stroke-width="1.8"/>
+                <path d="M19 23 A7 7 0 0 1 25 20" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"/>
+                <circle cx="24" cy="28" r="17" fill="none" stroke="rgba(245,211,140,0.35)" stroke-width="1.2" stroke-dasharray="3 4"/>
+              </svg>
+            </div>
+            <div><div class="delight-num">03 / TACTILE</div><span class="tag tag-gold">P1 · Playable</span></div>
+          </div>
+          <h3>Interactive Tree Ornaments</h3>
+          <p>Reach out and gently tap a glass bauble to hear a soft <strong>glass clink</strong>, watch it sway slightly, and send a warm-light ripple across nearby fairy lights.</p>
+          <div class="delight-hook"><span>InteractableComponent</span><span class="effort">Wave shader/tint</span></div>
+        </div>
+
+        <!-- 4. Cozy Detected-Table Candlelight -->
+        <div class="card delight-card">
+          <div class="delight-top">
+            <div class="delight-icon">
+              <svg viewBox="0 0 48 48" width="44" height="44">
+                <line x1="8" y1="38" x2="40" y2="38" stroke="rgba(255,255,255,0.45)" stroke-width="1.5"/>
+                <rect x="15" y="23" width="11" height="15" rx="2.5" fill="rgba(245,211,140,0.22)" stroke="#F5D38C" stroke-width="1.4"/>
+                <path d="M20.5 13 C23 17 23 20 20.5 22 C18 20 18 17 20.5 13 Z" fill="#FDE6A8"/>
+                <rect x="29" y="28" width="8" height="10" rx="2" fill="rgba(245,211,140,0.18)" stroke="rgba(245,211,140,0.8)" stroke-width="1.2"/>
+                <path d="M33 21 C34.8 24 34.8 26 33 27.5 C31.2 26 31.2 24 33 21 Z" fill="#F5D38C"/>
+              </svg>
+            </div>
+            <div><div class="delight-num">04 / ROOM MAGIC</div><span class="tag tag-emerald">P1 · True MR</span></div>
+          </div>
+          <h3>Detected-Table Candlelight</h3>
+          <p>Automatically place 1–2 tiny flickering warm glass candles onto detected <strong><span class="mono">TABLE</span> planes</strong> — weaving your real coffee table into the holiday glow.</p>
+          <div class="delight-hook"><span>PlaneKind.TABLE exists!</span><span class="effort">2 instanced GLBs</span></div>
+        </div>
+
+        <!-- 5. Snow-Catching in Your Palm -->
+        <div class="card delight-card">
+          <div class="delight-top">
+            <div class="delight-icon">
+              <svg viewBox="0 0 48 48" width="44" height="44">
+                <path d="M10 33 C16 39 32 39 38 33" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="1.8" stroke-linecap="round"/>
+                <g stroke="#9ED4FF" stroke-width="1.5" stroke-linecap="round">
+                  <line x1="24" y1="14" x2="24" y2="28"/><line x1="17" y1="21" x2="31" y2="21"/>
+                  <line x1="19" y1="16" x2="29" y2="26"/><line x1="29" y1="16" x2="19" y2="26"/>
+                </g>
+                <circle cx="16" cy="12" r="1.4" fill="#FFF"/><circle cx="33" cy="13" r="1.6" fill="#63F0C8"/>
+              </svg>
+            </div>
+            <div><div class="delight-num">05 / POETRY</div><span class="tag tag-blue">P2 · Polish</span></div>
+          </div>
+          <h3>Snow-Catching in Your Palm</h3>
+          <p>Hold an open palm upward. Slow snowflakes gently land on your real hand, <strong>sparkle-melt for 1 second</strong>, and dissolve into tiny mist.</p>
+          <div class="delight-hook"><span>HandJoint.Index.PALM</span><span class="effort">Normal · +Y &gt; 0.7</span></div>
+        </div>
+
+        <!-- 6. Haptic Wrist & Stone Feedback -->
+        <div class="card delight-card">
+          <div class="delight-top">
+            <div class="delight-icon">
+              <svg viewBox="0 0 48 48" width="44" height="44">
+                <circle cx="24" cy="24" r="6" fill="rgba(99,240,200,0.32)" stroke="#63F0C8" stroke-width="1.8"/>
+                <circle cx="24" cy="24" r="12" fill="none" stroke="rgba(99,240,200,0.55)" stroke-width="1.4" stroke-dasharray="4 3"/>
+                <circle cx="24" cy="24" r="18" fill="none" stroke="rgba(245,211,140,0.35)" stroke-width="1.2" stroke-dasharray="2 4"/>
+              </svg>
+            </div>
+            <div><div class="delight-num">06 / KINESTHETICS</div><span class="tag tag-blue">P2 · Polish</span></div>
+          </div>
+          <h3>Haptic Wrist &amp; Stone Pulses</h3>
+          <p>A subtle low-frequency rumble pulse when breaking the ceiling seal, a cushioned thud at full open, and a crisp micro-tap on watch gaze wake.</p>
+          <div class="delight-hook"><span>CEILING_SLIDE_START</span><span class="effort">Controller fallback</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 8: CLOUD CRYSTAL HAND WATCH ==================== -->
+    <section class="slide" data-title="Spatial UX & Hand Watch" data-eyebrow="08 · Spatial UI" data-desc="PICO OS 6.3 Cloud Crystal wrist watch, gaze cone, and eye-focus-only capsules.">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow"><span class="num">08 / 11</span><span class="dot"></span>Deep Dive 4 · Spatial UX &amp; Cloud Crystal</div>
+          <h2 class="slide-title">Settings on your wrist. <em>Invisible until you glance.</em></h2>
+          <p class="slide-sub">Hover any control on the Cloud Crystal glass below to feel eye-focus-only frosted capsules (<span class="mono">120 ms</span>), or drag the gaze-angle slider on the right.</p>
+        </div>
+        <div class="head-pill">PICO OS 6.3 · <span class="mono">PicoTheme</span></div>
+      </div>
+
+      <div class="s8-grid">
+        <!-- Authentic Cloud Crystal Light-Glass Mockup -->
+        <div class="card cc-stage">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+            <span class="tag tag-blue">Authentic Cloud Crystal · Daylight Glass</span>
+            <span class="mono" style="font-size:11.5px;color:var(--ink-2);" id="ccOpacityTag">Opacity: 100% · Raycast ON</span>
+          </div>
+
+          <div class="cc-preview-area" id="ccPreviewArea">
+            <!-- State A: 6.2 cm Dial -->
+            <div class="watch-dial-wrap">
+              <div class="cc-glass watch-dial">
+                <svg class="watch-ring" viewBox="0 0 206 206">
+                  <circle cx="103" cy="103" r="95" fill="none" stroke="rgba(28,30,33,0.10)" stroke-width="5"/>
+                  <circle cx="103" cy="103" r="95" fill="none" stroke="#2563EB" stroke-width="5" stroke-linecap="round"
+                          stroke-dasharray="597" stroke-dashoffset="107" transform="rotate(-90 103 103)"/>
+                </svg>
+                <div class="watch-time">21:42</div>
+                <div class="watch-status">Sky Open</div>
+                <div class="watch-pct">82% · Nordic</div>
+                <div class="watch-actions">
+                  <button class="cc-btn" type="button">Close</button>
+                  <button class="cc-btn is-active is-hovered" type="button">Settings</button>
+                </div>
+              </div>
+              <div class="dim-caption">State A · <span class="emerald">6.2 cm Ø</span> (220 dp)<br/><span style="color:var(--ink-3);">+4.5 cm dorsal · +1.2 cm proximal</span></div>
+            </div>
+
+            <!-- State B: 22 x 15 cm Drawer -->
+            <div class="watch-drawer-wrap">
+              <div class="cc-glass watch-drawer">
+                <div class="wd-hdr">
+                  <div>
+                    <div class="wd-title">Merry Christmas</div>
+                    <div class="wd-sub">Room Capture · 4.0×4.5 m · 2.75 m</div>
+                  </div>
+                  <button class="cc-btn is-active" type="button">Pin in Space</button>
+                </div>
+
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:11px;color:rgba(28,30,33,0.68);margin-bottom:3px;">
+                    <span>Ceiling Opening</span><span class="mono" style="color:#2563EB;font-weight:700;">82%</span>
+                  </div>
+                  <div class="wd-slider-row">
+                    <div class="wd-track"><div class="wd-fill"></div><div class="wd-thumb"></div></div>
+                  </div>
+                </div>
+
+                <div class="wd-row">
+                  <button class="cc-btn is-active" type="button">Nordic</button>
+                  <button class="cc-btn" type="button">Christmas</button>
+                  <button class="cc-btn" type="button">Midnight</button>
+                </div>
+
+                <div class="wd-row">
+                  <button class="cc-btn is-active" type="button">Stars</button>
+                  <button class="cc-btn is-active" type="button">Snow</button>
+                  <button class="cc-btn is-active" type="button">Audio</button>
+                  <button class="cc-btn" type="button">Left Wrist</button>
+                </div>
+
+                <!-- 4 Proposed Additions -->
+                <div class="wd-new-grid">
+                  <div class="wd-new-label">+ Proposed Drawer Additions (P0 / P1)</div>
+                  <div class="wd-new-item"><span>Call Santa</span><span class="mini">1-TAP</span></div>
+                  <div class="wd-new-item"><span>Replay Story</span><span class="mini">4 ACTS</span></div>
+                  <div class="wd-new-item"><span>Record Mode</span><span class="mini">0% UI</span></div>
+                  <div class="wd-new-item"><span>Wishes</span><span class="mini">3 ★</span></div>
+                </div>
+              </div>
+              <div class="dim-caption">State B · <span class="gold">22 × 15 cm</span> (480×330 dp)<br/><span style="color:var(--ink-3);">+6.0 cm above dial · eye-focus-only capsules</span></div>
+            </div>
+          </div>
+
+          <div style="font-size:12px;color:var(--ink-2);display:flex;justify-content:space-between;padding-top:10px;border-top:1px solid rgba(255,255,255,0.12);">
+            <span>Ink: <span class="mono">#1C1E21</span> · Active: <span class="mono" style="color:#9EC5FF;">#2563EB</span> · Hover pill: <span class="mono">#EBFFFFFF</span></span>
+            <span>Uses <span class="mono">Modifier.spatialHoverEffect</span></span>
+          </div>
+        </div>
+
+        <!-- Right: Gaze Cone + Engineering Specs -->
+        <div class="s8-right">
+          <div class="card cone-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <div>
+                <h4 style="font-size:17px;font-weight:660;">Wrist-Gaze Activation Cone</h4>
+                <div style="font-size:12px;color:var(--ink-3);"><span class="mono">computeGazeConeVisibility(deg)</span> · smoothstep <span class="mono">t²(3−2t)</span></div>
+              </div>
+              <span class="tag tag-emerald" id="gazeZoneBadge">VISIBLE · 100%</span>
+            </div>
+
+            <svg viewBox="0 0 560 225" width="100%" height="100%" style="flex:1;" id="coneSvg">
+              <!-- Origin = (280, 196) wrist dorsal point; up = 0 deg eye axis -->
+              <!-- Hidden 58-90 deg -->
+              <path d="M280,196 L112,196 A168,168 0 0,1 137.5,107 Z" fill="rgba(255,255,255,0.03)"/>
+              <path d="M280,196 L422.5,107 A168,168 0 0,1 448,196 Z" fill="rgba(255,255,255,0.03)"/>
+              <!-- Feather 48-58 deg -->
+              <path d="M280,196 L137.5,107 A168,168 0 0,1 155.1,83.6 Z" fill="rgba(245,211,140,0.22)"/>
+              <path d="M280,196 L404.9,83.6 A168,168 0 0,1 422.5,107 Z" fill="rgba(245,211,140,0.22)"/>
+              <!-- Active 0-48 deg -->
+              <path d="M280,196 L155.1,83.6 A168,168 0 0,1 404.9,83.6 Z" fill="rgba(99,240,200,0.16)" stroke="rgba(99,240,200,0.52)" stroke-width="1.5"/>
+
+              <!-- Outer arc -->
+              <path d="M112,196 A168,168 0 0,1 448,196" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.2"/>
+              <line x1="94" y1="196" x2="466" y2="196" stroke="rgba(255,255,255,0.22)" stroke-width="1.2"/>
+              <line x1="280" y1="196" x2="280" y2="18" stroke="rgba(255,255,255,0.25)" stroke-dasharray="4 4"/>
+
+              <!-- Threshold labels -->
+              <text x="280" y="13" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#FFFFFF">0° · DORSAL NORMAL</text>
+              <text x="414" y="76" font-family="ui-monospace,monospace" font-size="10" fill="#8DF8DA">48° · 1.0</text>
+              <text x="432" y="106" font-family="ui-monospace,monospace" font-size="10" fill="#F5D38C">58° · 0.0</text>
+              <text x="456" y="188" font-family="ui-monospace,monospace" font-size="10" fill="rgba(255,255,255,0.45)">90° HIDDEN</text>
+              <text x="144" y="76" text-anchor="end" font-family="ui-monospace,monospace" font-size="10" fill="#8DF8DA">48°</text>
+              <text x="128" y="106" text-anchor="end" font-family="ui-monospace,monospace" font-size="10" fill="#F5D38C">58°</text>
+
+              <!-- Active live gaze ray -->
+              <line id="gazeRay" x1="280" y1="196" x2="342" y2="54" stroke="#F5D38C" stroke-width="2.6" stroke-linecap="round"/>
+              <circle id="gazeDot" cx="342" cy="54" r="6" fill="#FFFFFF" stroke="#F5D38C" stroke-width="2.5"/>
+              <circle cx="280" cy="196" r="6" fill="#63F0C8"/>
+              <text x="280" y="216" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="rgba(210,225,248,0.72)">HandJoint.Index.WRIST</text>
+            </svg>
+
+            <div class="gaze-ctrl">
+              <label for="gazeSlider" style="font-size:12px;color:var(--ink-2);white-space:nowrap;">Test Gaze Angle</label>
+              <input id="gazeSlider" type="range" min="0" max="75" value="22" step="1"/>
+              <span class="gaze-readout" id="gazeReadout">22° → α = 1.00</span>
+            </div>
+          </div>
+
+          <div class="watch-specs">
+            <div class="card-soft watch-spec">
+              <h5>Knuckle-Derived Basis</h5>
+              <p>Uses <span class="mono">WRIST</span> + 3 metacarpals so dorsal normal never flips across vendor roll conventions; auto-falls back to controller.</p>
+            </div>
+            <div class="card-soft watch-spec">
+              <h5>Zero Raycast Leaks</h5>
+              <p>Disables ECS panel entities below <span class="mono">α = 0.015</span> so lowering your wrist never steals pinches or ceiling swipes.</p>
+            </div>
+            <div class="card-soft watch-spec">
+              <h5>Silky Low-Pass Filter</h5>
+              <p>Exponential smoothing (<span class="mono">pos 14</span>, <span class="mono">rot 12</span> slerp, <span class="mono">vis 16 rad/s</span>) with clean snap after a <span class="mono">0.35 s</span> tracking gap.</p>
+            </div>
+            <div class="card-soft watch-spec">
+              <h5>0 Hz Compose Recomp</h5>
+              <p>Discrete <span class="mono">WatchUiState</span> + 15 s lazy clock refresh; 60/90 Hz pose &amp; opacity animate straight on ECS components.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 9: ROOM ERGONOMICS ==================== -->
+    <section class="slide" data-title="Spatial Ergonomics & Safety" data-eyebrow="09 · Room Map" data-desc="Top-down and side-section safety distances for a 4.0×4.5×2.75 m living room.">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow"><span class="num">09 / 11</span><span class="dot"></span>Spatial Ergonomics &amp; Room-Safety Map</div>
+          <h2 class="slide-title">Designed for real living rooms. <em>Zero clipping, easy sightlines.</em></h2>
+          <p class="slide-sub">Reference room <span class="mono">4.0 × 4.5 m × 2.75 m</span> (matching default <span class="mono">headY = 1.55 m</span> + <span class="mono">1.20 m</span>). Every hero element sits inside comfortable neck pitch and safe furniture clearance.</p>
+        </div>
+        <div class="head-pill">4.0 × 4.5 m · H = 2.75 m</div>
+      </div>
+
+      <div class="body-flex">
+        <div class="s9-grid">
+          <!-- Top-down plan -->
+          <div class="card plan-card">
+            <div class="plan-head">
+              <h3>Top-Down Plan View (XZ)</h3>
+              <span class="tag tag-emerald">Portal-Clipped Orbit</span>
+            </div>
+            <div class="plan-svg-wrap">
+              <svg viewBox="0 0 640 440" width="100%" height="100%">
+                <!-- Subtle grid -->
+                <defs>
+                  <pattern id="bpGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+                    <path d="M 32 0 L 0 0 0 32" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+                  </pattern>
+                </defs>
+                <rect width="640" height="440" fill="url(#bpGrid)"/>
+
+                <!-- Outer 4.5m Santa sky-orbit arc (inside PortalWorldComponent!) -->
+                <circle cx="320" cy="222" r="196" fill="none" stroke="#F497B6" stroke-width="1.8" stroke-dasharray="8 6" opacity="0.72"/>
+                <text x="320" y="18" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.2" fill="#F9BFD3" class="svg-halo">R = 4.5 m · SANTA ORBIT (INSIDE PORTALWORLD — CLIPS AT WALLS)</text>
+
+                <!-- Real 4.0 x 4.5 m room (scale: 1 m = 66 px -> 264 x 297 px) -->
+                <rect x="188" y="74" width="264" height="297" fill="rgba(14,28,54,0.48)" stroke="rgba(255,255,255,0.62)" stroke-width="2.4"/>
+                <!-- 0.42 m wall-wash inset -->
+                <rect x="206" y="92" width="228" height="261" fill="none" stroke="rgba(99,240,200,0.28)" stroke-width="1" stroke-dasharray="3 3"/>
+
+                <!-- Dimension arrows -->
+                <g font-family="ui-monospace,monospace" font-size="11" fill="rgba(226,234,248,0.78)">
+                  <text x="320" y="64" text-anchor="middle">4.0 m width</text>
+                  <text x="172" y="226" text-anchor="middle" transform="rotate(-90 172 226)">4.5 m depth</text>
+                </g>
+
+                <!-- Natural 60 deg forward FOV wedge from user at (320, 316) -->
+                <path d="M320,316 L220,142 L420,142 Z" fill="rgba(99,240,200,0.06)"/>
+
+                <!-- Detected TABLE plane with 2 warm candles -->
+                <rect x="210" y="216" width="54" height="82" rx="4" fill="rgba(245,211,140,0.08)" stroke="rgba(245,211,140,0.45)" stroke-width="1.2"/>
+                <circle cx="228" cy="244" r="3.5" fill="#F5D38C"/><circle cx="242" cy="254" r="2.8" fill="#FDE6A8"/>
+                <text x="237" y="278" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="#F5D38C">TABLE</text>
+
+                <!-- Spiral descent path into room (drawn behind hero tree label) -->
+                <path d="M466,94 C408,128 330,138 298,190" fill="none" stroke="#F5D38C" stroke-width="1.5" stroke-dasharray="3 3"/>
+
+                <!-- Hero Tree at 2.0 m ahead (y = 316 - 132 = 184), slight right offset (x = 342) -->
+                <circle cx="342" cy="182" r="46" fill="rgba(245,211,140,0.11)" stroke="rgba(245,211,140,0.35)" stroke-width="1" stroke-dasharray="3 3"/>
+                <circle cx="342" cy="182" r="30" fill="rgba(99,240,200,0.20)" stroke="#63F0C8" stroke-width="2"/>
+                <circle cx="342" cy="182" r="5" fill="#F5D38C"/>
+                <text x="342" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8DF8DA" font-weight="600" class="svg-halo">HERO TREE · 1.8–2.2 m</text>
+                <text x="342" y="143" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="rgba(255,255,255,0.72)" class="svg-halo">Ø 0.95 m skirt + gifts</text>
+
+                <!-- Back wall clearance -->
+                <line x1="342" y1="74" x2="342" y2="112" stroke="rgba(99,240,200,0.65)" stroke-width="1.2"/>
+                <text x="350" y="102" font-family="ui-monospace,monospace" font-size="9.5" fill="#8DF8DA" class="svg-halo">≥ 1.1 m clear</text>
+
+                <!-- Santa greeting hover at 1.6 m ahead (y = 316 - 106 = 210), offset left (x = 292) -->
+                <circle cx="292" cy="212" r="20" fill="rgba(244,151,182,0.22)" stroke="#F497B6" stroke-width="1.8"/>
+                <text x="292" y="216" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#FFFFFF" font-weight="700">S</text>
+                <text x="88" y="204" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#F9BFD3" class="svg-halo">SANTA GREETING</text>
+                <text x="88" y="217" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="rgba(255,255,255,0.75)" class="svg-halo">1.6 m · eye contact</text>
+                <line x1="146" y1="212" x2="270" y2="212" stroke="rgba(244,151,182,0.50)" stroke-width="1"/>
+
+                <!-- Distance arc 0.35 m wrist watch zone -->
+                <path d="M294,296 A34,34 0 0,1 346,296" fill="none" stroke="#6BA5FF" stroke-width="2.2"/>
+                <text x="546" y="300" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#9EC5FF" class="svg-halo">WATCH ZONE · 0.35 m</text>
+                <line x1="348" y1="296" x2="478" y2="296" stroke="rgba(107,165,255,0.45)" stroke-width="1"/>
+
+                <!-- User marker -->
+                <circle cx="320" cy="316" r="13" fill="#FFFFFF" stroke="#2563EB" stroke-width="3"/>
+                <text x="320" y="348" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#FFFFFF" font-weight="600">USER (0, 0)</text>
+
+                <!-- Spiral descent callout -->
+                <text x="548" y="138" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#F5D38C" class="svg-halo">Spiral descent</text>
+                <text x="548" y="151" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="rgba(255,255,255,0.68)" class="svg-halo">through open portal</text>
+
+                <!-- Distance lines from user -->
+                <line x1="320" y1="316" x2="342" y2="182" stroke="rgba(255,255,255,0.22)" stroke-dasharray="2 3"/>
+                <text x="320" y="430" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="rgba(210,225,248,0.66)">Real-world walls act as a natural stencil boundary for the sky world</text>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Side elevation section -->
+          <div class="card plan-card">
+            <div class="plan-head">
+              <h3>Side Elevation Section (YZ)</h3>
+              <span class="tag tag-gold">Compressed Vertical Scale</span>
+            </div>
+            <div class="plan-svg-wrap">
+              <svg viewBox="0 0 640 440" width="100%" height="100%">
+                <rect width="640" height="440" fill="url(#bpGrid)"/>
+
+                <!-- PortalWorld zone background (above ceiling y=214) -->
+                <rect x="74" y="24" width="510" height="190" fill="rgba(22, 48, 86, 0.28)"/>
+
+                <!-- 12m Dome arc -->
+                <path d="M74,98 Q329,6 584,98" fill="none" stroke="#A78BFA" stroke-width="2"/>
+                <text x="329" y="44" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#DDD6FE">12.0 m · 6K SKYDOME</text>
+
+                <!-- 9.4m Constellations -->
+                <path d="M92,130 Q329,52 566,130" fill="none" stroke="#F5D38C" stroke-width="1.4" stroke-dasharray="4 5"/>
+                <text x="329" y="84" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#FDE6B0">9.4 m · CONSTELLATIONS (32°–84° EL)</text>
+
+                <!-- Aurora ~6-8m -->
+                <path d="M126,154 Q329,96 532,154" fill="none" stroke="#63F0C8" stroke-width="3.6" opacity="0.65"/>
+                <text x="329" y="122" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#8DF8DA">6–8 m · 3D AURORA CURTAINS</text>
+
+                <!-- Santa orbit plane 4.5m -->
+                <line x1="150" y1="168" x2="508" y2="168" stroke="#F497B6" stroke-width="1.6" stroke-dasharray="6 5"/>
+                <circle cx="420" cy="168" r="5" fill="#F497B6"/>
+                <text x="329" y="162" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#F9BFD3">~4.5 m · SANTA ORBIT PLANE</text>
+
+                <!-- Spiral descent curve -->
+                <path d="M420,168 C420,206 348,220 342,272" fill="none" stroke="#F5D38C" stroke-width="1.8" stroke-dasharray="4 3"/>
+
+                <!-- Ceiling line at 2.75 m (y = 214) -->
+                <line x1="74" y1="214" x2="584" y2="214" stroke="#63F0C8" stroke-width="2.4"/>
+                <!-- Wall wash curtains (0.42 m) -->
+                <line x1="74" y1="214" x2="74" y2="246" stroke="#63F0C8" stroke-width="4" opacity="0.5"/>
+                <line x1="584" y1="214" x2="584" y2="246" stroke="#63F0C8" stroke-width="4" opacity="0.5"/>
+                <!-- Real room walls -->
+                <line x1="74" y1="214" x2="74" y2="392" stroke="rgba(255,255,255,0.55)" stroke-width="2"/>
+                <line x1="584" y1="214" x2="584" y2="392" stroke="rgba(255,255,255,0.55)" stroke-width="2"/>
+                <!-- Floor at 0.00 m (y = 392) -> scale inside room: 2.75 m = 178 px (~64.7 px/m) -->
+                <line x1="48" y1="392" x2="606" y2="392" stroke="rgba(255,255,255,0.72)" stroke-width="2"/>
+
+                <!-- Left Y-axis ticks -->
+                <g font-family="ui-monospace,monospace" font-size="10" fill="rgba(210,225,248,0.68)" text-anchor="end">
+                  <text x="64" y="218" fill="#8DF8DA">2.75 m</text>
+                  <text x="64" y="294">1.55 m</text>
+                  <text x="64" y="396">0.00 m</text>
+                </g>
+
+                <!-- User (x=156, eye at y=292) -->
+                <g transform="translate(156, 392)">
+                  <line x1="0" y1="0" x2="0" y2="-86" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+                  <circle cx="0" cy="-100" r="10" fill="#FFFFFF"/>
+                  <rect x="4" y="-104" width="9" height="6" rx="2" fill="#2563EB"/>
+                  <!-- Watch wrist at 0.35 m -->
+                  <line x1="0" y1="-68" x2="28" y2="-76" stroke="#6BA5FF" stroke-width="2.2"/>
+                  <circle cx="30" cy="-77" r="4" fill="#6BA5FF"/>
+                  <text x="0" y="18" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#FFFFFF">USER</text>
+                </g>
+
+                <!-- Eye-line & comfortable upward gaze cone (15° to 52°) -->
+                <line x1="168" y1="292" x2="342" y2="292" stroke="rgba(255,255,255,0.22)" stroke-dasharray="3 3"/>
+                <line x1="168" y1="292" x2="306" y2="118" stroke="rgba(99,240,200,0.25)" stroke-dasharray="3 3"/>
+
+                <!-- Santa at 1.6 m (x=342, height 1.72 m -> 111 px, top y=281, clearance ~1.03 m!) -->
+                <g transform="translate(342, 392)">
+                  <line x1="0" y1="-178" x2="0" y2="-116" stroke="rgba(245,211,140,0.45)" stroke-dasharray="2 3"/>
+                  <text x="-8" y="-146" text-anchor="end" font-family="ui-monospace,monospace" font-size="9.5" fill="#F5D38C" class="svg-halo">~0.9–1.0 m</text>
+                  <path d="M-14 -12 L-10 -90 L10 -90 L14 -12 Z" fill="rgba(244,151,182,0.24)" stroke="#F497B6" stroke-width="1.6"/>
+                  <circle cx="0" cy="-102" r="9.5" fill="rgba(245,211,140,0.26)" stroke="#F5D38C" stroke-width="1.5"/>
+                  <text x="0" y="18" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#F9BFD3">SANTA · 1.6 m</text>
+                </g>
+
+                <!-- Hero Tree at 2.05 m (x=456, height 1.95 m -> 126 px, top y=266, clearance 0.80 m) -->
+                <g transform="translate(456, 392)">
+                  <line x1="0" y1="-178" x2="0" y2="-130" stroke="rgba(99,240,200,0.5)" stroke-dasharray="2 3"/>
+                  <text x="6" y="-152" font-family="ui-monospace,monospace" font-size="9.5" fill="#8DF8DA">0.80 m</text>
+                  <polygon points="0,-126 -30,-8 30,-8" fill="rgba(99,240,200,0.20)" stroke="#63F0C8" stroke-width="1.8"/>
+                  <circle cx="0" cy="-129" r="4" fill="#F5D38C"/>
+                  <ellipse cx="0" cy="0" rx="44" ry="5" fill="rgba(245,211,140,0.35)"/>
+                  <text x="0" y="18" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#8DF8DA">TREE · 1.95 m</text>
+                </g>
+
+                <!-- Horizontal distance markers -->
+                <text x="329" y="428" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="rgba(210,225,248,0.68)">← 1.60 m →   ← 2.05 m →   (0.38 m feather · 0.42 m wall wash)</text>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="safety-row">
+          <div class="card-soft">
+            <h5 class="emerald">No Wall Clipping — Ever</h5>
+            <p>Santa’s <span class="mono">4.5 m</span> orbit, aurora curtains, and dome stars stay inside <span class="mono">PortalWorldComponent</span>. Only the gentle descent corridor crosses into Stage space.</p>
+          </div>
+          <div class="card-soft">
+            <h5 class="gold">Low-Ceiling Auto-Fit</h5>
+            <p>If Room Capture detects <span class="mono">ceilingH &lt; 2.45 m</span>, tree height clamps gracefully to <span class="mono">0.72 × ceilingH</span> and Santa uses the <span class="mono">~1.48 m</span> hover-sleigh offset.</p>
+          </div>
+          <div class="card-soft">
+            <h5 class="sky">Seated &amp; Standing Parity</h5>
+            <p>Constellations live at <span class="mono">32°–84°</span> elevation (hero Orion at <span class="mono">48°</span>), and both tree distance (<span class="mono">1.1–3.2 m</span>) and ceiling height remain manually tunable.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10: 90 FPS PERFORMANCE BUDGET ==================== -->
+    <section class="slide" data-title="90 FPS Performance Budget" data-eyebrow="10 · Performance" data-desc="Frame time, triangle count, and VRAM memory budgets at 3840×2160 per eye.">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow"><span class="num">10 / 11</span><span class="dot"></span>90 FPS Performance &amp; Memory Budget</div>
+          <h2 class="slide-title">Cinema-grade magic <em>inside an 11.1 ms frame budget.</em></h2>
+          <p class="slide-sub">Driving dual <span class="mono">3840×2160</span> panels at <span class="mono">90 Hz</span> leaves zero room for careless overdraw or duplicate 6K textures. Keep <span class="mono">≥ 2.0 ms</span> thermal headroom.</p>
+        </div>
+        <div class="seg-toggle" id="perfToggle" role="tablist" aria-label="Performance view filter">
+          <button class="seg-btn is-active" data-mode="both" type="button">Compare Both</button>
+          <button class="seg-btn" data-mode="baseline" type="button">Baseline Today</button>
+          <button class="seg-btn" data-mode="finale" type="button">Full Finale</button>
+        </div>
+      </div>
+
+      <div class="body-flex">
+        <!-- Frame Time Stacked Bar Chart -->
+        <div class="card perf-top">
+          <div class="perf-box-hdr" style="margin-bottom:8px;">
+            <h4>Per-Frame GPU / Compositor Time (ms)</h4>
+            <span>Hard deadline: <strong class="rose">11.1 ms (90 FPS)</strong> · Sustained thermal target: <strong class="gold">≤ 9.5 ms</strong></span>
+          </div>
+          <svg viewBox="0 0 1400 176" width="100%" height="176">
+            <!-- X scale: 0..12 ms mapped to x=220..1280 (88.33 px/ms) -->
+            <g stroke="rgba(255,255,255,0.08)" stroke-width="1">
+              <line x1="220" y1="16" x2="220" y2="128"/>
+              <line x1="396.6" y1="16" x2="396.6" y2="128"/>
+              <line x1="573.3" y1="16" x2="573.3" y2="128"/>
+              <line x1="750" y1="16" x2="750" y2="128"/>
+              <line x1="926.6" y1="16" x2="926.6" y2="128"/>
+              <line x1="1103.3" y1="16" x2="1103.3" y2="128"/>
+              <line x1="1280" y1="16" x2="1280" y2="128"/>
+            </g>
+            <!-- Thermal 9.5 ms & Hard 11.1 ms lines -->
+            <line x1="1059" y1="10" x2="1059" y2="132" stroke="#F5D38C" stroke-width="1.6" stroke-dasharray="5 4"/>
+            <text x="1059" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#F5D38C">9.5 ms</text>
+            <line x1="1200.5" y1="10" x2="1200.5" y2="132" stroke="#F87171" stroke-width="2" stroke-dasharray="5 4"/>
+            <text x="1200.5" y="146" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#FCA5A5" font-weight="700">11.1 ms (90 Hz)</text>
+
+            <g font-family="ui-monospace,monospace" font-size="10.5" fill="rgba(210,225,248,0.55)" text-anchor="middle">
+              <text x="220" y="146">0 ms</text><text x="396.6" y="146">2</text><text x="573.3" y="146">4</text>
+              <text x="750" y="146">6</text><text x="926.6" y="146">8</text><text x="1280" y="146">12</text>
+            </g>
+
+            <!-- Row 1: Current Baseline = 6.0 ms (2.4 + 1.8 + 0.5 + 0.7 + 0.6 — same legend order!) -->
+            <g class="perf-bar-group" data-group="baseline">
+              <text x="204" y="48" text-anchor="end" font-size="14" font-weight="650" fill="#E2E8F0">Baseline Today</text>
+              <text x="204" y="64" text-anchor="end" font-family="ui-monospace,monospace" font-size="10.5" fill="#8DF8DA">5.1 ms headroom</text>
+              <rect x="220" y="30" width="212" height="36" rx="4" fill="#3B82F6"/>
+              <rect x="434" y="30" width="159" height="36" rx="4" fill="#8B5CF6"/>
+              <rect x="595" y="30" width="44" height="36" rx="4" fill="#10B981" opacity="0.78"/>
+              <rect x="641" y="30" width="60" height="36" rx="4" fill="#38BDF8"/>
+              <rect x="703" y="30" width="47" height="36" rx="4" fill="#F472B6"/>
+              <text x="764" y="53" font-family="ui-monospace,monospace" font-size="14" font-weight="700" fill="#8DF8DA">6.0 ms</text>
+              <text x="326" y="52" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#FFF">VST 2.4</text>
+              <text x="513" y="52" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#FFF">Sky 1.8</text>
+            </g>
+
+            <!-- Row 2: Full Finale Target = 8.7 ms (2.4 + 1.8 + 1.9 + 1.1 + 0.8 + 0.7) -->
+            <g class="perf-bar-group" data-group="finale">
+              <text x="204" y="102" text-anchor="end" font-size="14" font-weight="650" fill="#FFFFFF">Full Finale Target</text>
+              <text x="204" y="118" text-anchor="end" font-family="ui-monospace,monospace" font-size="10.5" fill="#F5D38C">2.4 ms headroom</text>
+              <rect x="220" y="84" width="212" height="36" rx="4" fill="#3B82F6"/>
+              <rect x="434" y="84" width="159" height="36" rx="4" fill="#8B5CF6"/>
+              <rect x="595" y="84" width="168" height="36" rx="4" fill="#10B981"/>
+              <rect x="765" y="84" width="97" height="36" rx="4" fill="#F59E0B"/>
+              <rect x="864" y="84" width="70" height="36" rx="4" fill="#38BDF8"/>
+              <rect x="936" y="84" width="52" height="36" rx="4" fill="#F472B6"/>
+              <text x="1002" y="107" font-family="ui-monospace,monospace" font-size="14" font-weight="700" fill="#FDE6B0">8.7 ms</text>
+              <text x="326" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#FFF">VST 2.4</text>
+              <text x="513" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#FFF">Sky 1.8</text>
+              <text x="679" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#041F17" font-weight="700">Tree 1.9</text>
+              <text x="813" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#1F1202" font-weight="700">Santa 1.1</text>
+            </g>
+
+            <!-- Compact color legend -->
+            <g font-size="11.5" fill="rgba(226,234,248,0.82)">
+              <rect x="220" y="160" width="12" height="10" rx="2" fill="#3B82F6"/><text x="238" y="169">Compositor / VST (2.4)</text>
+              <rect x="410" y="160" width="12" height="10" rx="2" fill="#8B5CF6"/><text x="428" y="169">6K Sky &amp; Aurora (1.8)</text>
+              <rect x="596" y="160" width="12" height="10" rx="2" fill="#10B981"/><text x="614" y="169">Real Tree + Shadows (1.9)</text>
+              <rect x="802" y="160" width="12" height="10" rx="2" fill="#F59E0B"/><text x="820" y="169">Sculpted Santa (1.1)</text>
+              <rect x="976" y="160" width="12" height="10" rx="2" fill="#38BDF8"/><text x="994" y="169">Snow + Stars + FX (0.8)</text>
+              <rect x="1166" y="160" width="12" height="10" rx="2" fill="#F472B6"/><text x="1184" y="169">Watch + Blessing UI (0.7)</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Bottom 2 charts: Triangles & VRAM -->
+        <div class="perf-mid">
+          <!-- Triangles -->
+          <div class="card perf-box">
+            <div class="perf-box-hdr">
+              <h4>Active Triangle Budget (.glb)</h4>
+              <span class="emerald">Peak ~73k / 80k cap</span>
+            </div>
+            <svg viewBox="0 0 640 230" width="100%" height="100%" style="flex:1;">
+              <!-- Scale: 0..45k -> width 340 px -->
+              <g font-size="12.5" fill="#E2E8F0">
+                <text x="0" y="32">Real Nordmann Fir</text>
+                <rect x="195" y="17" width="320" height="22" rx="6" fill="rgba(99,240,200,0.22)" stroke="#63F0C8" stroke-width="1.2"/>
+                <rect x="195" y="17" width="286" height="22" rx="6" fill="#10B981"/>
+                <text x="526" y="33" font-family="ui-monospace,monospace" font-size="11.5" fill="#8DF8DA">35–45k tris</text>
+
+                <text x="0" y="76">Real Sculpted Santa</text>
+                <rect x="195" y="61" width="188" height="22" rx="6" fill="rgba(245,211,140,0.22)" stroke="#F5D38C" stroke-width="1.2"/>
+                <rect x="195" y="61" width="166" height="22" rx="6" fill="#F59E0B"/>
+                <text x="394" y="77" font-family="ui-monospace,monospace" font-size="11.5" fill="#FDE6B0">20–25k tris</text>
+
+                <text x="0" y="120">Sky Dome + 3 Aurora</text>
+                <rect x="195" y="105" width="38" height="22" rx="6" fill="#8B5CF6"/>
+                <text x="244" y="121" font-family="ui-monospace,monospace" font-size="11.5" fill="#DDD6FE">~4.5k tris (shipped)</text>
+
+                <text x="0" y="164">36 Snow + 159 Stars</text>
+                <rect x="195" y="149" width="38" height="22" rx="6" fill="#38BDF8"/>
+                <text x="244" y="165" font-family="ui-monospace,monospace" font-size="11.5" fill="#BAE6FD">~4.5k tris (pooled)</text>
+
+                <text x="0" y="208">Gifts, Candles &amp; Trim</text>
+                <rect x="195" y="193" width="34" height="22" rx="6" fill="#F472B6"/>
+                <text x="240" y="209" font-family="ui-monospace,monospace" font-size="11.5" fill="#FBCFE8">~4.0k tris</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- VRAM -->
+          <div class="card perf-box">
+            <div class="perf-box-hdr">
+              <h4>GPU VRAM &amp; Texture Memory</h4>
+              <span class="gold">−50% via single-theme eviction</span>
+            </div>
+            <svg viewBox="0 0 640 230" width="100%" height="100%" style="flex:1;">
+              <!-- Scale: 0..450 MB -> width 430 px (0.955 px/MB) -->
+              <g font-size="12.5" fill="#E2E8F0">
+                <text x="0" y="34" fill="rgba(226,232,240,0.62)">Naive (3× 6K kept)</text>
+                <rect x="155" y="18" width="412" height="28" rx="6" fill="rgba(248,113,113,0.28)" stroke="#F87171" stroke-width="1.3"/>
+                <text x="360" y="36" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11.5" fill="#FECACA">432 MB skies alone — OOM risk!</text>
+
+                <text x="0" y="86" font-weight="650">Ours (Full Finale)</text>
+                <!-- 144 MB sky = 138px, 24 tree = 23px, 20 santa = 19px, 30 misc = 29px -> total 218 MB = 209px -->
+                <rect x="155" y="70" width="138" height="30" rx="4" fill="#8B5CF6"/>
+                <rect x="295" y="70" width="23" height="30" rx="3" fill="#10B981"/>
+                <rect x="320" y="70" width="19" height="30" rx="3" fill="#F59E0B"/>
+                <rect x="341" y="70" width="29" height="30" rx="3" fill="#38BDF8"/>
+                <text x="382" y="90" font-family="ui-monospace,monospace" font-size="13" font-weight="700" fill="#8DF8DA">~218 MB total</text>
+                <text x="224" y="89" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#FFF">1× 6K · 144</text>
+
+                <text x="0" y="138" fill="rgba(226,232,240,0.72)">OOM Fallback (3K)</text>
+                <rect x="155" y="122" width="35" height="24" rx="4" fill="#8B5CF6" opacity="0.72"/>
+                <rect x="192" y="122" width="68" height="24" rx="4" fill="rgba(99,240,200,0.45)"/>
+                <text x="272" y="139" font-family="ui-monospace,monospace" font-size="11.5" fill="#CBD5E1">36 MB sky (inSampleSize = 2) → ~110 MB</text>
+              </g>
+              <g font-family="ui-monospace,monospace" font-size="10.8" fill="rgba(210,225,248,0.75)">
+                <text x="0" y="182" fill="#DDD6FE">■ 1× 6144² ARGB_8888: 144 MB</text>
+                <text x="245" y="182" fill="#8DF8DA">■ Tree 2K atlas: 24 MB</text>
+                <text x="440" y="182" fill="#FDE6B0">■ Santa 2K+1K: 20 MB</text>
+                <text x="0" y="206" fill="#BAE6FD">■ Aurora / Shadows / UI / Audio: ~30 MB</text>
+                <text x="295" y="206" fill="rgba(255,255,255,0.58)">android:largeHeap="true" enabled</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <div class="guard-row">
+          <div class="card-soft">
+            <h5>Alpha-Overdraw Discipline</h5>
+            <p>Use tight-cut <span class="mono">MASK</span> alpha-test on needle sprigs instead of deep translucent stacking; disable Santa entity in Act 0/1.</p>
+          </div>
+          <div class="card-soft">
+            <h5>Shared Materials &amp; Pools</h5>
+            <p>Bucket materials across stars (3 spectral classes), baubles (3 shaders), and 36 snowflakes — zero runtime allocations.</p>
+          </div>
+          <div class="card-soft">
+            <h5>0 Hz Compose Recomp</h5>
+            <p>60 Hz ECS loop mutates transforms &amp; opacity directly; Compose watch UI updates strictly on discrete state changes.</p>
+          </div>
+          <div class="card-soft">
+            <h5>Immediate Bitmap Recycle</h5>
+            <p><span class="mono">SingleActiveSkyTextureStore</span> decodes on <span class="mono">Dispatchers.IO</span>, uploads, recycles CPU bitmap, and closes the prior GPU handle.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 11: ROADMAP & STORYBOARD ==================== -->
+    <section class="slide" data-title="Roadmap & Demo Storyboard" data-eyebrow="11 · Ship Plan" data-desc="P0/P1/P2 sprint to Dec 24 and 40-second winning Vibe Lab showcase storyboard.">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow"><span class="num">11 / 11</span><span class="dot"></span>Shipping Roadmap &amp; Contest Video Storyboard</div>
+          <h2 class="slide-title">Eight days to ship. <em>Forty seconds to win the judges.</em></h2>
+          <p class="slide-sub">Dec 16 → Dec 23 execution plan with content-review buffer before the Dec 24 deadline. Filter priorities or inspect each storyboard beat.</p>
+        </div>
+        <div class="seg-toggle" id="rmToggle" role="tablist" aria-label="Roadmap priority filter">
+          <button class="seg-btn is-active" data-prio="all" type="button">All</button>
+          <button class="seg-btn" data-prio="p0" type="button">P0</button>
+          <button class="seg-btn" data-prio="p1" type="button">P1</button>
+          <button class="seg-btn" data-prio="p2" type="button">P2</button>
+        </div>
+      </div>
+
+      <div class="body-flex" style="gap:15px;">
+        <!-- Roadmap 3 columns -->
+        <div class="roadmap-grid">
+          <div class="card rm-col p0 card-emerald" data-prio="p0">
+            <div class="rm-hdr"><h3><span class="tag tag-emerald">P0</span> Must-Ship Core</h3><span class="rm-dates">Dec 16–19</span></div>
+            <ul class="rm-list">
+              <li><span class="rm-chk"></span><span>Swap in realistic Nordmann fir (<span class="mono">≤45k</span>) &amp; sculpted Santa (<span class="mono">≤25k</span>) <span class="mono">.glb</span> assets</span></li>
+              <li><span class="rm-chk"></span><span>Act 2: <span class="mono">4.5 m</span> sky orbit + spiral descent inside <span class="mono">PortalWorldComponent</span></span></li>
+              <li><span class="rm-chk"></span><span>Floor contact shadows + warm <span class="mono">2400K</span> bounce pool under tree &amp; gifts</span></li>
+              <li><span class="rm-chk"></span><span>Cloud Crystal blessing card + 3D sleigh bells &amp; warm greeting audio</span></li>
+              <li><span class="rm-chk"></span><span>Watch drawer: 1-tap <strong>Call Santa</strong> &amp; <strong>Record Mode</strong> (0% UI)</span></li>
+            </ul>
+          </div>
+          <div class="card rm-col p1 card-gold" data-prio="p1">
+            <div class="rm-hdr"><h3><span class="tag tag-gold">P1</span> Wow-Factor Magic</h3><span class="rm-dates">Dec 20–21</span></div>
+            <ul class="rm-list">
+              <li><span class="rm-chk"></span><span><strong>Make-a-Wish Star:</strong> pinch-release star seed → permanent sky star</span></li>
+              <li><span class="rm-chk"></span><span><strong>Gaze Constellations:</strong> <span class="mono">0.8 s</span> dwell glow + name label + harp note</span></li>
+              <li><span class="rm-chk"></span><span><strong>Interactive Ornaments:</strong> tap glass bauble → clink + fairy-light ripple</span></li>
+              <li><span class="rm-chk"></span><span><strong>Table Candles:</strong> auto-place 1–2 flickering votives on <span class="mono">TABLE</span> planes</span></li>
+              <li><span class="rm-chk"></span><span>Arctic night-air ambient bed + hearth crackle with <span class="mono">−4 dB</span> ducking</span></li>
+            </ul>
+          </div>
+          <div class="card rm-col p2" data-prio="p2">
+            <div class="rm-hdr"><h3><span class="tag tag-blue">P2</span> Polish &amp; Submit</h3><span class="rm-dates">Dec 22–23</span></div>
+            <ul class="rm-list">
+              <li><span class="rm-chk"></span><span>Open-palm snow catching (<span class="mono">1 s</span> sparkle-melt) &amp; wrist/stone haptics</span></li>
+              <li><span class="rm-chk"></span><span>Low-ceiling (<span class="mono">&lt;2.45 m</span>) auto-fit &amp; multi-room QA on Space Pro</span></li>
+              <li><span class="rm-chk"></span><span>90 FPS frame-time trace, VRAM check &amp; clean release APK</span></li>
+              <li><span class="rm-chk"></span><span>Capture 40 s showcase video on-device in cozy dim lighting</span></li>
+              <li><span class="rm-chk"></span><span>Upload to <strong>PICO Vibe Lab</strong> by Dec 23 for review margin</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- 40-Second Demo Video Storyboard -->
+        <div class="card storyboard-wrap">
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <h4 style="font-size:15.5px;font-weight:660;">40-Second Winning Vibe Lab Showcase Storyboard</h4>
+            <span class="mono" style="font-size:11.5px;color:var(--gold);">First 3 seconds win the scroll · Record in 16:9 / Record Mode</span>
+          </div>
+          <div class="sb-grid" id="sbGrid">
+            <div class="sb-shot is-selected">
+              <div class="sb-time"><span>00–03 s</span><span>#1</span></div>
+              <div class="sb-frame">
+                <svg viewBox="0 0 180 72" width="100%" height="100%">
+                  <rect width="180" height="72" fill="#070B14"/>
+                  <line x1="20" y1="22" x2="160" y2="22" stroke="rgba(255,255,255,0.22)" stroke-width="1"/>
+                  <line x1="28" y1="22" x2="54" y2="22" stroke="#F5D38C" stroke-width="2.2"/>
+                  <circle cx="90" cy="54" r="7" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1.2"/>
+                  <path d="M90 44 L90 30" stroke="rgba(245,211,140,0.55)" stroke-dasharray="2 2"/>
+                </svg>
+              </div>
+              <h5>The 3-Sec Hook</h5>
+              <p>Quiet dim real living room. Hand lifts slowly toward plain ceiling; hairline glow whispers.</p>
+              <div class="sb-sfx">♪ Silence → faint glint</div>
+            </div>
+
+            <div class="sb-shot">
+              <div class="sb-time"><span>03–10 s</span><span>#2</span></div>
+              <div class="sb-frame">
+                <svg viewBox="0 0 180 72" width="100%" height="100%">
+                  <rect width="180" height="72" fill="#081326"/>
+                  <polygon points="18,26 42,10 138,10 162,26" fill="#103647" stroke="#63F0C8" stroke-width="1.3"/>
+                  <path d="M40 20 Q90 10 140 20" stroke="#63F0C8" stroke-width="2" fill="none"/>
+                  <path d="M72 48 L112 48" stroke="#F5D38C" stroke-width="1.8"/><polyline points="106,44 112,48 106,52" fill="none" stroke="#F5D38C" stroke-width="1.6"/>
+                </svg>
+              </div>
+              <h5>Ceiling Open</h5>
+              <p>Slow left→right swipe glides ceiling wide open; 6K aurora &amp; Orion pour in overhead.</p>
+              <div class="sb-sfx">♪ 60 Hz stone rumble</div>
+            </div>
+
+            <div class="sb-shot">
+              <div class="sb-time"><span>10–20 s</span><span>#3</span></div>
+              <div class="sb-frame">
+                <svg viewBox="0 0 180 72" width="100%" height="100%">
+                  <rect width="180" height="72" fill="#091529"/>
+                  <ellipse cx="90" cy="24" rx="64" ry="12" fill="none" stroke="#F5D38C" stroke-width="1.4" stroke-dasharray="4 3"/>
+                  <path d="M138 28 C126 48 102 52 96 60" fill="none" stroke="#F497B6" stroke-width="1.6"/>
+                  <circle cx="96" cy="60" r="3.5" fill="#FFF"/>
+                </svg>
+              </div>
+              <h5>Santa’s Orbit</h5>
+              <p>Head tilts up at distant bells. Stardust ribbon arcs across the open sky, spiraling down.</p>
+              <div class="sb-sfx">♪ 3D panning bells</div>
+            </div>
+
+            <div class="sb-shot">
+              <div class="sb-time"><span>20–30 s</span><span>#4</span></div>
+              <div class="sb-frame">
+                <svg viewBox="0 0 180 72" width="100%" height="100%">
+                  <rect width="180" height="72" fill="#091529"/>
+                  <rect x="28" y="18" width="60" height="24" rx="7" fill="rgba(244,248,255,0.86)"/>
+                  <polygon points="128,14 106,62 150,62" fill="rgba(99,240,200,0.28)" stroke="#63F0C8" stroke-width="1.3"/>
+                  <circle cx="128" cy="14" r="3.5" fill="#F5D38C"/>
+                  <ellipse cx="128" cy="62" rx="30" ry="5" fill="rgba(245,211,140,0.35)"/>
+                </svg>
+              </div>
+              <h5>Blessing &amp; Bloom</h5>
+              <p>Santa waves at 1.6 m; Cloud Crystal blessing gleams; Nordmann fir blooms with warm lights.</p>
+              <div class="sb-sfx">♪ Greeting + celesta</div>
+            </div>
+
+            <div class="sb-shot">
+              <div class="sb-time"><span>30–36 s</span><span>#5</span></div>
+              <div class="sb-frame">
+                <svg viewBox="0 0 180 72" width="100%" height="100%">
+                  <rect width="180" height="72" fill="#081326"/>
+                  <path d="M62 56 Q90 64 118 56" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="1.6"/>
+                  <line x1="90" y1="48" x2="90" y2="20" stroke="#F5D38C" stroke-dasharray="2 3"/>
+                  <circle cx="90" cy="18" r="4" fill="#F5D38C"/>
+                  <circle cx="48" cy="36" r="2" fill="#9ED4FF"/><circle cx="136" cy="30" r="2" fill="#9ED4FF"/>
+                </svg>
+              </div>
+              <h5>Wish &amp; Snow</h5>
+              <p>Pinch-release a Wish Star skyward into the stars + catch a melting snowflake in palm.</p>
+              <div class="sb-sfx">♪ Harp + glass clink</div>
+            </div>
+
+            <div class="sb-shot">
+              <div class="sb-time"><span>36–40 s</span><span>#6</span></div>
+              <div class="sb-frame">
+                <svg viewBox="0 0 180 72" width="100%" height="100%">
+                  <rect width="180" height="72" fill="#060B17"/>
+                  <circle cx="52" cy="40" r="14" fill="rgba(244,248,255,0.88)" stroke="#2563EB" stroke-width="1.6"/>
+                  <text x="122" y="37" text-anchor="middle" font-size="11" font-weight="700" fill="#F5D38C">Merry Christmas</text>
+                  <text x="122" y="50" text-anchor="middle" font-family="ui-monospace,monospace" font-size="8.5" fill="#8DF8DA">PICO SPACE PRO</text>
+                </svg>
+              </div>
+              <h5>Watch &amp; Logo</h5>
+              <p>Quick glance at Cloud Crystal wrist watch, switch sky theme, fade to title end card.</p>
+              <div class="sb-sfx">♪ Hearth + final chime</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Submission Reminder -->
+        <div class="submit-bar">
+          <div class="submit-left">
+            <span class="tag tag-gold">Vibe Lab Required Note</span>
+            <span>Include in release notes before <strong>2026-12-24</strong>:</span>
+            <button class="copy-btn" id="copyNoteBtn" type="button" title="Copy required contest tag">参加「圣诞空间奇境」征集赛  ·  Copy</button>
+          </div>
+          <span class="mono" style="font-size:12px;color:var(--ink-2);">com.merrychristmas.spatial · PICO Space Pro (B3110)</span>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<!-- Bottom Presentation Chrome -->
+<footer class="chrome" aria-label="Presentation controls">
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  <div class="chrome-left">
+    <span class="chrome-brand">Merry Christmas MR</span>
+    <span style="opacity:0.35;">·</span>
+    <span id="chromeTitle">Merry Christmas MR</span>
+  </div>
+  <div class="chrome-center">
+    <div class="chrome-dots" id="chromeDots" role="tablist" aria-label="Slides"></div>
+  </div>
+  <div class="chrome-right">
+    <button class="nav-btn" id="overviewBtn" type="button" aria-haspopup="dialog">Overview <kbd style="height:18px;font-size:10px;min-width:18px;">G</kbd></button>
+    <button class="nav-btn" id="prevBtn" type="button" aria-label="Previous slide">← Prev</button>
+    <span class="slide-counter" id="slideCounter">01 / 11</span>
+    <button class="nav-btn" id="nextBtn" type="button" aria-label="Next slide">Next →</button>
+  </div>
+</footer>
+
+<!-- Overview Drawer -->
+<aside class="overview" id="overviewDrawer" role="dialog" aria-modal="true" aria-label="Slide overview">
+  <div class="ov-hdr">
+    <div>
+      <h2>Slide Overview <span style="font-size:14px;font-weight:400;color:var(--ink-3);margin-left:10px;">11 slides · Merry Christmas MR</span></h2>
+    </div>
+    <button class="nav-btn" id="closeOverviewBtn" type="button">Close <kbd style="height:18px;font-size:10px;">Esc</kbd></button>
+  </div>
+  <div class="ov-grid" id="overviewGrid"></div>
+</aside>
+
+<script>
+(function () {
+  'use strict';
+
+  const STAGE_W = 1600;
+  const STAGE_H = 900;
+  const CHROME_H = 48;
+
+  const stage = document.getElementById('stage');
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const total = slides.length;
+  const progressFill = document.getElementById('progressFill');
+  const chromeTitle = document.getElementById('chromeTitle');
+  const chromeDots = document.getElementById('chromeDots');
+  const slideCounter = document.getElementById('slideCounter');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const overviewBtn = document.getElementById('overviewBtn');
+  const closeOverviewBtn = document.getElementById('closeOverviewBtn');
+  const overviewDrawer = document.getElementById('overviewDrawer');
+  const overviewGrid = document.getElementById('overviewGrid');
+  const auroraWash = document.getElementById('auroraWash');
+
+  let current = 0;
+  let overviewOpen = false;
+  let touchStartX = null;
+
+  function pad2(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+
+  function updateScale() {
+    const availW = Math.max(320, window.innerWidth - 16);
+    const availH = Math.max(200, window.innerHeight - CHROME_H - 12);
+    const scale = Math.min(availW / STAGE_W, availH / STAGE_H);
+    document.documentElement.style.setProperty('--stage-scale', scale.toFixed(4));
+  }
+
+  function buildChromeAndOverview() {
+    const dotFrag = document.createDocumentFragment();
+    const ovFrag = document.createDocumentFragment();
+
+    slides.forEach((slide, idx) => {
+      const title = slide.dataset.title || ('Slide ' + (idx + 1));
+      const eyebrow = slide.dataset.eyebrow || pad2(idx + 1);
+      const desc = slide.dataset.desc || '';
+
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'chrome-dot';
+      dot.title = pad2(idx + 1) + ' · ' + title;
+      dot.setAttribute('aria-label', 'Go to slide ' + (idx + 1) + ': ' + title);
+      dot.addEventListener('click', () => goTo(idx));
+      dotFrag.appendChild(dot);
+
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'ov-item';
+      card.innerHTML =
+        '<div>' +
+          '<div class="ov-num">' + pad2(idx + 1) + ' / ' + pad2(total) + ' · ' + eyebrow + '</div>' +
+          '<div class="ov-title">' + title + '</div>' +
+        '</div>' +
+        '<div class="ov-desc">' + desc + '</div>';
+      card.addEventListener('click', () => {
+        goTo(idx);
+        setOverview(false);
+      });
+      ovFrag.appendChild(card);
+    });
+
+    chromeDots.appendChild(dotFrag);
+    overviewGrid.appendChild(ovFrag);
+  }
+
+  function goTo(index, updateHash) {
+    const clamped = Math.max(0, Math.min(total - 1, index));
+    current = clamped;
+
+    slides.forEach((s, i) => {
+      s.classList.toggle('is-active', i === current);
+      s.classList.toggle('is-prev', i < current);
+      s.setAttribute('aria-hidden', i === current ? 'false' : 'true');
+    });
+
+    const dots = chromeDots.children;
+    const ovItems = overviewGrid.children;
+    for (let i = 0; i < total; i++) {
+      if (dots[i]) dots[i].classList.toggle('is-active', i === current);
+      if (ovItems[i]) ovItems[i].classList.toggle('is-current', i === current);
+    }
+
+    const pct = ((current + 1) / total) * 100;
+    progressFill.style.width = pct.toFixed(2) + '%';
+    slideCounter.textContent = pad2(current + 1) + ' / ' + pad2(total);
+    chromeTitle.textContent = slides[current].dataset.title || '';
+    prevBtn.disabled = current === 0;
+    nextBtn.disabled = current === total - 1;
+
+    // Gentle parallax shift on ambient aurora backdrop
+    const shiftX = -2.2 + (current / (total - 1)) * 4.4;
+    if (auroraWash) {
+      auroraWash.style.backgroundPosition = (50 + shiftX * 4) + '% 50%';
+    }
+
+    if (updateHash !== false) {
+      const targetHash = '#slide-' + (current + 1);
+      if (window.location.hash !== targetHash) {
+        try {
+          window.history.replaceState(null, '', targetHash);
+        } catch (_err) {
+          window.location.hash = targetHash;
+        }
+      }
+    }
+  }
+
+  function setOverview(open) {
+    overviewOpen = Boolean(open);
+    overviewDrawer.classList.toggle('is-open', overviewOpen);
+    overviewDrawer.setAttribute('aria-hidden', overviewOpen ? 'false' : 'true');
+  }
+
+  function parseInitialHash() {
+    const m = /^#slide-(\d+)$/.exec(window.location.hash || '');
+    if (m) {
+      const n = parseInt(m[1], 10);
+      if (n >= 1 && n <= total) return n - 1;
+    }
+    return 0;
+  }
+
+  // Keyboard navigation
+  window.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+      if (e.key === 'Escape') e.target.blur();
+      return;
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+    if (e.key === 'g' || e.key === 'G') {
+      e.preventDefault();
+      setOverview(!overviewOpen);
+      return;
+    }
+    if (e.key === 'Escape' && overviewOpen) {
+      e.preventDefault();
+      setOverview(false);
+      return;
+    }
+    if (overviewOpen) return;
+
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+      e.preventDefault();
+      goTo(current + 1);
+    } else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || e.key === 'Backspace') {
+      e.preventDefault();
+      goTo(current - 1);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      goTo(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      goTo(total - 1);
+    } else if (e.key >= '1' && e.key <= '9') {
+      const idx = parseInt(e.key, 10) - 1;
+      if (idx < total) goTo(idx);
+    } else if (e.key === '0' && total >= 10) {
+      goTo(9);
+    }
+  });
+
+  window.addEventListener('hashchange', () => {
+    goTo(parseInitialHash(), false);
+  });
+
+  window.addEventListener('touchstart', (e) => {
+    if (e.touches && e.touches.length === 1) touchStartX = e.touches[0].clientX;
+  }, { passive: true });
+
+  window.addEventListener('touchend', (e) => {
+    if (touchStartX === null || overviewOpen) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    touchStartX = null;
+    if (Math.abs(dx) > 56) {
+      goTo(current + (dx < 0 ? 1 : -1));
+    }
+  }, { passive: true });
+
+  prevBtn.addEventListener('click', () => goTo(current - 1));
+  nextBtn.addEventListener('click', () => goTo(current + 1));
+  overviewBtn.addEventListener('click', () => setOverview(true));
+  closeOverviewBtn.addEventListener('click', () => setOverview(false));
+  overviewDrawer.addEventListener('click', (e) => {
+    if (e.target === overviewDrawer) setOverview(false);
+  });
+
+  // Slide 3: Interactive Act selection
+  const actCards = Array.from(document.querySelectorAll('#actCards .act-card'));
+  const arcNodes = Array.from(document.querySelectorAll('#arcSvg .arc-node'));
+  const arcBands = Array.from(document.querySelectorAll('#arcSvg .arc-band'));
+  const arcHint = document.getElementById('arcActiveHint');
+  const actTitles = [
+    'Act 0 · Quiet Real Room (0–3 s)',
+    'Act 1 · Stone-Gate Sky Reveal (3–14 s)',
+    'Act 2 · Santa’s Arrival & Personal Blessing (14–34 s)',
+    'Act 3 · The Living Christmas Tree Finale (34–55 s+)'
+  ];
+
+  function selectAct(actIdx) {
+    actCards.forEach((c) => c.classList.toggle('is-selected', Number(c.dataset.act) === actIdx));
+    arcBands.forEach((b) => {
+      const a = Number(b.dataset.act);
+      b.style.fillOpacity = a === actIdx ? '2.2' : '0.65';
+    });
+    if (arcHint) arcHint.textContent = 'Inspecting: ' + actTitles[actIdx];
+  }
+  actCards.forEach((c) => c.addEventListener('click', () => selectAct(Number(c.dataset.act))));
+  arcNodes.forEach((n) => n.addEventListener('click', () => selectAct(Number(n.dataset.act))));
+
+  // Slide 6: Interactive audio layer solo focus
+  const audioRowsWrap = document.getElementById('audioRows');
+  const audioRows = Array.from(document.querySelectorAll('#audioRows .audio-row'));
+  const audioDetail = document.getElementById('audioDetail');
+  let focusedLayer = null;
+
+  audioRows.forEach((row) => {
+    row.addEventListener('click', () => {
+      const id = row.dataset.layer;
+      if (focusedLayer === id) {
+        focusedLayer = null;
+        audioRowsWrap.classList.remove('has-focus');
+        audioRows.forEach((r) => r.classList.remove('is-focused'));
+        audioDetail.innerHTML =
+          '<span><strong class="emerald">Mix Tip:</strong> Click any layer row above to inspect its exact spatial routing, ducking rule, and Android asset format.</span>' +
+          '<span class="mono" style="font-size:11px;color:var(--ink-3);">SoundPool maxStreams = 8</span>';
+      } else {
+        focusedLayer = id;
+        audioRowsWrap.classList.add('has-focus');
+        audioRows.forEach((r) => r.classList.toggle('is-focused', r === row));
+        audioDetail.innerHTML =
+          '<span><strong class="gold">Solo Inspect ·</strong> ' + row.dataset.note + '</span>' +
+          '<span class="mono" style="font-size:11px;color:var(--ink-3);">Click again to reset</span>';
+      }
+    });
+  });
+
+  // Slide 8: Exact computeGazeConeVisibility smoothstep simulator + hover buttons
+  const gazeSlider = document.getElementById('gazeSlider');
+  const gazeReadout = document.getElementById('gazeReadout');
+  const gazeZoneBadge = document.getElementById('gazeZoneBadge');
+  const gazeRay = document.getElementById('gazeRay');
+  const gazeDot = document.getElementById('gazeDot');
+  const ccPreviewArea = document.getElementById('ccPreviewArea');
+  const ccOpacityTag = document.getElementById('ccOpacityTag');
+
+  function computeGazeVisibility(deg) {
+    const a = Math.abs(deg);
+    if (a <= 48) return 1.0;
+    if (a >= 58) return 0.0;
+    const t = (58 - a) / 10;
+    return t * t * (3 - 2 * t);
+  }
+
+  function updateGaze(deg) {
+    const alpha = computeGazeVisibility(deg);
+    const rad = (deg * Math.PI) / 180;
+    const len = 156;
+    const x2 = 280 + Math.sin(rad) * len;
+    const y2 = 196 - Math.cos(rad) * len;
+    gazeRay.setAttribute('x2', x2.toFixed(1));
+    gazeRay.setAttribute('y2', y2.toFixed(1));
+    gazeDot.setAttribute('cx', x2.toFixed(1));
+    gazeDot.setAttribute('cy', y2.toFixed(1));
+
+    const pct = Math.round(alpha * 100);
+    gazeReadout.textContent = deg + '° → α = ' + alpha.toFixed(2);
+    ccPreviewArea.style.opacity = Math.max(0.08, alpha).toFixed(2);
+    ccOpacityTag.textContent = 'Opacity: ' + pct + '% · Raycast ' + (alpha >= 0.015 ? 'ON' : 'OFF');
+
+    if (deg <= 48) {
+      gazeZoneBadge.textContent = 'VISIBLE · 100%';
+      gazeZoneBadge.className = 'tag tag-emerald';
+      gazeRay.setAttribute('stroke', '#63F0C8');
+      gazeDot.setAttribute('stroke', '#63F0C8');
+    } else if (deg < 58) {
+      gazeZoneBadge.textContent = 'FEATHER · ' + pct + '%';
+      gazeZoneBadge.className = 'tag tag-gold';
+      gazeRay.setAttribute('stroke', '#F5D38C');
+      gazeDot.setAttribute('stroke', '#F5D38C');
+    } else {
+      gazeZoneBadge.textContent = 'HIDDEN · 0%';
+      gazeZoneBadge.className = 'tag tag-muted';
+      gazeRay.setAttribute('stroke', '#94A3B8');
+      gazeDot.setAttribute('stroke', '#94A3B8');
+    }
+  }
+  if (gazeSlider) {
+    gazeSlider.addEventListener('input', () => updateGaze(Number(gazeSlider.value)));
+    updateGaze(Number(gazeSlider.value));
+  }
+
+  // Slide 10: Performance filter toggle
+  const perfToggle = document.getElementById('perfToggle');
+  const perfGroups = Array.from(document.querySelectorAll('.perf-bar-group'));
+  if (perfToggle) {
+    perfToggle.addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      const mode = btn.dataset.mode;
+      perfToggle.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
+      perfGroups.forEach((g) => {
+        const grp = g.dataset.group;
+        g.classList.toggle('is-dimmed', mode !== 'both' && mode !== grp);
+      });
+    });
+  }
+
+  // Slide 11: Roadmap filter + Storyboard selection + Copy required note
+  const rmToggle = document.getElementById('rmToggle');
+  const rmCols = Array.from(document.querySelectorAll('.rm-col'));
+  if (rmToggle) {
+    rmToggle.addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      const prio = btn.dataset.prio;
+      rmToggle.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('is-active', b === btn));
+      rmCols.forEach((c) => c.classList.toggle('is-dimmed', prio !== 'all' && c.dataset.prio !== prio));
+    });
+  }
+
+  const sbShots = Array.from(document.querySelectorAll('#sbGrid .sb-shot'));
+  sbShots.forEach((shot) => {
+    shot.addEventListener('click', () => {
+      sbShots.forEach((s) => s.classList.toggle('is-selected', s === shot));
+    });
+  });
+
+  const copyNoteBtn = document.getElementById('copyNoteBtn');
+  if (copyNoteBtn) {
+    copyNoteBtn.addEventListener('click', () => {
+      const text = '参加「圣诞空间奇境」征集赛';
+      const done = () => {
+        copyNoteBtn.textContent = '✓ Copied: ' + text;
+        window.setTimeout(() => {
+          copyNoteBtn.textContent = text + '  ·  Copy';
+        }, 2000);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(done);
+      } else {
+        done();
+      }
+    });
+  }
+
+  // Subtle deterministic starfield matching BackgroundStarSpectralClass + ShootingStarCatalog
+  function initStarfield() {
+    const canvas = document.getElementById('starfield');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let w = 0;
+    let h = 0;
+    const stars = [];
+    const COUNT = 150;
+    let seed = 20261224;
+    function rand() {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+
+    const palette = [
+      '255, 200, 130', // WARM_AMBER (24%)
+      '245, 250, 255', // PURE_WHITE (44%)
+      '178, 222, 255'  // ICY_BLUE (32%)
+    ];
+
+    for (let i = 0; i < COUNT; i++) {
+      const roll = rand();
+      const rgb = roll < 0.24 ? palette[0] : (roll < 0.68 ? palette[1] : palette[2]);
+      stars.push({
+        x: rand(),
+        y: rand(),
+        r: 0.55 + rand() * 1.25,
+        base: 0.14 + rand() * 0.42,
+        amp: 0.09 + rand() * 0.20,
+        freq: 0.35 + rand() * 1.10,
+        phase: rand() * Math.PI * 2,
+        rgb: rgb
+      });
+    }
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const startMs = performance.now();
+
+    function draw(nowMs) {
+      const t = (nowMs - startMs) * 0.001;
+      ctx.clearRect(0, 0, w, h);
+
+      const pxOffset = -current * 5.5;
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        const a = Math.max(0.06, Math.min(0.92, s.base + (reduceMotion ? 0 : Math.sin(t * s.freq + s.phase) * s.amp)));
+        let sx = (s.x * w + pxOffset * (0.4 + s.r * 0.4)) % w;
+        if (sx < 0) sx += w;
+        const sy = s.y * h;
+        ctx.fillStyle = 'rgba(' + s.rgb + ',' + a.toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Occasional delicate shooting star (matches 8.5s cycle)
+      if (!reduceMotion) {
+        const cycle = t % 8.8;
+        if (cycle > 1.2 && cycle < 2.25) {
+          const u = (cycle - 1.2) / 1.05;
+          const eased = 1 - (1 - u) * (1 - u);
+          const x0 = w * 0.68;
+          const y0 = h * 0.10;
+          const x1 = w * 0.86;
+          const y1 = h * 0.24;
+          const hx = x0 + (x1 - x0) * eased;
+          const hy = y0 + (y1 - y0) * eased;
+          const tx = x0 + (x1 - x0) * Math.max(0, eased - 0.18);
+          const ty = y0 + (y1 - y0) * Math.max(0, eased - 0.18);
+          const env = Math.sin(u * Math.PI) * 0.72;
+          const grad = ctx.createLinearGradient(tx, ty, hx, hy);
+          grad.addColorStop(0, 'rgba(255,255,255,0)');
+          grad.addColorStop(1, 'rgba(245,228,186,' + env.toFixed(3) + ')');
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(tx, ty);
+          ctx.lineTo(hx, hy);
+          ctx.stroke();
+        }
+        window.requestAnimationFrame(draw);
+      }
+    }
+
+    resize();
+    window.addEventListener('resize', resize);
+    draw(startMs);
+  }
+
+  // Boot cleanly without initial fade flash
+  buildChromeAndOverview();
+  updateScale();
+  window.addEventListener('resize', updateScale);
+  goTo(parseInitialHash(), false);
+  initStarfield();
+  void stage.offsetWidth;
+  window.requestAnimationFrame(() => {
+    document.body.classList.add('is-ready');
+  });
+})();
+</script>
+</body>
+</html>

@@ -6,13 +6,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Process-scoped state bridge between `DefaultStage` (`HomeStage`) and the hideable `Form.Planar`
- * control `WindowContainer` (`ControlPanelView`).
+ * Discrete state bridge between `DefaultStage` (`HomeStage`) and the floating Cloud Crystal
+ * diegetic `AttachmentPanel` composables (`HatPromptPanel`, `ReticlePromptPanel`, and
+ * `GiftBlessingCardPanel`).
+ *
+ * Only emits when discrete phase/reveal fields actually change, preventing per-frame Compose
+ * recomposition during 60/90 Hz animations.
  */
 object ControlPanelStateHolder {
-    const val CONTROL_PANEL_WINDOW_ID: String = "MerryChristmasControlPanel"
-    const val CONTROL_PANEL_WINDOW_TAG: String = "merry_christmas_controls"
-
     private val _uiState = MutableStateFlow(RitualUiState())
     val uiState: StateFlow<RitualUiState> = _uiState.asStateFlow()
 

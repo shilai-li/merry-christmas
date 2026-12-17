@@ -39,7 +39,7 @@ android {
         compose = true
     }
     androidResources {
-        noCompress += listOf("glb", "gltf", "usdz", "bundle")
+        noCompress += listOf("glb", "gltf", "usdz", "bundle", "webp", "wav")
     }
 }
 

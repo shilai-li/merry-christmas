@@ -1,16 +1,61 @@
 package com.merrychristmas.spatial.model
 
+import com.merrychristmas.spatial.spatial.Vec3
+
 /**
- * High-level progression of the 3-Act Mixed Reality Christmas ritual loop.
+ * Explicit interactive ritual progression for the Mixed Reality Christmas experience.
+ */
+enum class RitualPhase {
+    /** Beat 0 (Initial): Clean closed ceiling; miniature hatless Santa stands in front of user with his floating hat beside him. */
+    PUT_ON_SANTA_HAT,
+
+    /** Beat 1: Hat snapped onto mini Santa; brief joyful celebration hop (~0.8 s), then ceiling glides open left -> right. */
+    CEILING_OPENING,
+
+    /** Beat 2: After ceiling >= 0.96f open + 1.5 s stargazing pause; glowing floor reticle tracks aim. */
+    CHOOSE_TREE_LOCATION,
+
+    /** Beat 3: Santa glides & scales up beside the planted spot while the real Christmas tree grows (~6.5 s). */
+    SANTA_HOVER_TREE_GROW,
+
+    /** Beat 4a: After tree finishes blooming + 2.5 s pause; mysterious gift drifts from Santa to user. */
+    MYSTERY_GIFT_READY,
+
+    /** Beat 4b: Gift opened; lid lifts/tilts/fades, sparkles puff, PICO Space Pro rises & spins. */
+    GIFT_OPENED_PICO
+}
+
+/**
+ * Interactive drag/snap lifecycle for the floating Santa hat in [RitualPhase.PUT_ON_SANTA_HAT].
+ */
+enum class SantaHatState {
+    /** Gently bobbing & tilting at its inviting rest spot beside mini Santa. */
+    FLOATING_REST,
+
+    /** Actively dragged by spatial drag gesture or direct near-hand pinch. */
+    DRAGGING,
+
+    /** Released far from Santa's head; smoothly springing back to its rest spot. */
+    RETURNING,
+
+    /** User tapped the hat directly; flying in a playful arc onto mini Santa's head over 0.65 s. */
+    FLYING_TO_HEAD,
+
+    /** Snapped flush onto mini Santa's head anchor (docked as a child of Santa for zero pop). */
+    SNAPPED
+}
+
+/**
+ * Legacy high-level 3-Act projection preserved for backward compatibility with scene helpers/tests.
  */
 enum class RitualAct {
-    /** Act 1: Glowing seam across the room ceiling; user slides the ceiling panels apart wall-to-wall. */
+    /** Act 1: Clean closed ceiling; user slides the ceiling open left-to-right to reveal the winter sky. */
     ACT1_CEILING_SKY,
 
-    /** Act 2: Starlight beams spill into the room, first snow falls, and the star-seed descends. */
+    /** Act 2: First snow falls through the skylight and the user chooses the tree spot. */
     ACT2_STAR_DESCENT,
 
-    /** Act 3: Stylized Christmas tree sprouts in staged beats and becomes replayably interactive. */
+    /** Act 3: Christmas tree sprouts in staged beats and becomes replayably interactive. */
     ACT3_TREE_BLOOM
 }
 
@@ -35,7 +80,6 @@ enum class SkyTheme(
     val horizonColor: RgbColor,
     val auroraPrimary: RgbColor,
     val auroraSecondary: RgbColor,
-    val starlightShaftColor: RgbColor,
     val auroraVisibility: Float
 ) {
     NORDIC_EMERALD_AURORA(
@@ -45,7 +89,6 @@ enum class SkyTheme(
         horizonColor = RgbColor(0.06f, 0.16f, 0.25f),
         auroraPrimary = RgbColor(0.22f, 0.94f, 0.68f, 0.85f),
         auroraSecondary = RgbColor(0.52f, 0.34f, 0.98f, 0.62f),
-        starlightShaftColor = RgbColor(0.62f, 0.95f, 0.88f, 0.52f),
         auroraVisibility = 1.0f
     ),
     CHRISTMAS_STARLIGHT_VEIL(
@@ -55,7 +98,6 @@ enum class SkyTheme(
         horizonColor = RgbColor(0.18f, 0.10f, 0.22f),
         auroraPrimary = RgbColor(0.28f, 0.88f, 0.62f, 0.78f),
         auroraSecondary = RgbColor(0.95f, 0.42f, 0.64f, 0.68f),
-        starlightShaftColor = RgbColor(0.98f, 0.86f, 0.56f, 0.56f),
         auroraVisibility = 0.95f
     ),
     SILENT_MIDNIGHT_CLEAR(
@@ -65,7 +107,6 @@ enum class SkyTheme(
         horizonColor = RgbColor(0.08f, 0.15f, 0.30f),
         auroraPrimary = RgbColor(0.42f, 0.70f, 1.00f, 0.45f),
         auroraSecondary = RgbColor(0.84f, 0.93f, 1.00f, 0.38f),
-        starlightShaftColor = RgbColor(0.76f, 0.88f, 1.00f, 0.50f),
         auroraVisibility = 0.36f
     );
 
@@ -128,6 +169,7 @@ enum class TreeGrowthBeat {
  * Discrete audio cues emitted by [RitualEngine] on state transitions and interactions.
  */
 enum class RitualAudioCue {
+    HAT_SNAP_CHIME,
     SEAL_BREAK,
     SKY_THEME_CHIME,
     STAR_DESCENT_START,
@@ -137,7 +179,13 @@ enum class RitualAudioCue {
     ORNAMENTS_SPARKLE,
     TOPPER_FINALE,
     TREE_THEME_CHIME,
-    SNOW_FLURRY_WHOOSH
+    SNOW_FLURRY_WHOOSH,
+    RETICLE_READY,
+    TREE_PLACED,
+    SANTA_BLESSING,
+    GIFT_APPEARED,
+    GIFT_OPENED,
+    HEADSET_SPIN_CHIME
 }
 
 /**
@@ -168,7 +216,7 @@ enum class SurfaceSource {
  *
  * The ceiling rectangle is centered at ([centerXMeters], [heightMeters], [centerZMeters]),
  * rotated around +Y by [yawDegrees] so local +X is the sliding-open axis (span [widthMeters])
- * and local +Z is the seam axis (span [depthMeters]).
+ * and local +Z is the room depth axis (span [depthMeters]).
  */
 data class CeilingPlacement(
     val centerXMeters: Float = 0f,
@@ -272,10 +320,78 @@ data class StarDescentPose(
 )
 
 /**
- * Immutable UI / scene state snapshot shared across Stage, scene systems, and the Planar control panel.
+ * Evaluated staged scale & lighting values for the 4-part real botanical hero Christmas tree.
+ */
+data class HeroTreeGrowthSnapshot(
+    val activeBeat: TreeGrowthBeat,
+    val baseScale: Float,
+    val foliageScale: Float,
+    val decorScale: Float,
+    val starScale: Float,
+    val lightsIntensity: Float,
+    val seedImpactRingProgress: Float
+)
+
+/**
+ * Evaluated arrival, lighting, halo & blessing fade state for Santa Claus.
+ */
+data class SantaAnimationSnapshot(
+    val visible: Boolean,
+    val arrivalProgress: Float,
+    val blessingVisible: Boolean,
+    val blessingOpacity: Float,
+    val keyLightFactor: Float = arrivalProgress.coerceIn(0.25f, 1f),
+    val haloIntensity: Float = arrivalProgress.coerceIn(0.2f, 1f)
+)
+
+/**
+ * Evaluated Stage-space pose, drag state, target-head halo proximity, and snap feedback for the
+ * tactile 3D Santa hat.
+ */
+data class SantaHatSnapshot(
+    val visible: Boolean,
+    val state: SantaHatState,
+    val worldPosition: Vec3,
+    val yawDegrees: Float,
+    val tiltZDegrees: Float,
+    val scale: Float,
+    val targetHeadWorldPos: Vec3,
+    val proximityToHead: Float,
+    val showTargetHalo: Boolean,
+    val showHatHalo: Boolean,
+    val dockBounceScale: Float,
+    val snapSparkleProgress: Float,
+    val snapSparkleOrigin: Vec3
+)
+
+/**
+ * Evaluated drift, lid opening, sparkle burst, and PICO Space Pro reveal showcase values.
+ */
+data class GiftRevealSnapshot(
+    val giftVisible: Boolean,
+    val driftProgress: Float,
+    val openProgress: Float,
+    val lidLiftMeters: Float,
+    val lidTiltDegrees: Float,
+    val lidSideOffsetMeters: Float,
+    val lidOpacity: Float,
+    val lidVisible: Boolean,
+    val headsetVisible: Boolean,
+    val headsetRiseMeters: Float,
+    val headsetScale: Float,
+    val headsetSpinAngleDegrees: Float,
+    val sparkleBurstProgress: Float,
+    val showcaseLightIntensity: Float
+)
+
+/**
+ * Immutable UI / scene state snapshot shared across Stage, scene systems, and Cloud Crystal panels.
  */
 data class RitualUiState(
+    val skyOnlyMode: Boolean = false,
+    val phase: RitualPhase = RitualPhase.PUT_ON_SANTA_HAT,
     val act: RitualAct = RitualAct.ACT1_CEILING_SKY,
+    val santaHatSnapped: Boolean = false,
     val ceilingOpenProgress: Float = 0f,
     val skyTheme: SkyTheme = SkyTheme.NORDIC_EMERALD_AURORA,
     val treeTheme: TreeTheme = TreeTheme.WARM_CLASSIC_GOLD,
@@ -285,9 +401,11 @@ data class RitualUiState(
     val ceilingPlacement: CeilingPlacement = CeilingPlacement(),
     val floorPlacement: FloorPlacement = FloorPlacement(),
     val treeDistanceMeters: Float = kotlin.math.abs(FloorPlacement.DEFAULT_TREE_DISTANCE_Z_METERS),
+    val treePlaced: Boolean = false,
+    val santaBlessingVisible: Boolean = false,
+    val isGiftReadyToOpen: Boolean = false,
+    val constellationsEnabled: Boolean = true,
     val snowEnabled: Boolean = true,
-    val starlightShaftsEnabled: Boolean = true,
-    val seamGuideVisible: Boolean = true,
     val audioEnabled: Boolean = true,
     val hudHidden: Boolean = false,
     val snowFlurryIntensity: Float = 0f,

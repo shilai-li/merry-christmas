@@ -1,0 +1,2885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Merry Christmas MR — PICO OS 6.3 Spatial Hand Watch Design</title>
+<style>
+  :root {
+    /* PICO OS 6.3 Cloud Crystal Design Tokens */
+    --cc-glass-bg: linear-gradient(
+      152deg,
+      rgba(253, 254, 255, 0.84) 0%,
+      rgba(246, 249, 255, 0.76) 54%,
+      rgba(239, 245, 255, 0.80) 100%
+    );
+    --cc-glass-dial-bg: radial-gradient(
+      125% 115% at 28% 18%,
+      rgba(255, 255, 255, 0.82) 0%,
+      rgba(245, 249, 255, 0.70) 56%,
+      rgba(234, 242, 255, 0.74) 100%
+    );
+    --cc-glass-border: rgba(255, 255, 255, 0.76);
+    --cc-glass-inner-rim: rgba(255, 255, 255, 0.90);
+    --cc-glass-outer-stroke: rgba(28, 30, 33, 0.08);
+    --cc-glass-shadow:
+      0 22px 54px rgba(15, 25, 44, 0.22),
+      0 6px 18px rgba(15, 25, 44, 0.10),
+      inset 0 1.25px 0 var(--cc-glass-inner-rim),
+      inset 0 0 0 1px var(--cc-glass-border);
+    --cc-glass-blur: blur(26px) saturate(165%);
+
+    /* Ink & Semantic Accent */
+    --ink-primary: #1C1E21;
+    --ink-secondary: rgba(28, 30, 33, 0.70);
+    --ink-muted: rgba(28, 30, 33, 0.52);
+    --ink-hairline: rgba(28, 30, 33, 0.10);
+    --pico-blue: #2563EB;
+    --pico-blue-bright: #3377FF;
+    --pico-blue-soft: rgba(37, 99, 235, 0.14);
+
+    /* Eye-focus-only capsule */
+    --hover-capsule-bg: rgba(255, 255, 255, 0.92);
+    --hover-capsule-shadow:
+      0 3px 12px rgba(18, 28, 48, 0.09),
+      inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    --hover-dur: 120ms;
+    --spring: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", system-ui, sans-serif;
+    color: var(--ink-primary);
+    background: #1C1511;
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Full-screen MR passthrough room canvas */
+  #mr-stage {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  #mr-backdrop {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* Subtle top-left title whisper */
+  .stage-watermark {
+    position: fixed;
+    top: 22px;
+    left: 24px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 15px;
+    border-radius: 999px;
+    background: var(--cc-glass-bg);
+    backdrop-filter: var(--cc-glass-blur);
+    -webkit-backdrop-filter: var(--cc-glass-blur);
+    box-shadow:
+      0 10px 28px rgba(15, 25, 44, 0.12),
+      inset 0 1px 0 var(--cc-glass-inner-rim),
+      inset 0 0 0 1px var(--cc-glass-border);
+    transition: opacity 220ms ease, transform 260ms var(--spring);
+  }
+
+  .stage-watermark .dot-live {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--pico-blue);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+  }
+
+  .stage-watermark .wm-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink-primary);
+  }
+
+  .stage-watermark .wm-sub {
+    font-size: 12px;
+    color: var(--ink-secondary);
+    padding-left: 8px;
+    border-left: 1px solid var(--ink-hairline);
+  }
+
+  /* =========================================================
+     3D PERSPECTIVE HAND + WRIST + SPATIAL WATCH RIG
+     ========================================================= */
+  .spatial-rig-layer {
+    position: absolute;
+    inset: 0;
+    perspective: 1150px;
+    perspective-origin: 50% 48%;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* The moving hand + wrist anchor group */
+  .hand-anchor {
+    position: absolute;
+    left: 50%;
+    top: 66%;
+    width: 0;
+    height: 0;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  /* Stylized MR Forearm & Hand SVG container */
+  .hand-visual {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 560px;
+    height: 460px;
+    transform: translate(-50%, -44%);
+    pointer-events: none;
+    transform-style: preserve-3d;
+    transition: filter 240ms ease;
+  }
+
+  .hand-svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    filter: drop-shadow(0 26px 34px rgba(10, 18, 34, 0.24));
+    transition: transform 380ms var(--spring);
+  }
+
+  .hand-anchor.right-hand .hand-svg {
+    transform: scaleX(-1);
+  }
+
+  /* Subtle spatial tether when expanded card is pinned in space */
+  #pin-tether-svg {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 12;
+    opacity: 0;
+    transition: opacity 260ms ease;
+  }
+
+  #pin-tether-svg.visible {
+    opacity: 1;
+  }
+
+  /* =========================================================
+     STATE A — COMPACT CLOUD CRYSTAL WRIST WATCH DIAL (~6.2 cm)
+     ========================================================= */
+  .watch-mount {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform-style: preserve-3d;
+    pointer-events: auto;
+    will-change: transform, opacity;
+  }
+
+  /* Subtle lowered-wrist whisper ring shown when wrist is turned away (>58 deg) */
+  .wrist-whisper-hint {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 34px;
+    height: 34px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.55);
+    background: rgba(246, 249, 255, 0.22);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 0 18px rgba(51, 119, 255, 0.25);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 280ms ease, transform 320ms var(--spring);
+  }
+
+  .wrist-whisper-hint::after {
+    content: "";
+    position: absolute;
+    inset: 9px;
+    border-radius: 50%;
+    background: rgba(51, 119, 255, 0.45);
+  }
+
+  .watch-dial-shell {
+    position: relative;
+    width: 186px;
+    height: 186px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: var(--cc-glass-dial-bg);
+    backdrop-filter: var(--cc-glass-blur);
+    -webkit-backdrop-filter: var(--cc-glass-blur);
+    box-shadow:
+      0 20px 44px rgba(14, 24, 42, 0.22),
+      0 4px 14px rgba(14, 24, 42, 0.10),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.88),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.34),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.74);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition:
+      transform 320ms var(--spring),
+      box-shadow 220ms ease,
+      opacity 220ms ease;
+    cursor: pointer;
+  }
+
+  .watch-dial-shell:hover {
+    box-shadow:
+      0 24px 52px rgba(14, 24, 42, 0.24),
+      0 6px 18px rgba(37, 99, 235, 0.14),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.94),
+      inset 0 0 0 1.25px rgba(255, 255, 255, 0.84);
+  }
+
+  /* Subtle top glass specular arc */
+  .watch-dial-shell::before {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    background: linear-gradient(
+      172deg,
+      rgba(255, 255, 255, 0.44) 0%,
+      rgba(255, 255, 255, 0.08) 34%,
+      rgba(255, 255, 255, 0.00) 56%
+    );
+    pointer-events: none;
+  }
+
+  /* Radial progress SVG hugging the outer edge */
+  .watch-ring-svg {
+    position: absolute;
+    inset: 0;
+    width: 186px;
+    height: 186px;
+    transform: rotate(-90deg);
+    pointer-events: none;
+  }
+
+  .watch-ring-track {
+    fill: none;
+    stroke: rgba(28, 30, 33, 0.11);
+    stroke-width: 4.5;
+  }
+
+  .watch-ring-progress {
+    fill: none;
+    stroke: url(#dialRingGrad);
+    stroke-width: 4.8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .watch-ring-dot {
+    fill: #ffffff;
+    stroke: var(--pico-blue);
+    stroke-width: 2.2;
+    filter: drop-shadow(0 1px 3px rgba(37, 99, 235, 0.42));
+    transition: opacity 180ms ease;
+  }
+
+  .dial-inner {
+    position: relative;
+    z-index: 2;
+    width: 136px;
+    height: 136px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 4px 13px;
+    text-align: center;
+  }
+
+  .dial-time {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    color: var(--ink-secondary);
+    line-height: 1;
+  }
+
+  .dial-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    margin-top: -1px;
+  }
+
+  .dial-sky-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .dial-sky-icon {
+    width: 16px;
+    height: 16px;
+    color: var(--pico-blue);
+    flex-shrink: 0;
+  }
+
+  .dial-percent {
+    font-size: 25px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.02;
+    color: var(--ink-primary);
+  }
+
+  .dial-status {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    letter-spacing: 0.01em;
+  }
+
+  /* Two eye-focus-only micro-actions safely inside the circular dial */
+  .dial-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+  }
+
+  /* =========================================================
+     STRICT PICO OS 6.3 EYE-FOCUS-ONLY BUTTON CAPSULE
+     No permanent box, border, or fill at rest!
+     ========================================================= */
+  .cc-btn {
+    position: relative;
+    appearance: none;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--ink-primary);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1;
+    padding: 7px 11px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    isolation: isolate;
+    transition: color var(--hover-dur) ease, transform 140ms ease;
+    white-space: nowrap;
+  }
+
+  /* The compositor-style SpatialHoverEffectGroup pill layer */
+  .cc-btn::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: var(--hover-capsule-bg);
+    box-shadow: var(--hover-capsule-shadow);
+    opacity: 0;
+    transform: scale(0.96);
+    transition:
+      opacity var(--hover-dur) ease,
+      transform var(--hover-dur) ease;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  .cc-btn:hover::before,
+  .cc-btn:focus-visible::before,
+  .cc-btn.eye-focused::before {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .cc-btn:active {
+    transform: scale(0.97);
+  }
+
+  /* Active state: PICO blue text/icon only — NO permanent box */
+  .cc-btn.is-active {
+    color: var(--pico-blue);
+    font-weight: 600;
+  }
+
+  .cc-btn.is-muted {
+    color: var(--ink-secondary);
+  }
+
+  .cc-btn.is-muted:hover,
+  .cc-btn.is-muted:focus-visible,
+  .cc-btn.is-muted.eye-focused {
+    color: var(--ink-primary);
+  }
+
+  .cc-btn .active-dot {
+    width: 4.5px;
+    height: 4.5px;
+    border-radius: 50%;
+    background: var(--pico-blue);
+    opacity: 0;
+    transform: scale(0.4);
+    transition: opacity 160ms ease, transform 180ms var(--spring);
+    flex-shrink: 0;
+  }
+
+  .cc-btn.is-active .active-dot {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .cc-btn.dial-micro {
+    padding: 4.5px 6.5px;
+    font-size: 10px;
+    gap: 3px;
+  }
+
+  .cc-btn svg {
+    width: 13.5px;
+    height: 13.5px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.85;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+  }
+
+  .cc-btn.dial-micro svg {
+    width: 11px;
+    height: 11px;
+  }
+
+  /* =========================================================
+     STATE B — EXPANDED CLOUD CRYSTAL SETTINGS DRAWER (~22×15 cm)
+     ========================================================= */
+  .drawer-layer {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  .watch-drawer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 468px;
+    padding: 18px 22px 17px;
+    border-radius: 28px;
+    background: var(--cc-glass-bg);
+    backdrop-filter: var(--cc-glass-blur);
+    -webkit-backdrop-filter: var(--cc-glass-blur);
+    box-shadow: var(--cc-glass-shadow);
+    transform-origin: 50% 100%;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, -100%) scale(0.72) translateY(22px);
+    transition:
+      opacity 220ms ease,
+      transform 380ms var(--spring);
+    overflow: hidden;
+  }
+
+  /* Subtle Cloud Crystal top refraction sheen */
+  .watch-drawer::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 28px;
+    background: linear-gradient(
+      170deg,
+      rgba(255, 255, 255, 0.34) 0%,
+      rgba(255, 255, 255, 0.06) 28%,
+      rgba(255, 255, 255, 0.00) 54%
+    );
+    pointer-events: none;
+  }
+
+  .watch-drawer.is-open {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate(-50%, -100%) scale(1) translateY(0);
+  }
+
+  /* Header */
+  .drawer-header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 11px;
+    border-bottom: 1px solid var(--ink-hairline);
+  }
+
+  .drawer-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .drawer-emblem {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--pico-blue);
+    flex-shrink: 0;
+  }
+
+  .drawer-title {
+    font-size: 14.5px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--ink-primary);
+    line-height: 1.15;
+  }
+
+  .drawer-subtitle {
+    font-size: 11.5px;
+    color: var(--ink-secondary);
+    line-height: 1.2;
+    margin-top: 1px;
+  }
+
+  .drawer-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  /* Sections */
+  .drawer-body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-top: 12px;
+  }
+
+  .setting-section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .setting-divider {
+    height: 1px;
+    background: var(--ink-hairline);
+    width: 100%;
+  }
+
+  .row-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .section-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--ink-secondary);
+  }
+
+  .metric-value {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--pico-blue);
+    letter-spacing: -0.01em;
+  }
+
+  .inline-group {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-wrap: nowrap;
+  }
+
+  /* Sleek Cloud Crystal Slider */
+  .cc-slider-wrap {
+    position: relative;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    width: 100%;
+  }
+
+  .cc-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 5px;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      var(--pico-blue) 0%,
+      var(--pico-blue-bright) var(--slider-pct, 64%),
+      rgba(28, 30, 33, 0.13) var(--slider-pct, 64%),
+      rgba(28, 30, 33, 0.13) 100%
+    );
+    outline: none;
+    cursor: pointer;
+    transition: height 120ms ease;
+  }
+
+  .cc-slider:hover {
+    height: 6px;
+  }
+
+  .cc-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1.5px solid rgba(37, 99, 235, 0.32);
+    box-shadow:
+      0 2px 8px rgba(16, 28, 48, 0.18),
+      0 0 0 2px rgba(255, 255, 255, 0.55);
+    cursor: pointer;
+    transition: transform 120ms ease, box-shadow 120ms ease;
+  }
+
+  .cc-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.12);
+    box-shadow:
+      0 3px 12px rgba(37, 99, 235, 0.28),
+      0 0 0 3px rgba(255, 255, 255, 0.85);
+  }
+
+  .cc-slider::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1.5px solid rgba(37, 99, 235, 0.32);
+    box-shadow: 0 2px 8px rgba(16, 28, 48, 0.18);
+    cursor: pointer;
+  }
+
+  /* Room capture status inline */
+  .room-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--ink-primary);
+    font-weight: 500;
+  }
+
+  .room-lock-dot {
+    width: 6.5px;
+    height: 6.5px;
+    border-radius: 50%;
+    background: #10B981;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+    flex-shrink: 0;
+  }
+
+  .room-lock-dot.scanning {
+    background: var(--pico-blue);
+    animation: pulseScan 0.7s ease-in-out infinite;
+  }
+
+  @keyframes pulseScan {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.4); opacity: 0.5; }
+  }
+
+  .room-span {
+    color: var(--ink-secondary);
+    font-weight: 500;
+  }
+
+  .wrist-switch-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .wrist-label {
+    font-size: 11.5px;
+    color: var(--ink-secondary);
+    margin-right: 2px;
+  }
+
+  .height-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 10px;
+  }
+
+  /* =========================================================
+     TOP-RIGHT GAZE CONE TELEMETRY & METRIC SPEC CARD
+     ========================================================= */
+  .top-right-stack {
+    position: fixed;
+    top: 22px;
+    right: 24px;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+    transition: opacity 220ms ease, transform 260ms var(--spring);
+  }
+
+  .gaze-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--cc-glass-bg);
+    backdrop-filter: var(--cc-glass-blur);
+    -webkit-backdrop-filter: var(--cc-glass-blur);
+    box-shadow:
+      0 10px 28px rgba(15, 25, 44, 0.12),
+      inset 0 1px 0 var(--cc-glass-inner-rim),
+      inset 0 0 0 1px var(--cc-glass-border);
+    font-size: 12px;
+    color: var(--ink-primary);
+  }
+
+  .gaze-cone-mini {
+    width: 24px;
+    height: 18px;
+    display: block;
+  }
+
+  .gaze-state-label {
+    font-weight: 600;
+    color: var(--pico-blue);
+  }
+
+  .gaze-state-label.hidden-state {
+    color: var(--ink-secondary);
+  }
+
+  .spec-card {
+    width: 288px;
+    padding: 15px 17px;
+    border-radius: 22px;
+    background: var(--cc-glass-bg);
+    backdrop-filter: var(--cc-glass-blur);
+    -webkit-backdrop-filter: var(--cc-glass-blur);
+    box-shadow: var(--cc-glass-shadow);
+    display: none;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .spec-card.visible {
+    display: flex;
+  }
+
+  .spec-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 7px;
+    border-bottom: 1px solid var(--ink-hairline);
+  }
+
+  .spec-title span.tag {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--pico-blue);
+  }
+
+  .spec-grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 12px;
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+
+  .spec-k {
+    color: var(--ink-secondary);
+    white-space: nowrap;
+  }
+
+  .spec-v {
+    color: var(--ink-primary);
+    font-weight: 500;
+    text-align: right;
+  }
+
+  /* =========================================================
+     BOTTOM WORKBENCH STRIP (Hideable with H)
+     ========================================================= */
+  .workbench-dock {
+    position: fixed;
+    left: 24px;
+    right: 24px;
+    bottom: 20px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+    transition: opacity 220ms ease, transform 260ms var(--spring);
+  }
+
+  .workbench-bar {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: var(--cc-glass-bg);
+    backdrop-filter: var(--cc-glass-blur);
+    -webkit-backdrop-filter: var(--cc-glass-blur);
+    box-shadow:
+      0 14px 36px rgba(15, 25, 44, 0.14),
+      inset 0 1px 0 var(--cc-glass-inner-rim),
+      inset 0 0 0 1px var(--cc-glass-border);
+    flex-wrap: wrap;
+  }
+
+  .wb-sep {
+    width: 1px;
+    height: 16px;
+    background: var(--ink-hairline);
+    margin: 0 4px;
+  }
+
+  .wb-hint {
+    font-size: 11px;
+    color: var(--ink-secondary);
+    padding: 0 6px;
+  }
+
+  .kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    background: rgba(255, 255, 255, 0.55);
+    border-radius: 5px;
+    margin: 0 2px;
+  }
+
+  /* Hideable chrome state */
+  body.chrome-hidden .stage-watermark,
+  body.chrome-hidden .top-right-stack,
+  body.chrome-hidden .workbench-dock {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(10px);
+  }
+
+  .restore-chrome-hint {
+    position: fixed;
+    bottom: 16px;
+    left: 24px;
+    z-index: 35;
+    padding: 7px 13px;
+    border-radius: 999px;
+    background: var(--cc-glass-bg);
+    backdrop-filter: var(--cc-glass-blur);
+    -webkit-backdrop-filter: var(--cc-glass-blur);
+    box-shadow: var(--cc-glass-shadow);
+    font-size: 11.5px;
+    color: var(--ink-primary);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms ease;
+    cursor: pointer;
+  }
+
+  body.chrome-hidden .restore-chrome-hint {
+    opacity: 0.92;
+    pointer-events: auto;
+  }
+
+  /* Subtle metric callout on wrist when Metric Spec is visible */
+  .wrist-joint-callout {
+    position: absolute;
+    left: -94px;
+    top: 86px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 220ms ease;
+    z-index: 5;
+  }
+
+  body.spec-visible .wrist-joint-callout {
+    opacity: 1;
+  }
+
+  .joint-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--pico-blue);
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.22);
+    transform: translate(-50%, -50%);
+  }
+
+  .joint-tag {
+    position: absolute;
+    right: 14px;
+    top: -11px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(252, 254, 255, 0.90);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(15, 25, 44, 0.14);
+  }
+
+  .hand-anchor.right-hand .joint-tag {
+    right: auto;
+    left: 14px;
+  }
+
+  @media (max-width: 980px) {
+    .watch-drawer {
+      width: min(410px, calc(100vw - 28px));
+    }
+    .workbench-dock {
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .stage-watermark .wm-sub {
+      display: none;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="mr-stage">
+  <!-- Live First-Person MR Living Room + Interactive Sliding Winter Ceiling Sky -->
+  <canvas id="mr-backdrop"></canvas>
+
+  <!-- Subtle top-left title -->
+  <div class="stage-watermark" id="stageWatermark">
+    <span class="dot-live"></span>
+    <span class="wm-title">Spatial Hand Watch</span>
+    <span class="wm-sub">PICO OS 6.3 · Cloud Crystal</span>
+  </div>
+
+  <!-- Top-right Gaze Activation Cone pill & expandable Metric Spec -->
+  <div class="top-right-stack">
+    <div class="gaze-pill" id="gazePill" title="Wrist-to-HMD gaze angle activation cone">
+      <svg class="gaze-cone-mini" viewBox="0 0 28 20" aria-hidden="true">
+        <path d="M14 17 L4 4 A15 15 0 0 1 24 4 Z" fill="rgba(37,99,235,0.16)" stroke="rgba(37,99,235,0.45)" stroke-width="1"/>
+        <line id="gazeNeedle" x1="14" y1="17" x2="14" y2="3" stroke="#2563EB" stroke-width="1.8" stroke-linecap="round"/>
+        <circle cx="14" cy="17" r="2.2" fill="#1C1E21"/>
+      </svg>
+      <span>Wrist Gaze <strong id="gazeDegText">14°</strong></span>
+      <span class="gaze-state-label" id="gazeStateText">Active</span>
+    </div>
+
+    <aside class="spec-card" id="specCard" aria-label="PICO Space Pro Hand-Watch Metric Specification">
+      <div class="spec-title">
+        <span>PICO Space Pro Metric Spec</span>
+        <span class="tag">OS 6.3</span>
+      </div>
+      <div class="spec-grid">
+        <span class="spec-k">Anchor Joint</span>
+        <span class="spec-v" id="specJointVal">HandJoint.Index.WRIST (Left)</span>
+        <span class="spec-k">Dial Offset</span>
+        <span class="spec-v">+4.5 cm dorsal · +1.2 cm proximal</span>
+        <span class="spec-k">Compact Dial</span>
+        <span class="spec-v">6.2 cm Ø · 2.5 mm sky ring</span>
+        <span class="spec-k">Settings Card</span>
+        <span class="spec-v">22 × 15 cm · +6.0 cm above dial</span>
+        <span class="spec-k">Gaze Activate</span>
+        <span class="spec-v">0°–48° active · 48°–58° feather</span>
+        <span class="spec-k">Auto-Hide</span>
+        <span class="spec-v">&gt;58° stowed (stargaze-safe)</span>
+        <span class="spec-k">Focus Capsule</span>
+        <span class="spec-v">#EBFFFFFF · 120 ms eye-hover</span>
+        <span class="spec-k">Pin Mode</span>
+        <span class="spec-v">World-locked mid-air on tap</span>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Spatial Tether SVG (visible only when Settings Drawer is Pinned in Space) -->
+  <svg id="pin-tether-svg" aria-hidden="true">
+    <line id="pinTetherLine" x1="0" y1="0" x2="0" y2="0" stroke="rgba(255,255,255,0.52)" stroke-width="1.4" stroke-dasharray="4 5" stroke-linecap="round"/>
+    <circle id="pinTetherStart" cx="0" cy="0" r="3.2" fill="#3377FF"/>
+    <circle id="pinTetherEnd" cx="0" cy="0" r="3.2" fill="rgba(255,255,255,0.92)"/>
+  </svg>
+
+  <!-- 3D Perspective Stylized Hand + Wrist + Watch Dial Rig -->
+  <div class="spatial-rig-layer">
+    <div class="hand-anchor" id="handAnchor">
+      <!-- Graceful stylized MR Left/Right Forearm + Wrist + Hand -->
+      <div class="hand-visual">
+        <svg class="hand-svg" viewBox="0 0 560 460" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <!-- Soft translucent porcelain-skin MR hand shading -->
+            <linearGradient id="forearmGrad" x1="12%" y1="92%" x2="84%" y2="16%">
+              <stop offset="0%" stop-color="#D9D3CC" stop-opacity="0.72"/>
+              <stop offset="32%" stop-color="#ECE7E1" stop-opacity="0.92"/>
+              <stop offset="68%" stop-color="#F6F2EC" stop-opacity="0.96"/>
+              <stop offset="100%" stop-color="#E7E0D7" stop-opacity="0.92"/>
+            </linearGradient>
+            <linearGradient id="handRimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92"/>
+              <stop offset="50%" stop-color="#DCE7F8" stop-opacity="0.55"/>
+              <stop offset="100%" stop-color="#A8B4C8" stop-opacity="0.45"/>
+            </linearGradient>
+            <radialGradient id="wristGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#3377FF" stop-opacity="0.28"/>
+              <stop offset="60%" stop-color="#3377FF" stop-opacity="0.08"/>
+              <stop offset="100%" stop-color="#3377FF" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="sleeveGrad" x1="0%" y1="100%" x2="80%" y2="15%">
+              <stop offset="0%" stop-color="#C8D2E2" stop-opacity="0.34"/>
+              <stop offset="55%" stop-color="#DCE5F2" stop-opacity="0.62"/>
+              <stop offset="100%" stop-color="#EFF4FC" stop-opacity="0.78"/>
+            </linearGradient>
+            <linearGradient id="fingerShade" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#F9F6F2" stop-opacity="0.95"/>
+              <stop offset="100%" stop-color="#DDD6CE" stop-opacity="0.90"/>
+            </linearGradient>
+          </defs>
+
+          <!-- Subtle soft MR sleeve cuff fading toward lower-left foreground -->
+          <path d="M 18 456 C 58 386, 118 324, 174 274 C 194 256, 224 278, 254 316 C 228 366, 172 422, 128 468 Z"
+                fill="url(#sleeveGrad)" stroke="rgba(255,255,255,0.55)" stroke-width="1.2"/>
+
+          <!-- Forearm + Wrist + Dorsal Hand silhouette (natural raised wrist-check posture) -->
+          <path d="M 152 302
+                   C 188 266, 224 236, 260 210
+                   C 278 196, 304 186, 330 176
+                   C 356 165, 386 146, 412 126
+                   C 424 117, 438 122, 434 134
+                   C 428 148, 405 168, 386 182
+                   C 418 168, 456 148, 486 136
+                   C 498 131, 508 142, 498 153
+                   C 482 169, 444 188, 414 202
+                   C 444 192, 480 179, 506 172
+                   C 518 169, 524 182, 512 191
+                   C 492 204, 452 217, 420 227
+                   C 444 223, 472 216, 490 214
+                   C 502 213, 506 225, 494 233
+                   C 469 246, 426 256, 392 263
+                   C 360 270, 326 272, 294 282
+                   C 266 291, 236 312, 206 344
+                   C 180 336, 162 320, 152 302 Z"
+                fill="url(#forearmGrad)"
+                stroke="url(#handRimGrad)"
+                stroke-width="1.8"
+                stroke-linejoin="round"/>
+
+          <!-- Thumb gently curved forward along the inner palm edge -->
+          <path d="M 314 182
+                   C 332 152, 356 122, 382 104
+                   C 394 96, 408 104, 402 117
+                   C 392 136, 374 158, 354 176
+                   C 340 186, 324 188, 314 182 Z"
+                fill="url(#fingerShade)"
+                stroke="rgba(255,255,255,0.75)"
+                stroke-width="1.3"/>
+
+          <!-- Subtle sculptural knuckle & tendon contour highlights (clean spatial-tracking look) -->
+          <path d="M 278 228 C 304 214, 336 202, 374 192"
+                fill="none" stroke="rgba(255,255,255,0.52)" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M 294 246 C 324 236, 358 226, 396 218"
+                fill="none" stroke="rgba(255,255,255,0.38)" stroke-width="1.2" stroke-linecap="round"/>
+          <path d="M 218 286 C 242 266, 266 250, 290 238"
+                fill="none" stroke="rgba(28,30,33,0.06)" stroke-width="2" stroke-linecap="round"/>
+
+          <!-- Subtle ergonomic wrist contour & PICO watch-band projection halo -->
+          <ellipse cx="268" cy="236" rx="46" ry="28" transform="rotate(-28 268 236)" fill="url(#wristGlow)"/>
+          <path d="M 232 222 C 254 212, 282 226, 298 258"
+                fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="2 6"/>
+          <path d="M 244 212 C 266 204, 294 218, 308 248"
+                fill="none" stroke="rgba(37,99,235,0.22)" stroke-width="1.2" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+      <!-- Wrist Joint Metric Callout (shown when Metric Spec is enabled) -->
+      <div class="wrist-joint-callout" id="wristJointCallout">
+        <div class="joint-dot"></div>
+        <div class="joint-tag">WRIST · +4.5 cm</div>
+      </div>
+
+      <!-- STATE A: Compact Cloud Crystal Wrist Watch Dial (~6.2 cm) -->
+      <div class="watch-mount" id="watchMount">
+        <div class="wrist-whisper-hint" id="whisperHint"></div>
+
+        <div class="watch-dial-shell" id="watchDial" role="button" tabindex="0" aria-label="Spatial Hand Watch Dial — tap to expand settings">
+          <svg class="watch-ring-svg" viewBox="0 0 186 186" aria-hidden="true">
+            <defs>
+              <linearGradient id="dialRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#2563EB"/>
+                <stop offset="55%" stop-color="#3377FF"/>
+                <stop offset="100%" stop-color="#38BDF8"/>
+              </linearGradient>
+            </defs>
+            <circle class="watch-ring-track" cx="93" cy="93" r="86.5"/>
+            <circle class="watch-ring-progress" id="dialProgressRing" cx="93" cy="93" r="86.5"
+                    stroke-dasharray="543.5" stroke-dashoffset="195.6"/>
+            <circle class="watch-ring-dot" id="dialProgressDot" cx="179.5" cy="93" r="4.2"/>
+          </svg>
+
+          <div class="dial-inner">
+            <div class="dial-time" id="dialTime">20:45</div>
+
+            <div class="dial-center">
+              <div class="dial-sky-row">
+                <svg class="dial-sky-icon" id="dialSkyIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3l1.7 4.4L18 9.1l-4.3 1.7L12 15.2l-1.7-4.4L6 9.1l4.3-1.7L12 3z"/>
+                  <path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z"/>
+                </svg>
+                <span class="dial-percent" id="dialPercent">64%</span>
+              </div>
+              <div class="dial-status" id="dialStatus">Sky Open</div>
+            </div>
+
+            <div class="dial-actions">
+              <button type="button" class="cc-btn dial-micro is-active" id="dialToggleSkyBtn" title="Open or close ceiling sky">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/>
+                </svg>
+                <span id="dialToggleSkyLabel">Close</span>
+              </button>
+              <button type="button" class="cc-btn dial-micro" id="dialSettingsBtn" title="Open Wrist Settings Drawer">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 7h10M18 7h2M14 5v4M4 17h4M12 17h8M8 15v4"/>
+                </svg>
+                <span>Settings</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATE B: Expanded Cloud Crystal Wrist Settings Drawer (~22 × 15 cm) -->
+  <div class="drawer-layer" id="drawerLayer">
+    <section class="watch-drawer" id="watchDrawer" aria-label="Spatial Hand Watch Settings">
+      <!-- Header -->
+      <header class="drawer-header">
+        <div class="drawer-title-wrap">
+          <div class="drawer-emblem" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2.8l1.9 4.8L18.7 9.5l-4.8 1.9L12 16.2l-1.9-4.8-4.8-1.9 4.8-1.9L12 2.8z"/>
+              <circle cx="18.8" cy="17.5" r="1.4" fill="currentColor" stroke="none"/>
+            </svg>
+          </div>
+          <div>
+            <div class="drawer-title">Winter Sky Settings</div>
+            <div class="drawer-subtitle" id="drawerSubtitle">Nordic Aurora · 64% Open</div>
+          </div>
+        </div>
+        <div class="drawer-header-actions">
+          <button type="button" class="cc-btn is-muted" id="pinSpaceBtn" title="Pin settings card mid-air or follow wrist">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 17v5M8 4h8l-1.2 5.5 2.7 2.5v1.5H6.5V12l2.7-2.5L8 4z"/>
+            </svg>
+            <span id="pinSpaceLabel">Pin in Space</span>
+          </button>
+          <button type="button" class="cc-btn is-muted" id="collapseDrawerBtn" title="Collapse back to watch dial" aria-label="Collapse settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 9l6 6 6-6"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="drawer-body">
+        <!-- 1. Sky Opening -->
+        <div class="setting-section">
+          <div class="row-between">
+            <div class="inline-group" style="gap: 8px;">
+              <span class="section-label">Sky Opening</span>
+              <span class="metric-value" id="skyPctReadout">64%</span>
+            </div>
+            <div class="inline-group" role="group" aria-label="Sky Opening Presets">
+              <button type="button" class="cc-btn" data-sky-preset="0">
+                <span class="active-dot"></span><span>Close</span>
+              </button>
+              <button type="button" class="cc-btn" data-sky-preset="45">
+                <span class="active-dot"></span><span>Peek 45%</span>
+              </button>
+              <button type="button" class="cc-btn" data-sky-preset="100">
+                <span class="active-dot"></span><span>Open</span>
+              </button>
+            </div>
+          </div>
+          <div class="cc-slider-wrap">
+            <input type="range" class="cc-slider" id="skySlider" min="0" max="100" value="64" aria-label="Sky Opening Percentage"/>
+          </div>
+        </div>
+
+        <div class="setting-divider"></div>
+
+        <!-- 2. Sky Mood -->
+        <div class="setting-section">
+          <div class="row-between">
+            <span class="section-label">Sky Mood</span>
+            <div class="inline-group" role="group" aria-label="Sky Mood">
+              <button type="button" class="cc-btn is-active" data-mood="nordic">
+                <span class="active-dot"></span><span>Nordic</span>
+              </button>
+              <button type="button" class="cc-btn" data-mood="christmas">
+                <span class="active-dot"></span><span>Christmas</span>
+              </button>
+              <button type="button" class="cc-btn" data-mood="midnight">
+                <span class="active-dot"></span><span>Midnight</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Atmosphere -->
+        <div class="setting-section">
+          <div class="row-between">
+            <span class="section-label">Atmosphere</span>
+            <div class="inline-group" role="group" aria-label="Atmosphere Toggles">
+              <button type="button" class="cc-btn is-active" data-atmo="constellations">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="5" cy="17" r="1.4" fill="currentColor" stroke="none"/>
+                  <circle cx="11" cy="7" r="1.6" fill="currentColor" stroke="none"/>
+                  <circle cx="19" cy="11" r="1.4" fill="currentColor" stroke="none"/>
+                  <path d="M5 17l6-10 8 4"/>
+                </svg>
+                <span>Constellations</span>
+              </button>
+              <button type="button" class="cc-btn is-active" data-atmo="snowfall">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9"/>
+                </svg>
+                <span>Snowfall</span>
+              </button>
+              <button type="button" class="cc-btn is-active" data-atmo="sound">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 10v4h4l5 4V6l-5 4H5zM17.5 8.8a4.5 4.5 0 0 1 0 6.4"/>
+                </svg>
+                <span>Stone Sound</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="setting-divider"></div>
+
+        <!-- 4. Room & Watch -->
+        <div class="setting-section" style="gap: 8px;">
+          <div class="row-between">
+            <div class="room-meta">
+              <span class="room-lock-dot" id="roomLockDot"></span>
+              <span>Room Capture</span>
+              <span class="room-span" id="roomSpanText">· 3.9×4.7 m</span>
+              <button type="button" class="cc-btn is-muted" id="refreshRoomBtn" style="padding: 5px 9px; font-size: 11.5px;">
+                <svg viewBox="0 0 24 24" aria-hidden="true" style="width: 12px; height: 12px;">
+                  <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>
+                </svg>
+                <span id="refreshRoomLabel">Refresh</span>
+              </button>
+            </div>
+            <div class="wrist-switch-wrap" role="group" aria-label="Watch Wrist Side">
+              <span class="wrist-label">Wrist</span>
+              <button type="button" class="cc-btn is-active" data-wrist="left" style="padding: 5px 8px; font-size: 11.5px;">
+                <span class="active-dot"></span><span>Left</span>
+              </button>
+              <button type="button" class="cc-btn" data-wrist="right" style="padding: 5px 8px; font-size: 11.5px;">
+                <span class="active-dot"></span><span>Right</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="height-row">
+            <span class="section-label">Ceiling Height</span>
+            <div class="cc-slider-wrap">
+              <input type="range" class="cc-slider" id="ceilingSlider" min="210" max="360" value="283" aria-label="Ceiling Height in Meters"/>
+            </div>
+            <span class="metric-value" id="ceilingHeightReadout">2.83 m</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Compact Workbench Strip (Hideable with H) -->
+  <div class="workbench-dock" id="workbenchDock">
+    <div class="workbench-bar" role="toolbar" aria-label="Design Preview Controls">
+      <button type="button" class="cc-btn is-active" data-pose="check">
+        <span class="active-dot"></span><span>Check Watch</span>
+      </button>
+      <button type="button" class="cc-btn" data-pose="expanded">
+        <span class="active-dot"></span><span>Expanded Settings</span>
+      </button>
+      <button type="button" class="cc-btn" data-pose="lowered">
+        <span class="active-dot"></span><span>Hand Lowered</span>
+      </button>
+
+      <span class="wb-sep"></span>
+
+      <button type="button" class="cc-btn" id="followCursorBtn">
+        <span class="active-dot"></span><span>Follow Cursor</span>
+      </button>
+      <button type="button" class="cc-btn" id="wbWristBtn">
+        <span id="wbWristLabel">Left Wrist</span>
+      </button>
+
+      <span class="wb-sep"></span>
+
+      <button type="button" class="cc-btn is-active" data-backdrop="cozy">
+        <span class="active-dot"></span><span>Cozy Evening</span>
+      </button>
+      <button type="button" class="cc-btn" data-backdrop="winter">
+        <span class="active-dot"></span><span>Open Winter Sky</span>
+      </button>
+      <button type="button" class="cc-btn" data-backdrop="daylight">
+        <span class="active-dot"></span><span>Bright Daylight</span>
+      </button>
+
+      <span class="wb-sep"></span>
+
+      <button type="button" class="cc-btn" id="toggleSpecBtn">
+        <span class="active-dot"></span><span>Metric Spec</span>
+      </button>
+      <span class="wb-hint">Hide <span class="kbd">H</span></span>
+    </div>
+  </div>
+
+  <button type="button" class="restore-chrome-hint cc-btn" id="restoreChromeBtn">
+    Show Controls <span class="kbd">H</span>
+  </button>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // APPLICATION & PROTOTYPE STATE
+  // =========================================================================
+  const state = {
+    skyOpen: 64,              // 0..100 %
+    skyMood: 'nordic',        // 'nordic' | 'christmas' | 'midnight'
+    constellations: true,
+    snowfall: true,
+    stoneSound: true,
+    ceilingHeightCm: 283,     // 210..360 cm -> 2.10..3.60 m
+    wrist: 'left',            // 'left' | 'right'
+    backdrop: 'cozy',         // 'cozy' | 'winter' | 'daylight'
+    pose: 'check',            // 'check' | 'expanded' | 'lowered'
+    followCursor: false,
+    drawerOpen: false,
+    pinnedInSpace: false,
+    specVisible: false,
+    chromeHidden: false,
+    roomWidth: 3.9,
+    roomDepth: 4.7,
+    roomRefreshing: false,
+
+    // Smooth animated spatial pose (normalized viewport coords + 3D tilt)
+    targetX: 0.44,
+    targetY: 0.67,
+    targetRotX: 10,
+    targetRotY: 8,
+    targetRotZ: -8,
+    targetScale: 1.0,
+    targetGazeDeg: 14,
+
+    currX: 0.44,
+    currY: 0.67,
+    currRotX: 10,
+    currRotY: 8,
+    currRotZ: -8,
+    currScale: 1.0,
+    currGazeDeg: 14,
+
+    // Smooth animated sky opening & ceiling height for canvas
+    animSkyOpen: 64,
+    animCeilingCm: 283,
+
+    // Pinned drawer anchor (screen coordinates)
+    pinnedX: 0,
+    pinnedY: 0,
+    cursorNormX: 0.5,
+    cursorNormY: 0.5
+  };
+
+  // =========================================================================
+  // DOM REFERENCES
+  // =========================================================================
+  const canvas = document.getElementById('mr-backdrop');
+  const ctx = canvas.getContext('2d');
+
+  const handAnchor = document.getElementById('handAnchor');
+  const watchMount = document.getElementById('watchMount');
+  const watchDial = document.getElementById('watchDial');
+  const whisperHint = document.getElementById('whisperHint');
+  const dialProgressRing = document.getElementById('dialProgressRing');
+  const dialProgressDot = document.getElementById('dialProgressDot');
+  const dialTimeEl = document.getElementById('dialTime');
+  const dialPercentEl = document.getElementById('dialPercent');
+  const dialStatusEl = document.getElementById('dialStatus');
+  const dialToggleSkyBtn = document.getElementById('dialToggleSkyBtn');
+  const dialToggleSkyLabel = document.getElementById('dialToggleSkyLabel');
+  const dialSettingsBtn = document.getElementById('dialSettingsBtn');
+
+  const drawerLayer = document.getElementById('drawerLayer');
+  const watchDrawer = document.getElementById('watchDrawer');
+  const drawerSubtitle = document.getElementById('drawerSubtitle');
+  const pinSpaceBtn = document.getElementById('pinSpaceBtn');
+  const pinSpaceLabel = document.getElementById('pinSpaceLabel');
+  const collapseDrawerBtn = document.getElementById('collapseDrawerBtn');
+
+  const skyPctReadout = document.getElementById('skyPctReadout');
+  const skySlider = document.getElementById('skySlider');
+  const ceilingSlider = document.getElementById('ceilingSlider');
+  const ceilingHeightReadout = document.getElementById('ceilingHeightReadout');
+  const roomLockDot = document.getElementById('roomLockDot');
+  const roomSpanText = document.getElementById('roomSpanText');
+  const refreshRoomBtn = document.getElementById('refreshRoomBtn');
+  const refreshRoomLabel = document.getElementById('refreshRoomLabel');
+
+  const gazeDegText = document.getElementById('gazeDegText');
+  const gazeStateText = document.getElementById('gazeStateText');
+  const gazeNeedle = document.getElementById('gazeNeedle');
+  const specCard = document.getElementById('specCard');
+  const specJointVal = document.getElementById('specJointVal');
+  const wristJointCallout = document.getElementById('wristJointCallout');
+
+  const pinTetherSvg = document.getElementById('pin-tether-svg');
+  const pinTetherLine = document.getElementById('pinTetherLine');
+  const pinTetherStart = document.getElementById('pinTetherStart');
+  const pinTetherEnd = document.getElementById('pinTetherEnd');
+
+  const followCursorBtn = document.getElementById('followCursorBtn');
+  const wbWristBtn = document.getElementById('wbWristBtn');
+  const wbWristLabel = document.getElementById('wbWristLabel');
+  const toggleSpecBtn = document.getElementById('toggleSpecBtn');
+  const restoreChromeBtn = document.getElementById('restoreChromeBtn');
+
+  // =========================================================================
+  // SUBTLE OPTIONAL WEB AUDIO (STONE SLIDE RESONANCE — ZERO DEPENDENCIES)
+  // =========================================================================
+  let audioCtx = null;
+  function playGentleStoneTick(freq = 390, duration = 0.14) {
+    if (!state.stoneSound) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.16, now + duration);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.032, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    } catch (_) {
+      // Safe no-op in headless or restricted audio contexts
+    }
+  }
+
+  // =========================================================================
+  // POSE & WRIST-GAZE ACTIVATION CONE ENGINE
+  // =========================================================================
+  function computePoseTargets() {
+    const isRight = state.wrist === 'right';
+    const sideSign = isRight ? 1 : -1;
+
+    if (state.followCursor) {
+      const nx = state.cursorNormX; // 0..1
+      const ny = state.cursorNormY; // 0..1
+      const clampedX = Math.max(0.22, Math.min(0.78, nx));
+      const clampedY = Math.max(0.36, Math.min(0.86, ny));
+
+      state.targetX = clampedX;
+      state.targetY = clampedY;
+      // Tilting cursor down or far outward increases wrist-to-HMD gaze angle
+      const downExcess = Math.max(0, (ny - 0.66) / 0.34);
+      const edgeExcess = Math.abs(nx - 0.5) * 1.35;
+      const gaze = Math.min(76, Math.round(10 + downExcess * 54 + edgeExcess * 24));
+      state.targetGazeDeg = gaze;
+      state.targetRotX = 8 + downExcess * 38;
+      state.targetRotY = (nx - 0.5) * -32 + sideSign * -6;
+      state.targetRotZ = sideSign * (7 + downExcess * 12);
+      state.targetScale = 1.0 - downExcess * 0.08;
+      return;
+    }
+
+    if (state.pose === 'check') {
+      state.targetX = isRight ? 0.56 : 0.44;
+      state.targetY = 0.68;
+      state.targetRotX = 10;
+      state.targetRotY = sideSign * -8;
+      state.targetRotZ = sideSign * 6;
+      state.targetScale = 1.0;
+      state.targetGazeDeg = 14;
+    } else if (state.pose === 'expanded') {
+      state.targetX = isRight ? 0.55 : 0.45;
+      state.targetY = 0.76;
+      state.targetRotX = 12;
+      state.targetRotY = sideSign * -6;
+      state.targetRotZ = sideSign * 4;
+      state.targetScale = 0.96;
+      state.targetGazeDeg = 18;
+    } else if (state.pose === 'lowered') {
+      state.targetX = isRight ? 0.63 : 0.37;
+      state.targetY = 0.85;
+      state.targetRotX = 48;
+      state.targetRotY = sideSign * -22;
+      state.targetRotZ = sideSign * 18;
+      state.targetScale = 0.92;
+      state.targetGazeDeg = 64;
+    }
+  }
+
+  // Gaze cone activation factor: 0..48 deg => 1.0, 48..58 deg => smooth fade, >58 deg => 0
+  function gazeActivationFactor(deg) {
+    if (deg <= 48) return 1.0;
+    if (deg >= 58) return 0.0;
+    const t = (deg - 48) / 10;
+    return 1 - (t * t * (3 - 2 * t));
+  }
+
+  // =========================================================================
+  // UI SYNCHRONIZATION
+  // =========================================================================
+  const RING_RADIUS = 86.5;
+  const RING_CENTER = 93;
+  const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS; // ~543.496
+
+  function moodLabel(mood) {
+    if (mood === 'nordic') return 'Nordic Aurora';
+    if (mood === 'christmas') return 'Christmas Starlight';
+    return 'Midnight Alpine';
+  }
+
+  function updateClock() {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    dialTimeEl.textContent = `${hh}:${mm}`;
+  }
+
+  function syncUI() {
+    // 1. Sky opening dial ring & labels
+    const pct = Math.round(state.skyOpen);
+    const frac = pct / 100;
+    const dashOffset = RING_CIRCUMFERENCE * (1 - frac);
+    dialProgressRing.style.strokeDasharray = RING_CIRCUMFERENCE.toFixed(2);
+    dialProgressRing.style.strokeDashoffset = dashOffset.toFixed(2);
+
+    // Position glowing tip dot on the SVG arc (remember SVG is rotated -90deg)
+    const angleRad = frac * Math.PI * 2;
+    const dotX = RING_CENTER + Math.cos(angleRad) * RING_RADIUS;
+    const dotY = RING_CENTER + Math.sin(angleRad) * RING_RADIUS;
+    dialProgressDot.setAttribute('cx', dotX.toFixed(2));
+    dialProgressDot.setAttribute('cy', dotY.toFixed(2));
+    dialProgressDot.style.opacity = pct > 1 ? '1' : '0';
+
+    dialPercentEl.textContent = `${pct}%`;
+    if (pct <= 2) {
+      dialStatusEl.textContent = 'Ceiling Closed';
+      dialToggleSkyLabel.textContent = 'Open';
+      dialToggleSkyBtn.classList.remove('is-active');
+    } else if (pct < 95) {
+      dialStatusEl.textContent = 'Sky Peeking';
+      dialToggleSkyLabel.textContent = 'Close';
+      dialToggleSkyBtn.classList.add('is-active');
+    } else {
+      dialStatusEl.textContent = 'Sky Open';
+      dialToggleSkyLabel.textContent = 'Close';
+      dialToggleSkyBtn.classList.add('is-active');
+    }
+
+    // Drawer sky opening controls
+    skyPctReadout.textContent = `${pct}%`;
+    skySlider.value = String(pct);
+    skySlider.style.setProperty('--slider-pct', `${pct}%`);
+
+    document.querySelectorAll('[data-sky-preset]').forEach((btn) => {
+      const target = Number(btn.getAttribute('data-sky-preset'));
+      const active = Math.abs(pct - target) <= 2;
+      btn.classList.toggle('is-active', active);
+    });
+
+    // Drawer subtitle
+    const openPhrase = pct <= 2 ? 'Ceiling Closed' : `${pct}% Open`;
+    drawerSubtitle.textContent = `${moodLabel(state.skyMood)} · ${openPhrase}`;
+
+    // 2. Sky Mood
+    document.querySelectorAll('[data-mood]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.getAttribute('data-mood') === state.skyMood);
+    });
+
+    // 3. Atmosphere toggles
+    document.querySelectorAll('[data-atmo]').forEach((btn) => {
+      const key = btn.getAttribute('data-atmo');
+      const on =
+        (key === 'constellations' && state.constellations) ||
+        (key === 'snowfall' && state.snowfall) ||
+        (key === 'sound' && state.stoneSound);
+      btn.classList.toggle('is-active', on);
+      btn.classList.toggle('is-muted', !on);
+    });
+
+    // 4. Ceiling Height
+    const meters = (state.ceilingHeightCm / 100).toFixed(2);
+    ceilingHeightReadout.textContent = `${meters} m`;
+    ceilingSlider.value = String(state.ceilingHeightCm);
+    const cPct = ((state.ceilingHeightCm - 210) / (360 - 210)) * 100;
+    ceilingSlider.style.setProperty('--slider-pct', `${cPct.toFixed(1)}%`);
+
+    // 5. Wrist side
+    const isRight = state.wrist === 'right';
+    handAnchor.classList.toggle('right-hand', isRight);
+    document.querySelectorAll('[data-wrist]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.getAttribute('data-wrist') === state.wrist);
+    });
+    wbWristLabel.textContent = isRight ? 'Right Wrist' : 'Left Wrist';
+    specJointVal.textContent = isRight
+      ? 'HandJoint.Index.WRIST (Right)'
+      : 'HandJoint.Index.WRIST (Left)';
+    wristJointCallout.style.left = isRight ? '94px' : '-94px';
+    wristJointCallout.style.top = '86px';
+
+    // 6. Drawer open & pin state
+    watchDrawer.classList.toggle('is-open', state.drawerOpen);
+    dialSettingsBtn.classList.toggle('is-active', state.drawerOpen);
+
+    pinSpaceBtn.classList.toggle('is-active', state.pinnedInSpace);
+    pinSpaceBtn.classList.toggle('is-muted', !state.pinnedInSpace);
+    pinSpaceLabel.textContent = state.pinnedInSpace ? 'Pinned' : 'Pin in Space';
+
+    // 7. Pose & Workbench states
+    document.querySelectorAll('[data-pose]').forEach((btn) => {
+      const p = btn.getAttribute('data-pose');
+      btn.classList.toggle('is-active', !state.followCursor && state.pose === p);
+    });
+
+    followCursorBtn.classList.toggle('is-active', state.followCursor);
+
+    document.querySelectorAll('[data-backdrop]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.getAttribute('data-backdrop') === state.backdrop);
+    });
+
+    toggleSpecBtn.classList.toggle('is-active', state.specVisible);
+    specCard.classList.toggle('visible', state.specVisible);
+    document.body.classList.toggle('spec-visible', state.specVisible);
+    document.body.classList.toggle('chrome-hidden', state.chromeHidden);
+
+    computePoseTargets();
+  }
+
+  // =========================================================================
+  // INTERACTIONS & EVENT BINDINGS
+  // =========================================================================
+  function setPose(poseName) {
+    state.followCursor = false;
+    state.pose = poseName;
+    if (poseName === 'expanded') {
+      state.drawerOpen = true;
+    } else if (poseName === 'check') {
+      state.drawerOpen = false;
+      state.pinnedInSpace = false;
+    } else if (poseName === 'lowered') {
+      if (!state.pinnedInSpace) {
+        state.drawerOpen = false;
+      }
+    }
+    syncUI();
+  }
+
+  function toggleDrawer(open) {
+    const next = typeof open === 'boolean' ? open : !state.drawerOpen;
+    state.drawerOpen = next;
+    if (next) {
+      if (!state.followCursor && state.pose !== 'expanded') {
+        state.pose = 'expanded';
+      }
+      playGentleStoneTick(440, 0.13);
+    } else {
+      state.pinnedInSpace = false;
+      if (!state.followCursor && state.pose === 'expanded') {
+        state.pose = 'check';
+      }
+      playGentleStoneTick(330, 0.11);
+    }
+    syncUI();
+  }
+
+  watchDial.addEventListener('click', (e) => {
+    if (e.target.closest('button')) return;
+    toggleDrawer();
+  });
+
+  watchDial.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggleDrawer();
+    }
+  });
+
+  dialSettingsBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleDrawer();
+  });
+
+  dialToggleSkyBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.skyOpen = state.skyOpen > 5 ? 0 : 100;
+    playGentleStoneTick(state.skyOpen > 5 ? 480 : 280, 0.16);
+    syncUI();
+  });
+
+  collapseDrawerBtn.addEventListener('click', () => toggleDrawer(false));
+
+  pinSpaceBtn.addEventListener('click', () => {
+    state.pinnedInSpace = !state.pinnedInSpace;
+    if (state.pinnedInSpace) {
+      const rect = watchDrawer.getBoundingClientRect();
+      state.pinnedX = rect.left + rect.width / 2;
+      state.pinnedY = rect.bottom;
+    }
+    playGentleStoneTick(state.pinnedInSpace ? 520 : 350, 0.12);
+    syncUI();
+  });
+
+  skySlider.addEventListener('input', () => {
+    state.skyOpen = Number(skySlider.value);
+    syncUI();
+  });
+
+  document.querySelectorAll('[data-sky-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.skyOpen = Number(btn.getAttribute('data-sky-preset'));
+      playGentleStoneTick(340 + state.skyOpen * 1.8, 0.14);
+      syncUI();
+    });
+  });
+
+  document.querySelectorAll('[data-mood]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.skyMood = btn.getAttribute('data-mood');
+      playGentleStoneTick(430, 0.13);
+      syncUI();
+    });
+  });
+
+  document.querySelectorAll('[data-atmo]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.getAttribute('data-atmo');
+      if (key === 'constellations') state.constellations = !state.constellations;
+      if (key === 'snowfall') state.snowfall = !state.snowfall;
+      if (key === 'sound') state.stoneSound = !state.stoneSound;
+      playGentleStoneTick(410, 0.11);
+      syncUI();
+    });
+  });
+
+  ceilingSlider.addEventListener('input', () => {
+    state.ceilingHeightCm = Number(ceilingSlider.value);
+    syncUI();
+  });
+
+  document.querySelectorAll('[data-wrist]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.wrist = btn.getAttribute('data-wrist');
+      playGentleStoneTick(390, 0.11);
+      syncUI();
+    });
+  });
+
+  wbWristBtn.addEventListener('click', () => {
+    state.wrist = state.wrist === 'left' ? 'right' : 'left';
+    playGentleStoneTick(390, 0.11);
+    syncUI();
+  });
+
+  refreshRoomBtn.addEventListener('click', () => {
+    if (state.roomRefreshing) return;
+    state.roomRefreshing = true;
+    roomLockDot.classList.add('scanning');
+    refreshRoomLabel.textContent = 'Scanning…';
+    playGentleStoneTick(460, 0.16);
+    setTimeout(() => {
+      state.roomRefreshing = false;
+      roomLockDot.classList.remove('scanning');
+      refreshRoomLabel.textContent = 'Refresh';
+      roomSpanText.textContent = `· ${state.roomWidth.toFixed(1)}×${state.roomDepth.toFixed(1)} m`;
+    }, 760);
+  });
+
+  document.querySelectorAll('[data-pose]').forEach((btn) => {
+    btn.addEventListener('click', () => setPose(btn.getAttribute('data-pose')));
+  });
+
+  followCursorBtn.addEventListener('click', () => {
+    state.followCursor = !state.followCursor;
+    syncUI();
+  });
+
+  document.querySelectorAll('[data-backdrop]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.backdrop = btn.getAttribute('data-backdrop');
+      syncUI();
+    });
+  });
+
+  toggleSpecBtn.addEventListener('click', () => {
+    state.specVisible = !state.specVisible;
+    syncUI();
+  });
+
+  restoreChromeBtn.addEventListener('click', () => {
+    state.chromeHidden = false;
+    syncUI();
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    state.cursorNormX = e.clientX / Math.max(1, window.innerWidth);
+    state.cursorNormY = e.clientY / Math.max(1, window.innerHeight);
+    if (state.followCursor) {
+      computePoseTargets();
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.key === 'h' || e.key === 'H') {
+      state.chromeHidden = !state.chromeHidden;
+      syncUI();
+    } else if (e.key === '1') {
+      setPose('check');
+    } else if (e.key === '2') {
+      setPose('expanded');
+    } else if (e.key === '3') {
+      setPose('lowered');
+    }
+  });
+
+  // =========================================================================
+  // PROCEDURAL MR LIVING ROOM + SLIDING WINTER SKY CANVAS RENDERER
+  // =========================================================================
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let vw = window.innerWidth;
+  let vh = window.innerHeight;
+
+  function resizeCanvas() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    vw = window.innerWidth;
+    vh = window.innerHeight;
+    canvas.width = Math.floor(vw * dpr);
+    canvas.height = Math.floor(vh * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // Deterministic pseudo-random stars & snowflakes
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const rand = mulberry32(20261224);
+  const stars = Array.from({ length: 190 }, () => ({
+    u: rand(),
+    v: rand(),
+    r: 0.55 + Math.pow(rand(), 2.2) * 2.1,
+    phase: rand() * Math.PI * 2,
+    twinkle: 0.7 + rand() * 1.8,
+    warm: rand() > 0.74
+  }));
+
+  const snowflakes = Array.from({ length: 95 }, () => ({
+    x: rand(),
+    y: rand(),
+    r: 1.15 + rand() * 2.85,
+    speedY: 0.015 + rand() * 0.028,
+    driftAmp: 0.011 + rand() * 0.022,
+    driftFreq: 0.30 + rand() * 0.38,
+    phase: rand() * Math.PI * 2,
+    alpha: 0.38 + rand() * 0.54
+  }));
+
+  // Clean winter constellations in normalized skylight coordinates (u: 0..1, v: 0..1)
+  const constellations = [
+    // Orion-inspired winter figure
+    {
+      pts: [[0.22, 0.24], [0.29, 0.27], [0.25, 0.46], [0.27, 0.48], [0.29, 0.50], [0.23, 0.72], [0.32, 0.70]],
+      edges: [[0, 2], [1, 4], [2, 3], [3, 4], [2, 5], [4, 6], [0, 1], [5, 6]]
+    },
+    // Cassiopeia W
+    {
+      pts: [[0.56, 0.28], [0.61, 0.44], [0.66, 0.33], [0.71, 0.48], [0.77, 0.30]],
+      edges: [[0, 1], [1, 2], [2, 3], [3, 4]]
+    },
+    // Cygnus / Northern Cross
+    {
+      pts: [[0.43, 0.20], [0.45, 0.42], [0.47, 0.66], [0.37, 0.39], [0.53, 0.45]],
+      edges: [[0, 1], [1, 2], [3, 1], [1, 4]]
+    }
+  ];
+
+  const backdropPalettes = {
+    winter: {
+      wallTop: '#293346',
+      wallMid: '#374257',
+      wallBot: '#212734',
+      sideWallL: '#2D374B',
+      sideWallR: '#252E3F',
+      ceilingPanel: '#3B4456',
+      ceilingPanelEdge: '#525E74',
+      molding: '#4A556A',
+      floorTop: '#2B2420',
+      floorBot: '#1B1614',
+      windowGlow: 'rgba(255, 206, 144, 0.28)',
+      lampWarm: 'rgba(255, 198, 128, 0.34)',
+      sofaColor: '#3A4252',
+      rugColor: '#48403A'
+    },
+    cozy: {
+      wallTop: '#4A362B',
+      wallMid: '#6E5240',
+      wallBot: '#463226',
+      sideWallL: '#5E4637',
+      sideWallR: '#4E392C',
+      ceilingPanel: '#6B5546',
+      ceilingPanelEdge: '#B8977D',
+      molding: '#8A6F5B',
+      floorTop: '#593E2B',
+      floorBot: '#332217',
+      floorPlank: 'rgba(32, 18, 10, 0.24)',
+      windowFrame: '#4C3628',
+      windowNightTop: '#16243D',
+      windowNightBot: '#293954',
+      windowGlow: 'rgba(255, 200, 128, 0.44)',
+      windowFloorLight: 'rgba(255, 198, 126, 0.16)',
+      lampWarm: 'rgba(255, 188, 96, 0.68)',
+      lampWarmMid: 'rgba(255, 156, 76, 0.28)',
+      lampShadeTop: '#FFF1D4',
+      lampShadeBot: '#F5C47C',
+      lampStand: '#8C6B4D',
+      sofaBase: '#6B5647',
+      sofaColor: '#866D5B',
+      sofaHighlight: '#9D8370',
+      pillowA: '#B85D43',
+      pillowB: '#E2D0B8',
+      pillowC: '#4D6A56',
+      throwColor: '#C9A27A',
+      tableTop: '#6A4932',
+      tableLeg: '#473021',
+      rugColor: '#A9917A',
+      rugBorder: '#856D58',
+      cozySeamGlow: 'rgba(255, 196, 124, 0.24)'
+    },
+    daylight: {
+      wallTop: '#DCE3EC',
+      wallMid: '#EAEEF3',
+      wallBot: '#CFD7E2',
+      sideWallL: '#E4E9F0',
+      sideWallR: '#D4DCE7',
+      ceilingPanel: '#F2F5F9',
+      ceilingPanelEdge: '#FFFFFF',
+      molding: '#DCE3EE',
+      floorTop: '#CFC0AC',
+      floorBot: '#B4A18A',
+      windowGlow: 'rgba(255, 252, 244, 0.72)',
+      lampWarm: 'rgba(255, 247, 232, 0.40)',
+      sofaColor: '#C9D0D8',
+      rugColor: '#DDD6CC'
+    }
+  };
+
+  function drawSkyDome(rx, ry, rw, rh, t, openFrac) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(rx, ry, rw, rh);
+    ctx.clip();
+
+    // Base night-sky gradient per Sky Mood
+    const skyGrad = ctx.createLinearGradient(rx, ry, rx, ry + rh);
+    if (state.skyMood === 'nordic') {
+      skyGrad.addColorStop(0, '#071426');
+      skyGrad.addColorStop(0.52, '#0C253D');
+      skyGrad.addColorStop(1, '#123850');
+    } else if (state.skyMood === 'christmas') {
+      skyGrad.addColorStop(0, '#0C1229');
+      skyGrad.addColorStop(0.55, '#1A2346');
+      skyGrad.addColorStop(1, '#2C2744');
+    } else {
+      skyGrad.addColorStop(0, '#040713');
+      skyGrad.addColorStop(0.58, '#091229');
+      skyGrad.addColorStop(1, '#101C3B');
+    }
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(rx, ry, rw, rh);
+
+    // Flowing Aurora ribbons (Nordic & Christmas) or Milky Way band (Midnight)
+    if (state.skyMood === 'nordic' || state.skyMood === 'christmas') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const ribbons = state.skyMood === 'nordic'
+        ? [
+            { c1: 'rgba(66, 238, 198, 0.44)', c2: 'rgba(56, 152, 255, 0.24)', yBase: 0.42, amp: 24, speed: 0.35 },
+            { c1: 'rgba(92, 224, 255, 0.30)', c2: 'rgba(116, 118, 255, 0.16)', yBase: 0.62, amp: 18, speed: -0.26 }
+          ]
+        : [
+            { c1: 'rgba(255, 206, 118, 0.38)', c2: 'rgba(235, 112, 138, 0.22)', yBase: 0.44, amp: 20, speed: 0.30 },
+            { c1: 'rgba(116, 214, 255, 0.26)', c2: 'rgba(255, 186, 98, 0.18)', yBase: 0.66, amp: 16, speed: -0.22 }
+          ];
+
+      for (const rib of ribbons) {
+        const g = ctx.createLinearGradient(rx, ry + rh * (rib.yBase - 0.35), rx, ry + rh * (rib.yBase + 0.35));
+        g.addColorStop(0, 'rgba(0,0,0,0)');
+        g.addColorStop(0.45, rib.c1);
+        g.addColorStop(0.75, rib.c2);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        const steps = 28;
+        for (let i = 0; i <= steps; i++) {
+          const u = i / steps;
+          const x = rx + u * rw;
+          const wave = Math.sin(u * 5.2 + t * rib.speed) * rib.amp + Math.cos(u * 3.1 - t * rib.speed * 0.7) * (rib.amp * 0.45);
+          const y = ry + rh * rib.yBase + wave - rh * 0.24;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        for (let i = steps; i >= 0; i--) {
+          const u = i / steps;
+          const x = rx + u * rw;
+          const wave = Math.sin(u * 5.2 + t * rib.speed) * rib.amp + Math.cos(u * 3.1 - t * rib.speed * 0.7) * (rib.amp * 0.45);
+          const y = ry + rh * rib.yBase + wave + rh * 0.22;
+          ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    } else {
+      // Soft diagonal Milky Way dust lane
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const mw = ctx.createLinearGradient(rx + rw * 0.1, ry, rx + rw * 0.9, ry + rh);
+      mw.addColorStop(0, 'rgba(130, 165, 255, 0)');
+      mw.addColorStop(0.48, 'rgba(168, 198, 255, 0.22)');
+      mw.addColorStop(0.56, 'rgba(218, 232, 255, 0.26)');
+      mw.addColorStop(1, 'rgba(130, 165, 255, 0)');
+      ctx.fillStyle = mw;
+      ctx.fillRect(rx, ry, rw, rh);
+      ctx.restore();
+    }
+
+    // Crisp twinkling stars
+    for (const s of stars) {
+      const sx = rx + s.u * rw;
+      const sy = ry + s.v * rh;
+      const tw = 0.58 + 0.42 * Math.sin(t * s.twinkle + s.phase);
+      ctx.fillStyle = s.warm
+        ? `rgba(255, 238, 206, ${(0.92 * tw).toFixed(2)})`
+        : `rgba(226, 240, 255, ${(0.95 * tw).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Optional constellations overlay
+    if (state.constellations && openFrac > 0.08) {
+      const cAlpha = Math.min(1, (openFrac - 0.08) / 0.35);
+      ctx.save();
+      ctx.strokeStyle = `rgba(182, 224, 255, ${(0.38 * cAlpha).toFixed(2)})`;
+      ctx.lineWidth = 1.05;
+      for (const c of constellations) {
+        ctx.beginPath();
+        for (const [a, b] of c.edges) {
+          const pa = c.pts[a];
+          const pb = c.pts[b];
+          ctx.moveTo(rx + pa[0] * rw, ry + pa[1] * rh);
+          ctx.lineTo(rx + pb[0] * rw, ry + pb[1] * rh);
+        }
+        ctx.stroke();
+
+        for (const [u, v] of c.pts) {
+          const px = rx + u * rw;
+          const py = ry + v * rh;
+          ctx.fillStyle = `rgba(244, 250, 255, ${(0.95 * cAlpha).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(px, py, 2.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function renderMRBackdrop(t, dt) {
+    const pal = backdropPalettes[state.backdrop];
+    const openFrac = state.animSkyOpen / 100;
+
+    // Ceiling height (210..360 cm) visibly adjusts room ceiling perspective line
+    const heightNorm = (state.animCeilingCm - 210) / 150; // 0..1
+    const ceilBackY = vh * (0.37 - heightNorm * 0.09);    // higher ceiling -> higher back seam
+    const floorBackY = vh * 0.78;
+    const backLeftX = vw * 0.14;
+    const backRightX = vw * 0.86;
+
+    // 1. Back wall
+    const wallGrad = ctx.createLinearGradient(0, ceilBackY, 0, floorBackY);
+    wallGrad.addColorStop(0, pal.wallTop);
+    wallGrad.addColorStop(0.5, pal.wallMid);
+    wallGrad.addColorStop(1, pal.wallBot);
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(0, 0, vw, vh);
+
+    // 2. Left & Right perspective side walls
+    ctx.fillStyle = pal.sideWallL;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(backLeftX, ceilBackY);
+    ctx.lineTo(backLeftX, floorBackY);
+    ctx.lineTo(0, vh);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = pal.sideWallR;
+    ctx.beginPath();
+    ctx.moveTo(vw, 0);
+    ctx.lineTo(backRightX, ceilBackY);
+    ctx.lineTo(backRightX, floorBackY);
+    ctx.lineTo(vw, vh);
+    ctx.closePath();
+    ctx.fill();
+
+    // 3. Floor plane
+    const floorGrad = ctx.createLinearGradient(0, floorBackY, 0, vh);
+    floorGrad.addColorStop(0, pal.floorTop);
+    floorGrad.addColorStop(1, pal.floorBot);
+    ctx.fillStyle = floorGrad;
+    ctx.beginPath();
+    ctx.moveTo(backLeftX, floorBackY);
+    ctx.lineTo(backRightX, floorBackY);
+    ctx.lineTo(vw, vh);
+    ctx.lineTo(0, vh);
+    ctx.closePath();
+    ctx.fill();
+
+    // Perspective oak floorboard seams in Cozy Evening mode
+    const isCozy = state.backdrop === 'cozy';
+    if (isCozy) {
+      ctx.save();
+      ctx.strokeStyle = pal.floorPlank;
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 10; i++) {
+        const u = i / 10;
+        const xTop = backLeftX + (backRightX - backLeftX) * u;
+        const xBot = vw * (u * 1.24 - 0.12);
+        ctx.beginPath();
+        ctx.moveTo(xTop, floorBackY);
+        ctx.lineTo(xBot, vh);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Soft minimalist living room architectural cues (window light, sofa, cozy cushions, floor lamp, coffee table)
+    // Tall sunlit/evening window on left wall
+    ctx.save();
+    if (isCozy) {
+      // Warm evening window frame + snowy twilight pane + warm amber sill spill
+      ctx.beginPath();
+      ctx.moveTo(vw * 0.025, vh * 0.27);
+      ctx.lineTo(vw * 0.12, vh * 0.345);
+      ctx.lineTo(vw * 0.12, vh * 0.725);
+      ctx.lineTo(vw * 0.025, vh * 0.79);
+      ctx.closePath();
+      ctx.fillStyle = pal.windowFrame;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(vw * 0.032, vh * 0.285);
+      ctx.lineTo(vw * 0.112, vh * 0.354);
+      ctx.lineTo(vw * 0.112, vh * 0.712);
+      ctx.lineTo(vw * 0.032, vh * 0.774);
+      ctx.closePath();
+      const winGrad = ctx.createLinearGradient(0, vh * 0.28, 0, vh * 0.77);
+      winGrad.addColorStop(0, pal.windowNightTop);
+      winGrad.addColorStop(0.55, pal.windowNightBot);
+      winGrad.addColorStop(1, 'rgba(255, 188, 114, 0.56)');
+      ctx.fillStyle = winGrad;
+      ctx.fill();
+
+      // Mullions
+      ctx.strokeStyle = pal.windowFrame;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(vw * 0.072, vh * 0.32);
+      ctx.lineTo(vw * 0.072, vh * 0.742);
+      ctx.moveTo(vw * 0.032, vh * 0.525);
+      ctx.lineTo(vw * 0.112, vh * 0.535);
+      ctx.stroke();
+
+      // Warm amber glow spilling onto left wall & oak floor
+      const winSpill = ctx.createRadialGradient(
+        vw * 0.08, vh * 0.62, 10,
+        vw * 0.08, vh * 0.62, vw * 0.22
+      );
+      winSpill.addColorStop(0, pal.windowGlow);
+      winSpill.addColorStop(1, 'rgba(255, 196, 124, 0)');
+      ctx.fillStyle = winSpill;
+      ctx.fillRect(0, vh * 0.24, vw * 0.32, vh * 0.72);
+    } else {
+      ctx.fillStyle = pal.windowGlow;
+      ctx.beginPath();
+      ctx.moveTo(vw * 0.03, vh * 0.28);
+      ctx.lineTo(vw * 0.115, vh * 0.35);
+      ctx.lineTo(vw * 0.115, vh * 0.72);
+      ctx.lineTo(vw * 0.03, vh * 0.78);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Warm baseboard & subtle wall wainscoting shadow
+    ctx.fillStyle = isCozy ? 'rgba(34, 21, 14, 0.42)' : 'rgba(12, 16, 26, 0.22)';
+    ctx.fillRect(backLeftX, floorBackY - 7, backRightX - backLeftX, 7);
+
+    // Rich warm honey-amber floor lamp pool on back right wall
+    const lampX = vw * 0.77;
+    const lampShadeY = floorBackY - vh * 0.23;
+    const lampGrad = ctx.createRadialGradient(
+      lampX, lampShadeY + vh * 0.02, 14,
+      lampX, lampShadeY + vh * 0.05, vw * (isCozy ? 0.34 : 0.24)
+    );
+    lampGrad.addColorStop(0, pal.lampWarm);
+    if (isCozy) {
+      lampGrad.addColorStop(0.42, pal.lampWarmMid);
+    }
+    lampGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = lampGrad;
+    ctx.fillRect(vw * 0.36, ceilBackY - 12, vw * 0.58, floorBackY - ceilBackY + vh * 0.16);
+
+    // Subtle secondary warm ambient hearth glow across lower back wall in Cozy Evening
+    if (isCozy) {
+      const cozyWallGlow = ctx.createRadialGradient(
+        vw * 0.48, floorBackY - vh * 0.04, 16,
+        vw * 0.48, floorBackY - vh * 0.04, vw * 0.36
+      );
+      cozyWallGlow.addColorStop(0, 'rgba(255, 184, 102, 0.22)');
+      cozyWallGlow.addColorStop(0.55, 'rgba(232, 148, 84, 0.09)');
+      cozyWallGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = cozyWallGlow;
+      ctx.fillRect(backLeftX, ceilBackY, backRightX - backLeftX, floorBackY - ceilBackY + vh * 0.14);
+    }
+
+    // Scandinavian floor lamp silhouette (Cozy Evening)
+    if (isCozy) {
+      ctx.save();
+      // Floor base & brass stand
+      ctx.fillStyle = pal.lampStand;
+      ctx.beginPath();
+      ctx.ellipse(lampX, floorBackY + 4, 18, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = pal.lampStand;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(lampX, floorBackY + 3);
+      ctx.lineTo(lampX, lampShadeY + 26);
+      ctx.stroke();
+
+      // Glowing linen lamp shade
+      const shadeGrad = ctx.createLinearGradient(lampX, lampShadeY - 18, lampX, lampShadeY + 28);
+      shadeGrad.addColorStop(0, pal.lampShadeTop);
+      shadeGrad.addColorStop(1, pal.lampShadeBot);
+      ctx.fillStyle = shadeGrad;
+      ctx.beginPath();
+      ctx.moveTo(lampX - 20, lampShadeY - 16);
+      ctx.lineTo(lampX + 20, lampShadeY - 16);
+      ctx.lineTo(lampX + 30, lampShadeY + 26);
+      ctx.lineTo(lampX - 30, lampShadeY + 26);
+      ctx.closePath();
+      ctx.fill();
+
+      // Warm underside bulb bloom
+      const bulbGlow = ctx.createRadialGradient(lampX, lampShadeY + 26, 2, lampX, lampShadeY + 26, 36);
+      bulbGlow.addColorStop(0, 'rgba(255, 240, 196, 0.85)');
+      bulbGlow.addColorStop(1, 'rgba(255, 190, 106, 0)');
+      ctx.fillStyle = bulbGlow;
+      ctx.beginPath();
+      ctx.arc(lampX, lampShadeY + 26, 36, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Subtle warm Scandinavian sofa on back wall for room scale
+    const sofaX = vw * 0.24;
+    const sofaW = vw * 0.44;
+    const sofaH = vh * 0.125;
+    const sofaY = floorBackY - sofaH + vh * 0.015;
+    if (isCozy) {
+      ctx.save();
+      // Soft contact shadow under sofa
+      ctx.fillStyle = 'rgba(26, 15, 9, 0.40)';
+      ctx.beginPath();
+      ctx.ellipse(sofaX + sofaW * 0.5, floorBackY + 4, sofaW * 0.52, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sofa backrest
+      ctx.fillStyle = pal.sofaBase;
+      ctx.beginPath();
+      ctx.roundRect(sofaX + 12, sofaY - vh * 0.025, sofaW - 24, sofaH * 0.72, 16);
+      ctx.fill();
+
+      // Sofa main seat frame
+      ctx.fillStyle = pal.sofaColor;
+      ctx.beginPath();
+      ctx.roundRect(sofaX, sofaY + sofaH * 0.25, sofaW, sofaH * 0.68, 14);
+      ctx.fill();
+
+      // Soft rounded armrests
+      ctx.fillStyle = pal.sofaHighlight;
+      ctx.beginPath();
+      ctx.roundRect(sofaX - 6, sofaY + sofaH * 0.14, sofaW * 0.09, sofaH * 0.76, 12);
+      ctx.roundRect(sofaX + sofaW - sofaW * 0.09 + 6, sofaY + sofaH * 0.14, sofaW * 0.09, sofaH * 0.76, 12);
+      ctx.fill();
+
+      // Cushion seam lines
+      ctx.strokeStyle = 'rgba(54, 38, 28, 0.28)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(sofaX + sofaW * 0.35, sofaY + sofaH * 0.28);
+      ctx.lineTo(sofaX + sofaW * 0.35, sofaY + sofaH * 0.90);
+      ctx.moveTo(sofaX + sofaW * 0.65, sofaY + sofaH * 0.28);
+      ctx.lineTo(sofaX + sofaW * 0.65, sofaY + sofaH * 0.90);
+      ctx.stroke();
+
+      // Warm holiday throw cushions (terracotta, cream knit, pine-sage)
+      const drawPillow = (px, py, pw, ph, rot, col) => {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(rot);
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.roundRect(-pw / 2, -ph / 2, pw, ph, 8);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 240, 214, 0.14)';
+        ctx.beginPath();
+        ctx.roundRect(-pw / 2 + 2, -ph / 2 + 2, pw - 4, ph * 0.42, 6);
+        ctx.fill();
+        ctx.restore();
+      };
+      drawPillow(sofaX + sofaW * 0.16, sofaY + sofaH * 0.34, 38, 34, -0.10, pal.pillowA);
+      drawPillow(sofaX + sofaW * 0.23, sofaY + sofaH * 0.38, 34, 30, 0.08, pal.pillowB);
+      drawPillow(sofaX + sofaW * 0.81, sofaY + sofaH * 0.34, 38, 34, 0.10, pal.pillowC);
+
+      // Soft draped knit throw blanket on left armrest
+      ctx.fillStyle = pal.throwColor;
+      ctx.beginPath();
+      ctx.roundRect(sofaX - 4, sofaY + sofaH * 0.16, sofaW * 0.11, sofaH * 0.64, 10);
+      ctx.fill();
+      ctx.restore();
+    } else {
+      ctx.fillStyle = pal.sofaColor;
+      ctx.beginPath();
+      ctx.roundRect(vw * 0.25, floorBackY - vh * 0.09, vw * 0.42, vh * 0.11, 14);
+      ctx.fill();
+    }
+
+    // Plush Scandinavian rug on floor
+    ctx.save();
+    ctx.fillStyle = pal.rugColor;
+    ctx.globalAlpha = isCozy ? 0.72 : 0.55;
+    ctx.beginPath();
+    ctx.moveTo(vw * 0.21, floorBackY + vh * 0.025);
+    ctx.lineTo(vw * 0.79, floorBackY + vh * 0.025);
+    ctx.lineTo(vw * 0.90, vh * 0.96);
+    ctx.lineTo(vw * 0.10, vh * 0.96);
+    ctx.closePath();
+    ctx.fill();
+    if (isCozy) {
+      ctx.strokeStyle = pal.rugBorder;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.55;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Low warm-oak coffee table with gentle flickering candlelight accent (Cozy Evening)
+    if (isCozy) {
+      ctx.save();
+      const tblX = vw * 0.50;
+      const tblY = floorBackY + vh * 0.078;
+      const tblW = vw * 0.24;
+      const tblH = vh * 0.022;
+
+      // Soft shadow beneath table
+      ctx.fillStyle = 'rgba(22, 12, 6, 0.36)';
+      ctx.beginPath();
+      ctx.ellipse(tblX, tblY + tblH + 14, tblW * 0.48, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Oak legs
+      ctx.strokeStyle = pal.tableLeg;
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(tblX - tblW * 0.36, tblY + tblH * 0.6);
+      ctx.lineTo(tblX - tblW * 0.40, tblY + tblH + 13);
+      ctx.moveTo(tblX + tblW * 0.36, tblY + tblH * 0.6);
+      ctx.lineTo(tblX + tblW * 0.40, tblY + tblH + 13);
+      ctx.stroke();
+
+      // Warm oak tabletop
+      ctx.fillStyle = pal.tableTop;
+      ctx.beginPath();
+      ctx.roundRect(tblX - tblW * 0.5, tblY, tblW, tblH, 7);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 214, 152, 0.18)';
+      ctx.beginPath();
+      ctx.roundRect(tblX - tblW * 0.49, tblY + 1, tblW * 0.98, tblH * 0.42, 5);
+      ctx.fill();
+
+      // Two flickering warm cream pillar candles on right side of coffee table
+      const flickerA = 0.88 + 0.12 * Math.sin(t * 5.2 + 0.4) * Math.cos(t * 3.1);
+      const flickerB = 0.90 + 0.10 * Math.sin(t * 4.4 + 2.1);
+      const c1x = tblX + tblW * 0.22;
+      const c1y = tblY - 1;
+      const c2x = c1x + 15;
+      const c2y = tblY + 1;
+
+      // Candlelight halo pool
+      const candleHalo = ctx.createRadialGradient(c1x + 6, c1y - 18, 2, c1x + 6, c1y - 14, 78);
+      candleHalo.addColorStop(0, `rgba(255, 208, 122, ${(0.52 * flickerA).toFixed(3)})`);
+      candleHalo.addColorStop(0.45, `rgba(255, 168, 86, ${(0.20 * flickerA).toFixed(3)})`);
+      candleHalo.addColorStop(1, 'rgba(255, 160, 72, 0)');
+      ctx.fillStyle = candleHalo;
+      ctx.beginPath();
+      ctx.arc(c1x + 6, c1y - 14, 78, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tall pillar candle
+      ctx.fillStyle = '#F7E7CF';
+      ctx.beginPath();
+      ctx.roundRect(c1x - 5, c1y - 22, 10, 22, 2.5);
+      ctx.fill();
+      // Short pillar candle
+      ctx.fillStyle = '#EFE0C6';
+      ctx.beginPath();
+      ctx.roundRect(c2x - 4.2, c2y - 14, 8.4, 14, 2);
+      ctx.fill();
+
+      // Gentle teardrop candle flames
+      const drawFlame = (fx, fy, scale) => {
+        ctx.fillStyle = 'rgba(255, 178, 72, 0.92)';
+        ctx.beginPath();
+        ctx.ellipse(fx, fy - 4.5 * scale, 2.8 * scale, 5.2 * scale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#FFF9E2';
+        ctx.beginPath();
+        ctx.ellipse(fx, fy - 3.6 * scale, 1.3 * scale, 2.6 * scale, 0, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      drawFlame(c1x, c1y - 22, flickerA);
+      drawFlame(c2x, c2y - 14, flickerB * 0.86);
+      ctx.restore();
+    }
+
+    // 4. CEILING TRAPEZOID + SLIDING WINTER SKY APERTURE
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(vw, 0);
+    ctx.lineTo(backRightX, ceilBackY);
+    ctx.lineTo(backLeftX, ceilBackY);
+    ctx.closePath();
+    ctx.clip();
+
+    // Draw the full winter sky dome behind the sliding ceiling panels
+    drawSkyDome(0, 0, vw, ceilBackY + 4, t, openFrac);
+
+    // Twin sliding ceiling panels parting horizontally from the center seam
+    const maxSlide = vw * 0.44;
+    const gapHalf = maxSlide * openFrac;
+    const centerX = vw * 0.5;
+
+    // Left sliding ceiling panel
+    const leftEdgeX = centerX - gapHalf;
+    const panelGradL = ctx.createLinearGradient(0, 0, 0, ceilBackY);
+    panelGradL.addColorStop(0, pal.ceilingPanel);
+    panelGradL.addColorStop(1, pal.molding);
+    ctx.fillStyle = panelGradL;
+    ctx.fillRect(0, 0, Math.max(0, leftEdgeX), ceilBackY + 4);
+
+    // Right sliding ceiling panel
+    const rightEdgeX = centerX + gapHalf;
+    ctx.fillStyle = panelGradL;
+    ctx.fillRect(rightEdgeX, 0, Math.max(0, vw - rightEdgeX), ceilBackY + 4);
+
+    // Subtle stone-edge specular bevel along the sliding seams
+    const seamGlowAlpha = openFrac < 0.04 ? 0.35 : 0.65;
+    ctx.fillStyle = `rgba(210, 232, 255, ${seamGlowAlpha})`;
+    ctx.fillRect(leftEdgeX - 2.5, 0, 2.5, ceilBackY + 4);
+    ctx.fillRect(rightEdgeX, 0, 2.5, ceilBackY + 4);
+
+    // Soft architectural skylight perimeter frame
+    ctx.strokeStyle = pal.ceilingPanelEdge;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(backLeftX, ceilBackY - 1);
+    ctx.lineTo(backRightX, ceilBackY - 1);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Subtle warm evening-room golden rim wash along the ceiling-to-wall seam (Cozy Evening)
+    if (isCozy && openFrac > 0.03) {
+      ctx.save();
+      const rimGrad = ctx.createLinearGradient(0, ceilBackY - 12, 0, ceilBackY + vh * 0.08);
+      rimGrad.addColorStop(0, 'rgba(255, 200, 128, 0)');
+      rimGrad.addColorStop(0.28, `rgba(255, 198, 126, ${(0.24 * openFrac).toFixed(3)})`);
+      rimGrad.addColorStop(1, 'rgba(255, 198, 126, 0)');
+      ctx.fillStyle = rimGrad;
+      ctx.fillRect(backLeftX, ceilBackY - 12, backRightX - backLeftX, vh * 0.09 + 12);
+      ctx.restore();
+    }
+
+    // 5. Soft starlight / aurora shaft spilling down into the room when sky is open
+    if (openFrac > 0.03) {
+      ctx.save();
+      ctx.globalCompositeOperation = state.backdrop === 'daylight' ? 'soft-light' : 'screen';
+      const shaftAlpha = (state.backdrop === 'daylight' ? 0.24 : isCozy ? 0.13 : 0.20) * openFrac;
+      const shaftGrad = ctx.createRadialGradient(
+        centerX, ceilBackY + vh * 0.02, Math.max(24, gapHalf * 0.25),
+        centerX, ceilBackY + vh * 0.16, Math.max(vw * 0.26, gapHalf * 1.45)
+      );
+      if (state.skyMood === 'christmas') {
+        shaftGrad.addColorStop(0, `rgba(255, 224, 166, ${shaftAlpha.toFixed(3)})`);
+        shaftGrad.addColorStop(0.55, `rgba(255, 214, 152, ${(shaftAlpha * 0.42).toFixed(3)})`);
+        shaftGrad.addColorStop(1, 'rgba(255, 224, 166, 0)');
+      } else {
+        shaftGrad.addColorStop(0, `rgba(130, 216, 255, ${shaftAlpha.toFixed(3)})`);
+        shaftGrad.addColorStop(0.55, `rgba(120, 206, 250, ${(shaftAlpha * 0.38).toFixed(3)})`);
+        shaftGrad.addColorStop(1, 'rgba(120, 212, 255, 0)');
+      }
+      ctx.fillStyle = shaftGrad;
+      ctx.fillRect(0, ceilBackY, vw, floorBackY - ceilBackY + vh * 0.16);
+      ctx.restore();
+    }
+
+    // 6. Slow, peaceful snowflakes drifting lazily from the open skylight into the room
+    if (state.snowfall && openFrac > 0.05) {
+      const snowIntensity = Math.min(1, openFrac * 1.2);
+      ctx.save();
+      for (const f of snowflakes) {
+        f.y += f.speedY * dt;
+        if (f.y > 1.05) {
+          f.y = -0.05;
+          f.x = 0.5 + (Math.random() - 0.5) * Math.max(0.24, openFrac * 0.92);
+        }
+        const sway =
+          Math.sin(t * f.driftFreq + f.phase) * f.driftAmp +
+          Math.cos(t * f.driftFreq * 0.55 + f.phase * 1.7) * f.driftAmp * 0.35;
+        const fx = (f.x + sway) * vw;
+        const fy = f.y * vh;
+        const alpha = f.alpha * snowIntensity * (state.backdrop === 'daylight' ? 0.72 : 0.90);
+        if (f.r > 2.2) {
+          ctx.fillStyle = isCozy
+            ? `rgba(255, 246, 232, ${(alpha * 0.24).toFixed(2)})`
+            : `rgba(220, 238, 255, ${(alpha * 0.22).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(fx, fy, f.r * 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = state.backdrop === 'daylight'
+          ? `rgba(255, 255, 255, ${alpha.toFixed(2)})`
+          : isCozy
+            ? `rgba(255, 250, 242, ${alpha.toFixed(2)})`
+            : `rgba(236, 246, 255, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, f.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Subtle room-capture wireframe shimmer pulse when user taps Refresh
+    if (state.roomRefreshing) {
+      ctx.save();
+      const pulse = 0.35 + 0.35 * Math.sin(t * 14);
+      ctx.strokeStyle = `rgba(51, 119, 255, ${pulse.toFixed(2)})`;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([8, 6]);
+      ctx.strokeRect(backLeftX, ceilBackY, backRightX - backLeftX, floorBackY - ceilBackY);
+      ctx.restore();
+    }
+  }
+
+  // =========================================================================
+  // MAIN ANIMATION LOOP (SPRING HAND FOLLOW + GAZE CONE + DRAWER TRACKING)
+  // =========================================================================
+  let lastTime = performance.now();
+
+  function tick(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    const t = now / 1000;
+
+    // Smooth spring-like exponential smoothing
+    const ease = 1 - Math.exp(-dt * 9.5);
+    state.currX += (state.targetX - state.currX) * ease;
+    state.currY += (state.targetY - state.currY) * ease;
+    state.currRotX += (state.targetRotX - state.currRotX) * ease;
+    state.currRotY += (state.targetRotY - state.currRotY) * ease;
+    state.currRotZ += (state.targetRotZ - state.currRotZ) * ease;
+    state.currScale += (state.targetScale - state.currScale) * ease;
+    state.currGazeDeg += (state.targetGazeDeg - state.currGazeDeg) * ease;
+
+    state.animSkyOpen += (state.skyOpen - state.animSkyOpen) * (1 - Math.exp(-dt * 7.5));
+    state.animCeilingCm += (state.ceilingHeightCm - state.animCeilingCm) * (1 - Math.exp(-dt * 8.0));
+
+    // Render live MR living room + winter sky backdrop
+    renderMRBackdrop(t, dt);
+
+    // Gentle living micro-breathing float on the hand
+    const breathY = Math.sin(t * 1.65) * 2.8;
+    const breathRot = Math.cos(t * 1.2) * 0.55;
+
+    const anchorPxX = state.currX * vw;
+    const anchorPxY = state.currY * vh + breathY;
+
+    handAnchor.style.left = `${anchorPxX.toFixed(1)}px`;
+    handAnchor.style.top = `${anchorPxY.toFixed(1)}px`;
+    handAnchor.style.transform =
+      `scale(${state.currScale.toFixed(3)}) ` +
+      `rotateX(${state.currRotX.toFixed(2)}deg) ` +
+      `rotateY(${state.currRotY.toFixed(2)}deg) ` +
+      `rotateZ(${(state.currRotZ + breathRot).toFixed(2)}deg)`;
+
+    // Wrist-Gaze Activation Cone calculation
+    const deg = state.currGazeDeg;
+    const act = gazeActivationFactor(deg);
+
+    // Watch dial offset (+4.5 cm dorsal/radial above wrist joint)
+    const isRight = state.wrist === 'right';
+    const dialOffX = isRight ? 12 : -12;
+    const dialOffY = -14;
+
+    watchMount.style.transform =
+      `translate3d(${dialOffX}px, ${dialOffY}px, 34px) ` +
+      `rotateX(${(-state.currRotX * 0.42).toFixed(2)}deg) ` +
+      `rotateY(${(-state.currRotY * 0.38).toFixed(2)}deg)`;
+
+    // Smooth fade + scale of compact watch dial with gaze cone
+    const dialOpacity = act;
+    const dialScale = 0.78 + 0.22 * act;
+    watchDial.style.opacity = dialOpacity.toFixed(3);
+    watchDial.style.transform = `translate(-50%, -50%) scale(${dialScale.toFixed(3)})`;
+    watchDial.style.pointerEvents = act > 0.22 ? 'auto' : 'none';
+
+    // Whisper ring when wrist is lowered (>52 deg)
+    const whisperOpacity = act < 0.25 ? (1 - act / 0.25) * 0.65 : 0;
+    whisperHint.style.opacity = whisperOpacity.toFixed(3);
+    whisperHint.style.transform = `translate(-50%, -50%) scale(${(0.85 + whisperOpacity * 0.25).toFixed(3)})`;
+
+    // Position Expanded Cloud Crystal Settings Drawer (~6 cm above watch dial, gently facing user)
+    const dialRect = watchDial.getBoundingClientRect();
+    const dialCenterX = dialRect.left + dialRect.width / 2;
+    const dialTopY = dialRect.top;
+
+    let drawerX, drawerY;
+    if (state.pinnedInSpace && state.drawerOpen) {
+      drawerX = state.pinnedX;
+      drawerY = state.pinnedY;
+    } else {
+      // Gently centered above the wrist watch, clamped safely inside the viewport
+      const halfW = 246;
+      drawerX = Math.max(halfW, Math.min(vw - halfW, dialCenterX));
+      drawerY = Math.max(336, Math.min(vh - 96, dialTopY - 22));
+    }
+
+    drawerLayer.style.left = `${drawerX.toFixed(1)}px`;
+    drawerLayer.style.top = `${drawerY.toFixed(1)}px`;
+
+    // Hide drawer automatically if wrist turns away while NOT pinned
+    const shouldShowDrawer = state.drawerOpen && (state.pinnedInSpace || act > 0.25);
+    watchDrawer.classList.toggle('is-open', shouldShowDrawer);
+
+    // Update spatial tether line when pinned in space
+    if (state.pinnedInSpace && state.drawerOpen) {
+      pinTetherSvg.classList.add('visible');
+      pinTetherLine.setAttribute('x1', dialCenterX.toFixed(1));
+      pinTetherLine.setAttribute('y1', (dialTopY + 14).toFixed(1));
+      pinTetherLine.setAttribute('x2', drawerX.toFixed(1));
+      pinTetherLine.setAttribute('y2', (drawerY + 2).toFixed(1));
+      pinTetherStart.setAttribute('cx', dialCenterX.toFixed(1));
+      pinTetherStart.setAttribute('cy', (dialTopY + 14).toFixed(1));
+      pinTetherEnd.setAttribute('cx', drawerX.toFixed(1));
+      pinTetherEnd.setAttribute('cy', (drawerY + 2).toFixed(1));
+    } else {
+      pinTetherSvg.classList.remove('visible');
+    }
+
+    // Update Top-Right Gaze Telemetry Pill
+    const degRound = Math.round(deg);
+    gazeDegText.textContent = `${degRound}°`;
+    const needleAngle = ((Math.min(75, deg) / 75) * 62 - 31) * (Math.PI / 180);
+    const nx2 = 14 + Math.sin(needleAngle) * 14;
+    const ny2 = 17 - Math.cos(needleAngle) * 14;
+    gazeNeedle.setAttribute('x2', nx2.toFixed(1));
+    gazeNeedle.setAttribute('y2', ny2.toFixed(1));
+
+    if (degRound <= 48) {
+      gazeStateText.textContent = 'Active';
+      gazeStateText.classList.remove('hidden-state');
+    } else if (degRound <= 58) {
+      gazeStateText.textContent = 'Fading';
+      gazeStateText.classList.add('hidden-state');
+    } else {
+      gazeStateText.textContent = 'Auto-Hidden';
+      gazeStateText.classList.add('hidden-state');
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  // =========================================================================
+  // OPTIONAL URL QUERY PARAMS FOR DETERMINISTIC PREVIEW / VERIFICATION STATES
+  // =========================================================================
+  function applyQueryParams() {
+    const params = new URLSearchParams(window.location.search);
+    const view = params.get('view');
+    if (view === 'compact') {
+      state.pose = 'check';
+      state.drawerOpen = false;
+      state.backdrop = 'cozy';
+      state.skyOpen = 64;
+      state.specVisible = false;
+    } else if (view === 'expanded') {
+      state.pose = 'expanded';
+      state.drawerOpen = true;
+      state.backdrop = 'cozy';
+      state.skyOpen = 68;
+      state.specVisible = false;
+    } else if (view === 'daylight') {
+      state.pose = 'expanded';
+      state.drawerOpen = true;
+      state.backdrop = 'daylight';
+      state.skyOpen = 78;
+      state.wrist = 'left';
+      state.specVisible = true;
+    } else if (view === 'lowered') {
+      state.pose = 'lowered';
+      state.drawerOpen = false;
+      state.backdrop = 'cozy';
+      state.skyOpen = 85;
+    }
+
+    const backdropParam = params.get('backdrop');
+    if (backdropParam === 'cozy' || backdropParam === 'winter' || backdropParam === 'daylight') {
+      state.backdrop = backdropParam;
+    }
+
+    const focusId = params.get('focus');
+    if (focusId) {
+      const el = document.querySelector(`[data-mood="${focusId}"], [data-atmo="${focusId}"], #${CSS.escape(focusId)}`);
+      if (el) el.classList.add('eye-focused');
+    }
+
+    // Snap animated coordinates immediately on initial load so first frame is settled
+    computePoseTargets();
+    state.currX = state.targetX;
+    state.currY = state.targetY;
+    state.currRotX = state.targetRotX;
+    state.currRotY = state.targetRotY;
+    state.currRotZ = state.targetRotZ;
+    state.currScale = state.targetScale;
+    state.currGazeDeg = state.targetGazeDeg;
+    state.animSkyOpen = state.skyOpen;
+    state.animCeilingCm = state.ceilingHeightCm;
+  }
+
+  // Boot
+  updateClock();
+  setInterval(updateClock, 15000);
+  applyQueryParams();
+  syncUI();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

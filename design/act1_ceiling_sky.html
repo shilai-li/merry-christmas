@@ -615,8 +615,8 @@
       <div class="brand-pill">
         <div class="brand-dot"></div>
         <div class="brand-text">
-          <span class="brand-title">Merry Christmas MR · Act 1 Design</span>
-          <span class="brand-sub">At Home → Swipe Ceiling Panels Apart → Winter Aurora Sky</span>
+          <span class="brand-title">Merry Christmas MR · Act 1 Sky Design</span>
+          <span class="brand-sub">At Home → Swipe Ceiling Left → Right → Winter Aurora &amp; Constellations</span>
         </div>
       </div>
 
@@ -638,7 +638,7 @@
     <aside class="design-panel" id="design-panel">
       <div class="section-block">
         <div class="section-label">
-          <span>1. Ceiling Gesture (平推开)</span>
+          <span>1. Ceiling Swipe (Left → Right)</span>
           <span id="panel-state-label" style="color: var(--accent-gold);">CLOSED</span>
         </div>
         <div class="action-grid">
@@ -715,7 +715,11 @@
       </div>
 
       <div class="section-block">
-        <div class="section-label"><span>4. Act 1→2 Atmosphere Preview</span></div>
+        <div class="section-label"><span>4. Sky &amp; Atmosphere</span></div>
+        <label class="toggle-row" id="toggle-constellations">
+          <span>Constellations (6 Winter)</span>
+          <span class="switch on" id="sw-constellations"></span>
+        </label>
         <label class="toggle-row" id="toggle-shafts">
           <span>Starlight Shafts into Room</span>
           <span class="switch on" id="sw-shafts"></span>
@@ -724,25 +728,21 @@
           <span>First Snow Through Opening</span>
           <span class="switch on" id="sw-snow"></span>
         </label>
-        <label class="toggle-row" id="toggle-guides">
-          <span>Diegetic Ceiling Seam Guide</span>
-          <span class="switch on" id="sw-guides"></span>
-        </label>
       </div>
 
       <div class="section-block">
         <div class="section-label"><span>PICO Space Pro Metric Spec</span></div>
         <div class="spec-box" id="spec-readout">
-          Ceiling: <strong>headY + 1.20 m</strong> (2.75 m)<br />
-          Opening: <strong>Full Ceiling (5.60 × 5.60 m)</strong><br />
-          Panel travel: <strong>2.80 m</strong> each side (±X)
+          Ceiling: <strong>headY + 1.20 m</strong> (2.75 m) · Rim 0.20 m<br />
+          Swipe: <strong>Left → Right</strong> (5.44 m) · <strong>4-Boundary Frame</strong><br />
+          Sky: <strong>Sky-Only</strong> · <strong>6 Winter Constellations</strong>
         </div>
       </div>
     </aside>
 
     <div class="bottom-dock">
       <div class="dock-hint">
-        <span class="kbd">Swipe Ceiling</span><span>Slide sky open</span>
+        <span class="kbd">Swipe L → R</span><span>Open ceiling sky</span>
         <span class="kbd">Drag Room</span><span>Look around</span>
       </div>
       <div class="cam-group">
@@ -774,15 +774,15 @@
       openVel: 0.0,         // Spring velocity
       skyTheme: 0,          // 0: Nordic, 1: Christmas, 2: Midnight
       ceilingY: 2.75,       // meters (eye height 1.55m -> headY + 1.20m)
-      skyW: 5.48,           // Full room ceiling width (5.60m room minus 0.06m perimeter crown rim each side)
-      skyD: 5.48,           // Full room ceiling depth (wall-to-wall front to back)
+      skyW: 5.44,           // Full room ceiling width (5.60m room minus 0.08m boundary rail each side)
+      skyD: 5.44,           // Full room ceiling depth (wall-to-wall front to back)
       skyCenterZ: 0.0,      // Centered across the entire room
       slabDepth: 0.20,      // Architectural wall-top parapet / roof rim thickness
       auroraStrength: 1.15,
       lampStrength: 1.0,
+      showConstellations: true,
       showShafts: true,
       showSnow: true,
-      showGuides: true,
       hudHidden: false,
       audioEnabled: false,
       hoveringSkylight: false,
@@ -1161,20 +1161,24 @@
         float diffS = max(dot(n, toSide / max(distS, 0.001)), 0.0);
         lit += albedo * vec3(1.0, 0.78, 0.48) * (0.45 * uLampStr) * diffS / (1.0 + 0.75 * distS * distS);
 
-        // 4. Dynamic Sky & Aurora Light pouring down through open ceiling!
-        if (uOpen > 0.002) {
-          vec3 skyPortalPos = vec3(0.0, uCeilingY + 0.15, uSkyCenterZ);
+        // 4. Dynamic Sky & Aurora Light pouring down through open ceiling (Left -> Right)!
+        if (uOpen > 0.005) {
+          float halfW = uSkySize.x * 0.5;
+          float openRightX = -halfW + uSkySize.x * uOpen;
+          float openCenterX = 0.5 * (-halfW + openRightX);
+          float halfOpenX = 0.5 * uSkySize.x * uOpen;
+          float halfZ = uSkySize.y * 0.5;
+
+          vec3 skyPortalPos = vec3(openCenterX, uCeilingY + 0.15, uSkyCenterZ);
           vec3 toSky = skyPortalPos - p;
           float distSky = length(toSky);
           vec3 sDir = toSky / max(distSky, 0.001);
           float diffSky = max(dot(n, sDir), 0.0);
 
-          // Projected rectangle glow onto floor/furniture directly below opening
-          float halfOpenX = uSkySize.x * 0.5 * uOpen;
-          float halfZ = uSkySize.y * 0.5;
+          // Projected rectangle glow onto floor/furniture directly below left-to-right opening
           float drop = max(uCeilingY - p.y, 0.1);
           float spread = 0.35 + drop * 0.36;
-          float inX = smoothstep(halfOpenX + spread, max(halfOpenX - 0.15, 0.0), abs(p.x));
+          float inX = smoothstep(halfOpenX + spread, max(halfOpenX - 0.15, 0.0), abs(p.x - openCenterX));
           float inZ = smoothstep(halfZ + spread, max(halfZ - 0.15, 0.0), abs(p.z - uSkyCenterZ));
           float pool = inX * inZ * smoothstep(-0.2, 0.6, n.y);
 
@@ -1190,7 +1194,7 @@
             if (refl.y > 0.05) {
               float tCeil = (uCeilingY - p.y) / refl.y;
               vec3 hitC = p + refl * tCeil;
-              float rx = smoothstep(halfOpenX + 0.18, max(halfOpenX - 0.06, 0.0), abs(hitC.x));
+              float rx = smoothstep(halfOpenX + 0.18, max(halfOpenX - 0.06, 0.0), abs(hitC.x - openCenterX));
               float rz = smoothstep(halfZ + 0.18, max(halfZ - 0.06, 0.0), abs(hitC.z - uSkyCenterZ));
               float fresnel = pow(1.0 - max(dot(-rd, n), 0.0), 3.0);
               lit += skyCol * rx * rz * gloss * (0.25 + 0.75 * fresnel) * skyPower * 0.75;
@@ -1216,6 +1220,62 @@
         }
 
         return lit;
+      }
+
+      // ---- Multi-Stop Atmospheric Gradient Veil for Skylight Window Junction ----
+      // Continuous coordinate u in [0, 1] across ceiling rim -> parapet -> open night sky:
+      //   0.00       : outer wall/ceiling rim (warm plaster -> twilight mist)
+      //   0.00..0.35 : recessed parapet & rim transition (warm-wall -> twilight-cyan soft mist)
+      //   0.35       : parapet top lip / sky edge (smoothly straddled — zero razor cutoff!)
+      //   0.35..0.76 : inner sky atmospheric feather (twilight-cyan -> deep indigo-aurora haze)
+      //   0.76..1.00 : fades seamlessly to 0.0 into crisp starry night sky
+      vec3 evalSkylightEdgeRimBase(float edgeVis) {
+        vec3 skyBounce = getSkyBounceColor();
+        vec3 warmPlasterRim = vec3(0.32, 0.29, 0.25) * (0.68 + 0.32 * uLampStr);
+        vec3 twilightTint = mix(vec3(0.22, 0.38, 0.48), skyBounce * 0.48, 0.42);
+        return mix(warmPlasterRim, twilightTint, 0.40 * edgeVis);
+      }
+
+      vec3 applySkylightGradientVeil(vec3 skyCol, vec2 mistCoord, float uGrad, float edgeVis, float leadBoost) {
+        float u = clamp(uGrad, 0.0, 1.0);
+        vec3 skyBounce = getSkyBounceColor();
+        vec3 auroraP = getAuroraPrimary();
+        vec3 auroraS = getAuroraSecondary();
+
+        // Stop 0: Outer wall/ceiling rim (warm-wall-to-twilight-mist)
+        vec3 stop0 = evalSkylightEdgeRimBase(edgeVis);
+
+        // Stop 1: Twilight-cyan soft mist glow (straddling recessed rim & inner sky edge)
+        vec3 stop1 = mix(vec3(0.11, 0.29, 0.43), skyBounce * 0.38, 0.52) * (0.76 + 0.24 * uAuroraStr);
+
+        // Stop 2: Deep indigo-aurora atmospheric haze (feathering gently into night sky)
+        vec3 deepIndigo = (uTheme == 0) ? vec3(0.022, 0.062, 0.155)
+                        : (uTheme == 1) ? vec3(0.048, 0.038, 0.138)
+                        :                 vec3(0.018, 0.054, 0.165);
+        vec3 stop2 = deepIndigo + auroraP * (0.042 * uAuroraStr) + auroraS * (0.028 * uAuroraStr);
+
+        // Smooth multi-stop color interpolation
+        vec3 veilCol = mix(stop0, stop1, smoothstep(0.0, 0.36, u));
+        veilCol = mix(veilCol, stop2, smoothstep(0.28, 0.78, u));
+
+        // Silky opacity envelope: 1.0 at rim -> ~0.58 at parapet lip (u=0.35) -> 0.0 in crisp sky
+        float veilAlpha = pow(1.0 - smoothstep(0.0, 1.0, u), 1.60) * edgeVis;
+
+        // Subtle organic mist variation so the blur feels airy rather than mechanical
+        float mistTex = 0.90 + 0.20 * fbm(mistCoord * 1.25 + vec2(uTime * 0.045, -uTime * 0.032));
+
+        // Soft blurred atmospheric glow straddling BOTH parapet top edge (u=0.35) & inner sky edge
+        float straddleGlow = exp(-pow((u - 0.34) / 0.25, 2.0)) * mistTex;
+        vec3 glowCol = mix(vec3(0.30, 0.66, 0.84), auroraP, 0.44);
+
+        // Subtle warm-champagne atmospheric whisper hugging the outer rim (u=0..0.18)
+        float rimWhisper = exp(-pow((u - 0.05) / 0.13, 2.0));
+        vec3 champagneCol = mix(vec3(1.0, 0.85, 0.58), auroraP, 0.22);
+
+        vec3 res = mix(skyCol, veilCol, veilAlpha);
+        res += glowCol * straddleGlow * (0.082 + 0.052 * uAuroraStr) * edgeVis;
+        res += champagneCol * rimWhisper * (0.070 + 0.045 * uHover + 0.085 * leadBoost) * edgeVis;
+        return res;
       }
 
       // ---- Scene Intersection (Room + Furniture + Skylight Portal) ----
@@ -1367,40 +1427,78 @@
 
         vec3 hitPos = ro + rd * tHit;
         vec3 color = vec3(0.0);
-        bool hitSkyAperture = false;
+        float skyApertureMask = 0.0;
 
         // ---- Shade Hit Surface ----
         if (hitKind == 2) {
-          // === FULL-ROOM CEILING & WALL-TO-WALL SLIDING ROOF ===
+          // === FULL-ROOM CEILING & LEFT-TO-RIGHT WALL-TO-WALL SLIDING ROOF ===
           float halfW = uSkySize.x * 0.5;
           float halfD = uSkySize.y * 0.5;
           vec2 localSky = vec2(hitPos.x, hitPos.z - uSkyCenterZ);
           vec2 absSky = abs(localSky);
 
           bool insideAperture = (absSky.x < halfW) && (absSky.y < halfD);
-          float frameDist = max(absSky.x - halfW, absSky.y - halfD);
-          bool onFrame = !insideAperture && (frameDist < 0.065);
+          float openRightX = -halfW + uSkySize.x * uOpen;
+          bool isOpen = (uOpen > 0.005);
+          bool inOpenGap = isOpen && insideAperture && (localSky.x >= -halfW) && (localSky.x < openRightX);
 
-          // Both full-ceiling halves slide outward wall-to-wall (+-halfW)
-          float openHalfX = halfW * uOpen;
-          bool inOpenGap = insideAperture && (absSky.x < openHalfX);
-
-          if (inOpenGap) {
-            // Ray rises past ceiling height into the wall-top architectural rim & open sky
+          if (!isOpen) {
+            // 100% clean, normal home plaster ceiling when closed — ZERO seam, ZERO crack, ZERO frame
+            float plasterNoise = (fbm(hitPos.xz * 4.5) - 0.5) * 0.04;
+            vec3 ceilAlbedo = vec3(0.84, 0.81, 0.77) + plasterNoise;
+            float edgeDist = min(2.8 - abs(hitPos.x), 2.8 - abs(hitPos.z));
+            float molding = smoothstep(0.0, 0.14, edgeDist);
+            ceilAlbedo *= (0.86 + 0.14 * molding);
+            color = shadeRoomPoint(hitPos, hitN, ceilAlbedo, rd, 0.03);
+          } else if (inOpenGap) {
+            // Ray rises past ceiling height into the feathered skylight rim & open winter night sky
             float tTop = (uCeilingY + uSlabDepth - ro.y) / max(rd.y, 1e-5);
             vec3 topPos = ro + rd * tTop;
             vec2 topLocal = vec2(topPos.x, topPos.z - uSkyCenterZ);
 
-            bool clearsShaft = (abs(topLocal.x) < openHalfX) && (abs(topLocal.y) < halfD);
+            float edgeVis = smoothstep(0.005, 0.04, uOpen);
+            float openSpanX = max(openRightX + halfW, 0.04);
+            // Grazing-angle compensation keeps the ~0.38m feather lush & uniform on far and side walls alike
+            float grazingBoost = mix(1.70, 1.0, smoothstep(0.18, 0.62, rd.y));
+            float veilSpanX = min(0.38 * mix(1.25, 1.0, smoothstep(0.20, 0.65, rd.y)), openSpanX * 0.46);
+            float veilSpanZ = min(0.38 * grazingBoost, halfD * 0.46);
 
+            // Smooth leading-edge energy while sliding open
+            float leadProx = smoothstep(0.28, 0.0, abs(localSky.x - openRightX)) * smoothstep(0.995, 0.92, uOpen);
+            float leadBoost = leadProx * (0.25 + 0.65 * uSwipePulse);
+
+            // Always evaluate night sky so parapet top & sky edge blend across the exact same backdrop
+            vec3 skyCol = renderNightSky(rd);
+            bool clearsShaft = (topLocal.x >= -halfW) && (topLocal.x < openRightX) && (abs(topLocal.y) < halfD);
+
+            float uGrad = 1.0;
             if (clearsShaft) {
-              // === DIRECT UNOBSTRUCTED VIEW OF THE FULL WINTER NIGHT SKY ===
-              color = renderNightSky(rd);
-              hitSkyAperture = true;
+              // Smooth inward distance from all 4 edges of [-halfW, openRightX] x [-halfD, +halfD]
+              float uL = (rd.x < 0.0)
+                ? mix(0.35, 1.0, smoothstep(0.0, veilSpanX, topLocal.x + halfW))
+                : smoothstep(0.0, veilSpanX, localSky.x + halfW);
+              float uR = (rd.x > 0.0)
+                ? mix(0.35, 1.0, smoothstep(0.0, veilSpanX, openRightX - topLocal.x))
+                : smoothstep(0.0, veilSpanX, openRightX - localSky.x);
+              float uF = (rd.z < 0.0)
+                ? mix(0.35, 1.0, smoothstep(0.0, veilSpanZ, topLocal.y + halfD))
+                : smoothstep(0.0, veilSpanZ, localSky.y + halfD);
+              float uB = (rd.z > 0.0)
+                ? mix(0.35, 1.0, smoothstep(0.0, veilSpanZ, halfD - topLocal.y))
+                : smoothstep(0.0, veilSpanZ, halfD - localSky.y);
+
+              // Rounded corner union above u=0.35 while preserving exact seam match on all 4 edges
+              float cL = clamp((uL - 0.35) / 0.65, 0.0, 1.0);
+              float cR = clamp((uR - 0.35) / 0.65, 0.0, 1.0);
+              float cF = clamp((uF - 0.35) / 0.65, 0.0, 1.0);
+              float cB = clamp((uB - 0.35) / 0.65, 0.0, 1.0);
+              float uUpper = 0.35 + 0.65 * (cL * cR * cF * cB);
+              float uLower = min(min(uL, uR), min(uF, uB));
+              uGrad = min(uLower, uUpper);
             } else {
-              // Hit the inner perimeter wall-top parapet OR the sliding ceiling panel edge
-              vec3 sMin = vec3(-openHalfX, uCeilingY, uSkyCenterZ - halfD);
-              vec3 sMax = vec3( openHalfX, uCeilingY + uSlabDepth, uSkyCenterZ + halfD);
+              // Recessed parapet wall: smoothly climbs from u=0.0 (ceiling rim) to u=0.35 (parapet top lip)
+              vec3 sMin = vec3(-halfW, uCeilingY, uSkyCenterZ - halfD);
+              vec3 sMax = vec3(openRightX, uCeilingY + uSlabDepth, uSkyCenterZ + halfD);
               vec3 sInv = 1.0 / (rd + vec3(1e-7) * step(abs(rd), vec3(1e-7)));
               vec3 stA = (sMin - ro) * sInv;
               vec3 stB = (sMax - ro) * sInv;
@@ -1409,57 +1507,63 @@
               vec3 wp = ro + rd * tWall;
 
               float heightFrac = clamp((wp.y - uCeilingY) / max(uSlabDepth, 0.01), 0.0, 1.0);
-              vec3 revealAlbedo = vec3(0.62, 0.60, 0.58);
-              vec3 coveWarm = vec3(1.0, 0.84, 0.56) * exp(-heightFrac * 5.2) * 0.58;
-              vec3 skyEdge  = mix(vec3(0.32, 0.62, 1.0), getSkyBounceColor(), 0.58) * smoothstep(0.08, 1.0, heightFrac) * (0.42 + 0.52 * uAuroraStr);
-              color = revealAlbedo * (0.14 + skyEdge) + coveWarm;
-              // Luminous edge accent along the two sliding full-ceiling panel edges while sliding
-              if (stFar.x < stFar.z && uOpen < 0.995) {
-                color += vec3(1.0, 0.90, 0.68) * exp(-abs(heightFrac - 0.14) * 18.0) * (0.42 + 0.55 * uSwipePulse);
-              }
+
+              // Keep 3-way corner continuity where a parapet meets a directly-exposed sliding edge
+              float uDirect = 1.0;
+              if (rd.x >= 0.0) uDirect = min(uDirect, smoothstep(0.0, veilSpanX, localSky.x + halfW));
+              if (rd.x <= 0.0) uDirect = min(uDirect, smoothstep(0.0, veilSpanX, openRightX - localSky.x));
+              if (rd.z >= 0.0) uDirect = min(uDirect, smoothstep(0.0, veilSpanZ, localSky.y + halfD));
+              if (rd.z <= 0.0) uDirect = min(uDirect, smoothstep(0.0, veilSpanZ, halfD - localSky.y));
+
+              uGrad = min(0.35 * heightFrac, uDirect);
             }
+
+            color = applySkylightGradientVeil(skyCol, topLocal, uGrad, edgeVis, leadBoost);
+            skyApertureMask = smoothstep(0.16, 0.54, uGrad);
           } else {
-            // Sliding full-ceiling plaster halves OR thin perimeter wall crown molding
-            float plasterNoise = (fbm(hitPos.xz * 4.5) - 0.5) * 0.04;
+            // Sliding single ceiling panel (gliding smoothly rightward) + soft feathered boundary aura
+            float railVis = smoothstep(0.005, 0.04, uOpen);
+            vec2 plasterCoord = insideAperture
+              ? vec2(hitPos.x - uSkySize.x * uOpen, hitPos.z)
+              : hitPos.xz;
+            float plasterNoise = (fbm(plasterCoord * 4.5) - 0.5) * 0.04;
             vec3 ceilAlbedo = vec3(0.84, 0.81, 0.77) + plasterNoise;
 
             float edgeDist = min(2.8 - abs(hitPos.x), 2.8 - abs(hitPos.z));
             float molding = smoothstep(0.0, 0.14, edgeDist);
             ceilAlbedo *= (0.86 + 0.14 * molding);
 
+            if (insideAperture) {
+              // Subtle architectural plaster texture cue as the single ceiling slab glides right
+              float subtleRib = 0.992 + 0.008 * sin(plasterCoord.x * 14.0);
+              ceilAlbedo *= subtleRib;
+            }
+
             vec3 baseCeil = shadeRoomPoint(hitPos, hitN, ceilAlbedo, rd, 0.03);
 
-            if (insideAperture) {
-              // Full left & right ceiling halves sliding all the way into the side walls
-              float side = sign(localSky.x);
-              float panelShift = side * openHalfX;
-              vec2 panelUV = vec2(localSky.x - panelShift, localSky.y);
+            // Signed 2D distance outside the active open rectangle [-halfW..openRightX] x [-halfD..+halfD]
+            vec2 openCenter = vec2(0.5 * (-halfW + openRightX), 0.0);
+            vec2 openHalf = vec2(max(0.5 * (openRightX - (-halfW)), 0.001), halfD);
+            vec2 qRail = abs(localSky - openCenter) - openHalf;
+            float dRect = length(max(qRail, 0.0)) + min(max(qRail.x, qRail.y), 0.0);
 
-              // Subtle plaster panel joints so you feel the full ceiling physically gliding away
-              float microJoint = 0.985 + 0.015 * sin(panelUV.x * 16.0);
-              float panelInnerDist = abs(panelUV.x);
-              float panelFrameLine = smoothstep(0.012, 0.035, panelInnerDist);
+            if (dRect < 0.42) {
+              float tTopOut = (uCeilingY + uSlabDepth - ro.y) / max(rd.y, 1e-5);
+              vec2 topLocalOut = (ro + rd * tTopOut).xz - vec2(0.0, uSkyCenterZ);
+              float leadProx = smoothstep(0.28, 0.0, abs(localSky.x - openRightX)) * smoothstep(0.995, 0.92, uOpen);
+              float leadBoost = leadProx * (0.25 + 0.65 * uSwipePulse);
 
-              float edgeGlow = exp(-panelInnerDist * 11.0);
-              float centerBreath = 0.74 + 0.26 * sin(uTime * 2.4);
-              float closedLeak = (1.0 - smoothstep(0.0, 0.12, uOpen));
+              // Exact color at uGrad = 0.0 so ceiling edge meets parapet / sky veil with zero jump
+              vec3 rimMatchCol = applySkylightGradientVeil(baseCeil, topLocalOut, 0.0, railVis, leadBoost);
 
-              vec3 seamTint = mix(vec3(1.0, 0.88, 0.62), getAuroraPrimary(), 0.28 + 0.35 * uHover);
-              float seamIntensity = (0.30 + 0.38 * uHover + 0.62 * uSwipePulse) * centerBreath;
+              // Smooth 18cm feathered blend from room plaster into the misty twilight-warm edge
+              float rimBlend = pow(1.0 - smoothstep(0.0, 0.18, dRect), 1.45) * railVis;
+              baseCeil = mix(baseCeil, rimMatchCol, rimBlend);
 
-              baseCeil *= microJoint * (0.93 + 0.07 * panelFrameLine);
-              baseCeil += seamTint * edgeGlow * (seamIntensity * (0.45 + 0.55 * closedLeak));
-
-              // Luminous center crack running front-to-back across the whole ceiling
-              float hairline = exp(-panelInnerDist * 85.0) * closedLeak;
-              baseCeil += mix(vec3(1.0, 0.94, 0.78), getAuroraPrimary(), 0.42) * hairline * (0.98 + 0.55 * uHover);
-            } else if (onFrame) {
-              // Crisp architectural perimeter cove trim hugging the top of the four room walls
-              float innerRim = exp(-max(frameDist, 0.0) * 55.0);
-              vec3 trimCol = shadeRoomPoint(hitPos, hitN, vec3(0.56, 0.51, 0.45), rd, 0.18);
-              vec3 rimLight = mix(vec3(1.0, 0.86, 0.58), getAuroraPrimary(), 0.35 * uOpen + 0.2 * uHover);
-              float rimGain = (0.22 + 0.30 * uHover + 0.32 * uOpen + 0.35 * uSwipePulse);
-              baseCeil = mix(baseCeil, trimCol, 0.78) + rimLight * innerRim * rimGain;
+              // Soft outer atmospheric halo spilling gently onto the adjacent ceiling plaster
+              float softHalo = exp(-dRect * 8.5) * smoothstep(0.0, 0.04, dRect) * railVis;
+              vec3 haloTint = mix(vec3(0.46, 0.74, 0.86), mix(vec3(1.0, 0.84, 0.58), getAuroraPrimary(), 0.45), 0.52);
+              baseCeil += haloTint * softHalo * (0.11 + 0.05 * uHover + 0.10 * leadBoost);
             }
 
             color = baseCeil;
@@ -1497,11 +1601,13 @@
           float wallGloss = 0.03;
           vec3 wallEmissive = vec3(0.0);
 
-          // Wood baseboard along bottom & crisp trim along top
+          // Wood baseboard along bottom & crisp trim along top (softly feathered when sky opens)
           if (hitPos.y < 0.13) {
             wallAlbedo = vec3(0.76, 0.73, 0.68);
-          } else if (hitPos.y > uCeilingY - 0.07) {
-            wallAlbedo = vec3(0.80, 0.77, 0.73);
+          } else if (hitPos.y > uCeilingY - 0.10) {
+            float openSoft = smoothstep(0.005, 0.08, uOpen);
+            float trimMask = mix(step(uCeilingY - 0.07, hitPos.y), smoothstep(uCeilingY - 0.10, uCeilingY - 0.02, hitPos.y) * 0.55, openSoft);
+            wallAlbedo = mix(wallAlbedo, vec3(0.80, 0.77, 0.73), trimMask);
           }
 
           // Back wall (z == -2.8): Minimalist framed winter landscape art
@@ -1549,17 +1655,40 @@
             }
           }
 
+          // Soft 0.42m downward atmospheric gradient wash along upper walls so the ceiling junction blends organically
+          if (uOpen > 0.005 && hitPos.y > uCeilingY - 0.42) {
+            float halfW = uSkySize.x * 0.5;
+            float openRightX = -halfW + uSkySize.x * uOpen;
+            float washVis = smoothstep(0.005, 0.04, uOpen);
+            float underOpen = smoothstep(openRightX + 0.32, openRightX - 0.10, hitPos.x);
+            // Include right wall atmospheric wash as opening approaches 100%
+            if (hitN.x < -0.5) {
+              underOpen = smoothstep(0.88, 0.995, uOpen);
+            }
+            float wallDrop = clamp((uCeilingY - hitPos.y) / 0.42, 0.0, 1.0);
+            float softWash = pow(1.0 - smoothstep(0.0, 1.0, wallDrop), 1.9);
+            float topMist = exp(-wallDrop * 4.8);
+            vec3 upperMistCol = mix(vec3(0.24, 0.48, 0.62), getSkyBounceColor(), 0.52);
+            vec3 lowerWashCol = mix(vec3(0.10, 0.22, 0.38), getAuroraSecondary(), 0.32);
+            vec3 washCol = mix(upperMistCol, lowerWashCol, smoothstep(0.0, 0.75, wallDrop));
+            vec3 warmCrown = vec3(0.95, 0.84, 0.65) * exp(-wallDrop * 7.2) * 0.06;
+            wallEmissive += (washCol * (0.12 * softWash + 0.075 * topMist) * (0.72 + 0.28 * uAuroraStr) + warmCrown) * underOpen * washVis;
+          }
+
           color = shadeRoomPoint(hitPos, hitN, wallAlbedo, rd, wallGloss) + wallEmissive;
         } else {
           // === FURNITURE ===
           color = shadeRoomPoint(hitPos, hitN, hitAlbedo, rd, hitGloss) + hitEmissive;
         }
 
-        // ---- Volumetric Starlight Shaft (Act 1 -> Act 2 preview) ----
-        if (uShaftsOn > 0.5 && uOpen > 0.015 && !hitSkyAperture) {
-          float halfOpenX = uSkySize.x * 0.5 * uOpen;
+        // ---- Volumetric Starlight Shaft (Left -> Right Open Region) ----
+        if (uShaftsOn > 0.5 && uOpen > 0.005 && skyApertureMask < 0.995) {
+          float halfW = uSkySize.x * 0.5;
+          float openRightX = -halfW + uSkySize.x * uOpen;
+          float openCenterX = 0.5 * (-halfW + openRightX);
+          float halfOpenX = 0.5 * uSkySize.x * uOpen;
           float halfD = uSkySize.y * 0.5;
-          // Volumetric starlight shafts focused gently down through the open ceiling into the room
+          // Volumetric starlight shafts focused gently down through the left-to-right open ceiling into the room
           float maxT = min(tHit, 7.5);
           vec3 shaftAcc = vec3(0.0);
           vec3 shaftTint = mix(vec3(0.76, 0.88, 1.0), getAuroraPrimary(), 0.48);
@@ -1573,7 +1702,7 @@
               float drop = (uCeilingY - sp.y) / uCeilingY;
               float bx = min(halfOpenX, 2.35) + drop * 0.35;
               float bz = min(halfD, 2.35) + drop * 0.25;
-              float inX = smoothstep(bx + 0.3, max(bx - 0.35, 0.0), abs(sp.x));
+              float inX = smoothstep(bx + 0.3, max(bx - 0.35, 0.0), abs(sp.x - openCenterX));
               float inZ = smoothstep(bz + 0.3, max(bz - 0.35, 0.0), abs(sp.z - uSkyCenterZ));
               // Soft animated starlight curtain streaks drifting downward
               float streak = 0.45 + 0.55 * noise2(vec2(sp.x * 1.8 + sp.y * 0.3, sp.z * 1.8 - uTime * 0.12));
@@ -1581,7 +1710,7 @@
               shaftAcc += shaftTint * inX * inZ * streak * verticalFade;
             }
           }
-          color += shaftAcc * (0.044 * uOpen * (0.55 + 0.45 * uAuroraStr));
+          color += shaftAcc * (0.044 * smoothstep(0.005, 0.10, uOpen) * uOpen * (0.55 + 0.45 * uAuroraStr)) * (1.0 - skyApertureMask);
         }
 
         // ---- Filmic ACES-like Tone Mapping & sRGB Gamma ----
@@ -1820,8 +1949,353 @@
     }
 
     // =========================================================================
-    // 5. 3D SNOWFLAKES & SEAM SPARKLE PARTICLES (Overlay Canvas)
+    // 5. 6 WINTER CONSTELLATIONS (ConstellationCatalog.kt) & 3D SNOW OVERLAY
     // =========================================================================
+    const DEG_TO_RAD = Math.PI / 180;
+    const STAR_COLORS = {
+      WARM_AMBER:   [255, 173,  92],
+      WARM_GOLD:    [255, 214, 143],
+      WARM_WHITE:   [255, 240, 214],
+      SILVER_WHITE: [242, 247, 255],
+      BLUE_WHITE:   [194, 227, 255],
+      ICY_BLUE:     [158, 212, 255]
+    };
+
+    function tangentStarDir(centerAzDeg, centerElDeg, uDeg, vDeg, angularScale = 1.0) {
+      const az = centerAzDeg * DEG_TO_RAD;
+      const el = centerElDeg * DEG_TO_RAD;
+      const cx = Math.cos(el) * Math.sin(az);
+      const cy = Math.sin(el);
+      const cz = -Math.cos(el) * Math.cos(az);
+
+      const rx = Math.cos(az);
+      const rz = Math.sin(az);
+
+      const ux = -Math.sin(el) * Math.sin(az);
+      const uy = Math.cos(el);
+      const uz = Math.sin(el) * Math.cos(az);
+
+      const u = uDeg * angularScale * DEG_TO_RAD;
+      const v = vDeg * angularScale * DEG_TO_RAD;
+      const r = Math.hypot(u, v);
+
+      let px = cx, py = cy, pz = cz;
+      if (r > 1e-6) {
+        const cr = Math.cos(r), sr = Math.sin(r);
+        const du = u / r, dv = v / r;
+        px = cx * cr + (rx * du + ux * dv) * sr;
+        py = cy * cr + (uy * dv) * sr;
+        pz = cz * cr + (rz * du + uz * dv) * sr;
+      }
+      const invLen = 1 / Math.hypot(px, py, pz);
+      return [px * invLen, py * invLen, pz * invLen];
+    }
+
+    function buildConstellation(id, name, az, el, scale, rawStars, edges, labelOffsetY = 18) {
+      return {
+        id,
+        name,
+        labelOffsetY,
+        stars: rawStars.map(([u, v, starName, mag, colorKey, isHero = false], idx) => ({
+          name: starName,
+          dir: tangentStarDir(az, el, u, v, scale),
+          magnitude: mag,
+          rgb: STAR_COLORS[colorKey],
+          isHero,
+          twinkleSpeed: 1.45 + ((idx * 3 + id.length) % 5) * 0.34,
+          phase: (idx * 1.17) + id.length * 0.73
+        })),
+        edges
+      };
+    }
+
+    // Exact 6 winter constellations from ConstellationCatalog.kt
+    // Anchored across the overhead sky dome so Cygnus & Cassiopeia shine in the left reveal (45%),
+    // Orion & Taurus complete the full wall-to-wall panorama (100%), and Ursa Major & Ursa Minor
+    // crown the upper zenith sky.
+    const WINTER_CONSTELLATIONS = [
+      buildConstellation("orion", "ORION", 3, 31, 0.68, [
+        [-7.2,   8.8, "Betelgeuse", 0.45, "WARM_AMBER", true],
+        [ 6.2,   7.2, "Bellatrix",  1.64, "BLUE_WHITE", false],
+        [-0.4,  12.2, "Meissa",     3.39, "BLUE_WHITE", false],
+        [-2.8,  -0.8, "Alnitak",    1.77, "BLUE_WHITE", false],
+        [ 0.0,   0.2, "Alnilam",    1.69, "SILVER_WHITE", true],
+        [ 2.8,   1.2, "Mintaka",    2.23, "BLUE_WHITE", false],
+        [-5.6, -10.2, "Saiph",      2.09, "BLUE_WHITE", false],
+        [ 6.8,  -9.6, "Rigel",      0.13, "ICY_BLUE", true]
+      ], [[2,0],[2,1],[0,1],[0,3],[1,5],[3,4],[4,5],[3,6],[5,7],[6,7]], 16),
+
+      buildConstellation("taurus", "TAURUS", 29, 26.5, 0.66, [
+        [ -1.5, -2.5, "Aldebaran",   0.86, "WARM_AMBER", true],
+        [ -1.0,  2.8, "Ain",         3.53, "WARM_GOLD", false],
+        [  2.8,  1.6, "Hyadum II",   3.77, "WARM_WHITE", false],
+        [  6.4, -0.8, "Hyadum I",    3.65, "WARM_WHITE", false],
+        [  2.4, -2.0, "Theta Tauri", 3.40, "WARM_WHITE", false],
+        [-10.2,  7.8, "Elnath",      1.65, "BLUE_WHITE", true],
+        [-10.8, -3.2, "Tianguan",    3.00, "BLUE_WHITE", false]
+      ], [[5,1],[1,2],[2,3],[6,0],[0,4],[4,3]], 15),
+
+      buildConstellation("cassiopeia", "CASSIOPEIA", -20, 43, 0.68, [
+        [-10.2,  2.6, "Caph",              2.28, "SILVER_WHITE", false],
+        [ -4.8, -3.6, "Schedar",           2.24, "WARM_GOLD", true],
+        [  0.0,  1.8, "Gamma Cassiopeiae", 2.15, "BLUE_WHITE", true],
+        [  5.4, -3.2, "Ruchbah",           2.68, "SILVER_WHITE", false],
+        [ 10.2,  3.4, "Segin",             3.35, "BLUE_WHITE", false]
+      ], [[0,1],[1,2],[2,3],[3,4]], 15),
+
+      buildConstellation("ursa_major", "URSA MAJOR", 24, 56, 0.75, [
+        [  9.4,  4.2, "Dubhe",  1.79, "WARM_GOLD", true],
+        [  8.6, -3.0, "Merak",  2.37, "SILVER_WHITE", false],
+        [  2.2, -3.6, "Phecda", 2.44, "SILVER_WHITE", false],
+        [  1.6,  2.2, "Megrez", 3.32, "SILVER_WHITE", false],
+        [ -3.8,  3.0, "Alioth", 1.77, "SILVER_WHITE", true],
+        [ -8.4,  4.2, "Mizar",  2.23, "SILVER_WHITE", false],
+        [-13.0,  1.0, "Alkaid", 1.86, "BLUE_WHITE", true]
+      ], [[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[5,6]], 16),
+
+      buildConstellation("cygnus", "CYGNUS", -33, 31, 0.66, [
+        [  0.0,  10.2, "Deneb",   1.25, "SILVER_WHITE", true],
+        [  0.0,   1.6, "Sadr",    2.23, "WARM_WHITE", true],
+        [-10.0,   1.0, "Gienah",  2.48, "WARM_GOLD", false],
+        [  9.8,   2.6, "Fawaris", 2.87, "BLUE_WHITE", false],
+        [  0.4, -10.4, "Albireo", 3.05, "WARM_GOLD", false]
+      ], [[0,1],[1,4],[2,1],[1,3]], 16),
+
+      buildConstellation("ursa_minor", "URSA MINOR", -16, 66, 0.72, [
+        [ 0.0,  5.4, "Polaris",             1.98, "SILVER_WHITE", true],
+        [-1.6,  1.8, "Yildun",              4.35, "SILVER_WHITE", false],
+        [-2.0, -1.8, "Epsilon Ursae Min.",  4.21, "WARM_WHITE", false],
+        [-0.4, -5.0, "Zeta Ursae Min.",     4.29, "SILVER_WHITE", false],
+        [ 3.2, -5.6, "Eta Ursae Min.",      4.95, "SILVER_WHITE", false],
+        [ 4.4, -8.8, "Pherkad",             3.00, "SILVER_WHITE", false],
+        [ 0.4, -9.0, "Kochab",              2.07, "WARM_AMBER", true]
+      ], [[0,1],[1,2],[2,3],[3,6],[6,5],[5,4],[4,3]], 15)
+    ];
+
+    function constellationLineRGB(theme) {
+      if (theme === 0) return [143, 240, 230]; // Nordic Emerald Aurora
+      if (theme === 1) return [250, 222, 158]; // Christmas Starlight Veil
+      return [189, 224, 255];                  // Silent Midnight Clear
+    }
+
+    function worldToCamSpace(worldPt, basis) {
+      const d = vec3.sub(worldPt, state.camPos);
+      return [
+        vec3.dot(d, basis.right),
+        vec3.dot(d, basis.up),
+        vec3.dot(d, basis.forward)
+      ];
+    }
+
+    function camSpaceToScreen(camPt) {
+      const tanH = Math.tan(state.fovY * 0.5);
+      const aspect = cssW / cssH;
+      const ndcX = camPt[0] / (camPt[2] * aspect * tanH);
+      const ndcY = camPt[1] / (camPt[2] * tanH);
+      return {
+        x: (ndcX * 0.5 + 0.5) * cssW,
+        y: (0.5 - ndcY * 0.5) * cssH
+      };
+    }
+
+    // Sutherland-Hodgman clip of a 3D world polygon against camera near plane (z >= 0.08)
+    function clipAndProjectPolygon(worldPts, basis) {
+      const NEAR = 0.08;
+      const camPts = worldPts.map((p) => worldToCamSpace(p, basis));
+      const out = [];
+      for (let i = 0; i < camPts.length; i++) {
+        const a = camPts[i];
+        const b = camPts[(i + 1) % camPts.length];
+        const aIn = a[2] >= NEAR;
+        const bIn = b[2] >= NEAR;
+        if (aIn) out.push(a);
+        if (aIn !== bIn) {
+          const t = (NEAR - a[2]) / (b[2] - a[2]);
+          out.push([
+            a[0] + (b[0] - a[0]) * t,
+            a[1] + (b[1] - a[1]) * t,
+            NEAR
+          ]);
+        }
+      }
+      if (out.length < 3) return null;
+      return out.map(camSpaceToScreen);
+    }
+
+    function clipPortalAperturePath(poly) {
+      ctx2d.beginPath();
+      ctx2d.moveTo(poly[0].x, poly[0].y);
+      for (let i = 1; i < poly.length; i++) {
+        ctx2d.lineTo(poly[i].x, poly[i].y);
+      }
+      ctx2d.closePath();
+      ctx2d.clip();
+    }
+
+    function isDirInsideOpenPortal(dir, halfW, openRightX, halfD) {
+      if (dir[1] <= 0.02) return false;
+      const tBot = (state.ceilingY - state.camPos[1]) / dir[1];
+      const tTop = (state.ceilingY + state.slabDepth - state.camPos[1]) / dir[1];
+      if (tBot <= 0 || tTop <= 0) return false;
+      const bx = state.camPos[0] + dir[0] * tBot;
+      const bz = state.camPos[2] + dir[2] * tBot - state.skyCenterZ;
+      const tx = state.camPos[0] + dir[0] * tTop;
+      const tz = state.camPos[2] + dir[2] * tTop - state.skyCenterZ;
+      return (
+        bx >= -halfW && bx < openRightX && Math.abs(bz) < halfD &&
+        tx >= -halfW && tx < openRightX && Math.abs(tz) < halfD
+      );
+    }
+
+    function drawConstellations(basis, halfW, openRightX, halfD) {
+      if (!state.showConstellations || state.open <= 0.005) return;
+      if (openRightX <= -halfW + 0.005) return;
+
+      const yBot = state.ceilingY;
+      const yTop = state.ceilingY + state.slabDepth;
+      const zMin = state.skyCenterZ - halfD;
+      const zMax = state.skyCenterZ + halfD;
+
+      const polyBot = clipAndProjectPolygon([
+        [-halfW,     yBot, zMin],
+        [openRightX, yBot, zMin],
+        [openRightX, yBot, zMax],
+        [-halfW,     yBot, zMax]
+      ], basis);
+      const polyTop = clipAndProjectPolygon([
+        [-halfW,     yTop, zMin],
+        [openRightX, yTop, zMin],
+        [openRightX, yTop, zMax],
+        [-halfW,     yTop, zMax]
+      ], basis);
+
+      if (!polyBot || !polyTop) return;
+
+      const openFade = Math.min(1, Math.max(0, (state.open - 0.005) / 0.12));
+      const [lr, lg, lb] = constellationLineRGB(state.skyTheme);
+      const NEAR = 0.08;
+
+      ctx2d.save();
+      // Intersect both ceiling-bottom and parapet-top projected quads for pixel-exact sky portal clipping!
+      clipPortalAperturePath(polyBot);
+      clipPortalAperturePath(polyTop);
+
+      WINTER_CONSTELLATIONS.forEach((spec) => {
+        const starCam = spec.stars.map((st) => [
+          vec3.dot(st.dir, basis.right),
+          vec3.dot(st.dir, basis.up),
+          vec3.dot(st.dir, basis.forward)
+        ]);
+        const starScreen = starCam.map((c) => (c[2] > NEAR ? camSpaceToScreen(c) : null));
+
+        // 1. Connecting constellation lines (near-plane clipped in camera space)
+        ctx2d.lineCap = "round";
+        spec.edges.forEach(([i0, i1]) => {
+          let a = starCam[i0];
+          let b = starCam[i1];
+          if (a[2] <= NEAR && b[2] <= NEAR) return;
+          if (a[2] <= NEAR) {
+            const t = (NEAR - a[2]) / (b[2] - a[2]);
+            a = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR];
+          } else if (b[2] <= NEAR) {
+            const t = (NEAR - b[2]) / (a[2] - b[2]);
+            b = [b[0] + (a[0] - b[0]) * t, b[1] + (a[1] - b[1]) * t, NEAR];
+          }
+          const p0 = camSpaceToScreen(a);
+          const p1 = camSpaceToScreen(b);
+          const dx = p1.x - p0.x;
+          const dy = p1.y - p0.y;
+          const len = Math.hypot(dx, dy);
+          if (len < 6) return;
+          const inset = Math.min(5.0, len * 0.16);
+          const ux = dx / len, uy = dy / len;
+          const x0 = p0.x + ux * inset, y0 = p0.y + uy * inset;
+          const x1 = p1.x - ux * inset, y1 = p1.y - uy * inset;
+
+          // Soft outer luminous stroke
+          ctx2d.strokeStyle = `rgba(${lr}, ${lg}, ${lb}, ${(0.18 * openFade).toFixed(3)})`;
+          ctx2d.lineWidth = 3.4;
+          ctx2d.beginPath();
+          ctx2d.moveTo(x0, y0);
+          ctx2d.lineTo(x1, y1);
+          ctx2d.stroke();
+
+          // Crisp inner planetarium vector line
+          ctx2d.strokeStyle = `rgba(${lr}, ${lg}, ${lb}, ${(0.56 * openFade).toFixed(3)})`;
+          ctx2d.lineWidth = 1.15;
+          ctx2d.beginPath();
+          ctx2d.moveTo(x0, y0);
+          ctx2d.lineTo(x1, y1);
+          ctx2d.stroke();
+        });
+
+        // 2. Spectral-colored glowing star orbs, halos & hero diffraction spikes
+        let visiblePortalStars = 0;
+        let sumX = 0, maxY = -1e9;
+        spec.stars.forEach((st, idx) => {
+          const p = starScreen[idx];
+          if (!p) return;
+          if (p.x < -40 || p.x > cssW + 40 || p.y < -40 || p.y > cssH + 40) return;
+
+          if (isDirInsideOpenPortal(st.dir, halfW, openRightX, halfD) &&
+              p.x >= 0 && p.x <= cssW && p.y >= 0 && p.y <= cssH) {
+            visiblePortalStars++;
+            sumX += p.x;
+            if (p.y > maxY) maxY = p.y;
+          }
+
+          const brightness = Math.max(0.22, Math.min(1.0, (5.2 - st.magnitude) / 5.2));
+          const twinkle = 0.80 + 0.20 * Math.sin(state.time * st.twinkleSpeed + st.phase);
+          const coreR = (1.8 + brightness * 2.1) * (st.isHero ? 1.18 : 1.0);
+          const haloR = (st.isHero ? 15.5 : 8.5) * (0.72 + 0.38 * brightness) * twinkle;
+          const [r, g, b] = st.rgb;
+
+          // Soft radial spectral halo
+          const grad = ctx2d.createRadialGradient(p.x, p.y, 0, p.x, p.y, haloR);
+          grad.addColorStop(0.0, `rgba(255, 255, 255, ${(0.95 * openFade * twinkle).toFixed(3)})`);
+          grad.addColorStop(0.22, `rgba(${r}, ${g}, ${b}, ${(0.78 * openFade * twinkle).toFixed(3)})`);
+          grad.addColorStop(0.55, `rgba(${r}, ${g}, ${b}, ${(0.24 * openFade * twinkle).toFixed(3)})`);
+          grad.addColorStop(1.0, `rgba(${r}, ${g}, ${b}, 0)`);
+          ctx2d.fillStyle = grad;
+          ctx2d.beginPath();
+          ctx2d.arc(p.x, p.y, haloR, 0, Math.PI * 2);
+          ctx2d.fill();
+
+          // Delicate 4-point diffraction spikes on hero stars (Betelgeuse, Rigel, Aldebaran, Deneb, Polaris, etc.)
+          if (st.isHero) {
+            const spikeLen = haloR * 1.12;
+            ctx2d.strokeStyle = `rgba(${r}, ${g}, ${b}, ${(0.44 * openFade * twinkle).toFixed(3)})`;
+            ctx2d.lineWidth = 1.0;
+            ctx2d.beginPath();
+            ctx2d.moveTo(p.x - spikeLen, p.y);
+            ctx2d.lineTo(p.x + spikeLen, p.y);
+            ctx2d.moveTo(p.x, p.y - spikeLen);
+            ctx2d.lineTo(p.x, p.y + spikeLen);
+            ctx2d.stroke();
+          }
+
+          // Crisp luminous pinpoint core
+          ctx2d.fillStyle = `rgba(255, 253, 248, ${(0.96 * openFade).toFixed(3)})`;
+          ctx2d.beginPath();
+          ctx2d.arc(p.x, p.y, coreR * 0.72, 0, Math.PI * 2);
+          ctx2d.fill();
+        });
+
+        // 3. Whisper-subtle constellation label (strictly inside clipped open portal)
+        if (visiblePortalStars >= 3) {
+          const cx = sumX / visiblePortalStars;
+          const cy = maxY + spec.labelOffsetY;
+          ctx2d.font = '500 9.5px "SF Mono", "JetBrains Mono", ui-monospace, monospace';
+          ctx2d.textAlign = "center";
+          ctx2d.textBaseline = "top";
+          ctx2d.fillStyle = `rgba(${lr}, ${lg}, ${lb}, ${(0.62 * openFade).toFixed(3)})`;
+          ctx2d.fillText(spec.name, cx, cy);
+        }
+      });
+
+      ctx2d.restore();
+    }
+
     const MAX_SNOW = 140;
     const snowflakes = [];
     for (let i = 0; i < MAX_SNOW; i++) {
@@ -1837,15 +2311,16 @@
     const sparks = [];
 
     function spawnSeamSparks(count = 16) {
+      if (state.open <= 0.005) return;
+      const halfW = state.skyW * 0.5;
       const halfD = state.skyD * 0.45;
-      const edgeX = state.skyW * 0.5 * state.open;
+      const openRightX = -halfW + state.skyW * state.open;
       for (let i = 0; i < count; i++) {
-        const side = Math.random() < 0.5 ? -1 : 1;
         sparks.push({
-          x: side * edgeX + (Math.random() - 0.5) * 0.06,
+          x: openRightX + (Math.random() - 0.5) * 0.05,
           y: state.ceilingY - 0.01,
           z: state.skyCenterZ + (Math.random() * 2 - 1) * halfD,
-          vx: side * (0.25 + Math.random() * 0.55),
+          vx: 0.18 + Math.random() * 0.48,
           vy: -0.15 - Math.random() * 0.35,
           vz: (Math.random() - 0.5) * 0.25,
           life: 1.0,
@@ -1860,16 +2335,21 @@
 
       const halfW = state.skyW * 0.5;
       const halfD = state.skyD * 0.5;
-      const openHalfX = halfW * state.open;
+      const openRightX = -halfW + state.skyW * state.open;
 
-      // 1. Update & Draw 3D Falling Snowflakes coming through the open skylight
-      if (state.showSnow && state.open > 0.06) {
+      // 1. Draw 6 Winter Constellations strictly clipped inside the open ceiling portal
+      drawConstellations(basis, halfW, openRightX, halfD);
+
+      // 2. Update & Draw 3D Falling Snowflakes spanning the open left-to-right region [-halfW, openRightX]
+      if (state.showSnow && state.open > 0.04) {
+        const openSpanX = Math.max(0.08, openRightX - (-halfW));
+        const marginX = Math.min(0.18, openSpanX * 0.12);
         const activeCount = Math.floor(MAX_SNOW * Math.min(1, state.open * 1.15));
         for (let i = 0; i < activeCount; i++) {
           const s = snowflakes[i];
           if (s.y < 0.04 || s.alpha <= 0.01) {
             if (Math.random() < dt * 2.2) {
-              s.x = (Math.random() * 2 - 1) * Math.max(openHalfX * 0.92, 0.08);
+              s.x = (-halfW + marginX) + Math.random() * Math.max(0.04, openSpanX - marginX * 2);
               s.y = state.ceilingY + 0.05 + Math.random() * 0.15;
               s.z = state.skyCenterZ + (Math.random() * 2 - 1) * halfD * 0.92;
               s.vy = -(0.28 + Math.random() * 0.32);
@@ -1901,7 +2381,7 @@
         }
       }
 
-      // 2. Update & Draw Seam Sparkles
+      // 3. Update & Draw Leading-Edge Sparkles (only while opening/sliding)
       for (let i = sparks.length - 1; i >= 0; i--) {
         const sp = sparks[i];
         sp.x += sp.vx * dt;
@@ -1922,109 +2402,14 @@
           ctx2d.fill();
         }
       }
-
-      // 3. Diegetic Spatial Gesture Guide directly anchored on the 3D Ceiling Seam!
-      if (state.showGuides) {
-        const guideZ = -0.55;
-        const centerPt = projectPoint([0, state.ceilingY - 0.01, guideZ], basis);
-        const guideAlpha = Math.max(0, 1 - state.open * 3.8);
-
-        if (centerPt && guideAlpha > 0.02) {
-          const leftPt  = projectPoint([-0.55, state.ceilingY - 0.01, guideZ], basis);
-          const rightPt = projectPoint([ 0.55, state.ceilingY - 0.01, guideZ], basis);
-
-          if (leftPt && rightPt) {
-            const breathe = 0.5 + 0.5 * Math.sin(state.time * 2.6);
-            const drift = (state.time * 0.55) % 1.0;
-            const alpha = guideAlpha * (0.62 + 0.35 * breathe + (state.hoveringSkylight ? 0.25 : 0));
-
-            ctx2d.save();
-            // Animated outward push chevrons along the real 3D ceiling plane
-            const dxL = leftPt.x - centerPt.x;
-            const dyL = leftPt.y - centerPt.y;
-            const dxR = rightPt.x - centerPt.x;
-            const dyR = rightPt.y - centerPt.y;
-
-            const drawArrow = (ox, oy, dx, dy, phase) => {
-              const px = ox + dx * (0.28 + phase * 0.55);
-              const py = oy + dy * (0.28 + phase * 0.55);
-              const ang = Math.atan2(dy, dx);
-              const a = Math.sin(phase * Math.PI) * alpha;
-              ctx2d.save();
-              ctx2d.translate(px, py);
-              ctx2d.rotate(ang);
-              ctx2d.strokeStyle = `rgba(255, 236, 190, ${a.toFixed(3)})`;
-              ctx2d.lineWidth = 2.2;
-              ctx2d.lineCap = "round";
-              ctx2d.lineJoin = "round";
-              ctx2d.beginPath();
-              ctx2d.moveTo(-6, -7);
-              ctx2d.lineTo(4, 0);
-              ctx2d.lineTo(-6, 7);
-              ctx2d.stroke();
-              ctx2d.restore();
-            };
-
-            drawArrow(centerPt.x, centerPt.y, dxL, dyL, drift);
-            drawArrow(centerPt.x, centerPt.y, dxL, dyL, (drift + 0.5) % 1.0);
-            drawArrow(centerPt.x, centerPt.y, dxR, dyR, drift);
-            drawArrow(centerPt.x, centerPt.y, dxR, dyR, (drift + 0.5) % 1.0);
-
-            // Subtle translucent spatial pill on the seam
-            const label = state.hoveringSkylight ? "←   Swipe Ceiling Apart   →" : "←   ✦  Swipe Ceiling to Open Sky   →";
-            ctx2d.font = '600 12px "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif';
-            const tw = ctx2d.measureText(label).width;
-            const pw = tw + 26;
-            const ph = 30;
-            const bx = centerPt.x - pw * 0.5;
-            const by = centerPt.y - ph * 0.5;
-
-            ctx2d.fillStyle = `rgba(14, 18, 32, ${(0.58 * alpha).toFixed(3)})`;
-            ctx2d.strokeStyle = state.hoveringSkylight
-              ? `rgba(99, 240, 200, ${(0.78 * alpha).toFixed(3)})`
-              : `rgba(245, 211, 140, ${(0.55 * alpha).toFixed(3)})`;
-            ctx2d.lineWidth = 1.2;
-
-            ctx2d.beginPath();
-            ctx2d.roundRect(bx, by, pw, ph, 15);
-            ctx2d.fill();
-            ctx2d.stroke();
-
-            ctx2d.fillStyle = `rgba(255, 249, 236, ${Math.min(1, alpha * 1.1).toFixed(3)})`;
-            ctx2d.textAlign = "center";
-            ctx2d.textBaseline = "middle";
-            ctx2d.fillText(label, centerPt.x, centerPt.y + 0.5);
-            ctx2d.restore();
-          }
-        }
-
-        // While actively swiping, show subtle symmetric dual-hand glow dots on both sliding edges
-        if (state.draggingMode === "swipe" || state.swipePulse > 0.08) {
-          const edgeAlpha = Math.max(state.draggingMode === "swipe" ? 0.85 : 0, state.swipePulse);
-          const lEdge = projectPoint([-openHalfX, state.ceilingY - 0.01, -0.55], basis);
-          const rEdge = projectPoint([ openHalfX, state.ceilingY - 0.01, -0.55], basis);
-          [lEdge, rEdge].forEach((pt) => {
-            if (!pt) return;
-            const g = ctx2d.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, 26);
-            g.addColorStop(0, `rgba(255, 246, 215, ${(edgeAlpha * 0.9).toFixed(3)})`);
-            g.addColorStop(0.4, `rgba(99, 240, 200, ${(edgeAlpha * 0.45).toFixed(3)})`);
-            g.addColorStop(1, "rgba(99, 240, 200, 0)");
-            ctx2d.fillStyle = g;
-            ctx2d.beginPath();
-            ctx2d.arc(pt.x, pt.y, 26, 0, Math.PI * 2);
-            ctx2d.fill();
-          });
-        }
-      }
     }
 
     // =========================================================================
-    // 6. INTERACTION: DIRECT CEILING SWIPE + HEAD LOOK-AROUND + TOUCH SPREAD
+    // 6. INTERACTION: LEFT -> RIGHT CEILING SWIPE + HEAD LOOK-AROUND
     // =========================================================================
     let pointerDown = false;
     let lastX = 0;
     let lastY = 0;
-    let swipeSide = 1;       // +1 if grabbing right side, -1 if left, 0 if center seam
     let swipeStartOpen = 0;
     let swipeAccumX = 0;
     let lastTapTime = 0;
@@ -2037,7 +2422,7 @@
       state.targetOpen = Math.max(0, Math.min(1, val));
       if (chimeIfThreshold && prev < 0.12 && state.targetOpen >= 0.12) {
         playChime(1.0);
-        spawnSeamSparks(22);
+        spawnSeamSparks(20);
       } else if (chimeIfThreshold && prev > 0.15 && state.targetOpen <= 0.05) {
         playChime(0.75);
       }
@@ -2048,7 +2433,7 @@
       glCanvas.setPointerCapture(e.pointerId);
       activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-      // Two-finger spread gesture (simulates two-hand push apart on touchpads/screens)
+      // Two-finger spread gesture
       if (activeTouches.size === 2) {
         const pts = [...activeTouches.values()];
         pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
@@ -2065,7 +2450,7 @@
 
       const hit = raycastCeiling(e.clientX, e.clientY);
 
-      // Double-click / double-tap on skylight toggles open/closed
+      // Double-click / double-tap on ceiling toggles open/closed
       const now = performance.now();
       if (hit && hit.inSkylight && now - lastTapTime < 310) {
         const opening = state.targetOpen < 0.5;
@@ -2080,12 +2465,6 @@
       if (hit && hit.inSkylight && !e.shiftKey) {
         state.draggingMode = "swipe";
         state.swipePulse = 0.85;
-        // Determine whether user grabbed left panel, right panel, or center seam
-        if (state.open < 0.12 && Math.abs(hit.hitX) < 0.35) {
-          swipeSide = 0; // Center seam: swipe either direction opens smoothly!
-        } else {
-          swipeSide = hit.hitX >= 0 ? 1 : -1;
-        }
         glCanvas.style.cursor = "grabbing";
       } else {
         state.draggingMode = "look";
@@ -2121,17 +2500,10 @@
       lastY = e.clientY;
 
       if (state.draggingMode === "swipe") {
-        const normSpan = Math.max(220, cssW * 0.24);
+        // Direct Left -> Right swipe opens (dx > 0); Right -> Left closes (dx < 0)
+        const normSpan = Math.max(260, cssW * 0.34);
         swipeAccumX += dx;
-
-        let nextOpen;
-        if (swipeSide === 0) {
-          // Swiping from closed center seam in EITHER horizontal direction slides the sky open!
-          nextOpen = swipeStartOpen + Math.abs(swipeAccumX) / normSpan;
-        } else {
-          // Pulling outward from center opens; pushing inward closes
-          nextOpen = swipeStartOpen + (swipeAccumX * swipeSide) / normSpan;
-        }
+        const nextOpen = swipeStartOpen + swipeAccumX / normSpan;
 
         const prev = state.targetOpen;
         setSkyTarget(nextOpen, true);
@@ -2204,11 +2576,11 @@
 
     function updateSpecBox() {
       const relHead = (state.ceilingY - 1.55).toFixed(2);
-      const travel = (state.skyW * 0.5).toFixed(2);
+      const travel = state.skyW.toFixed(2);
       elSpec.innerHTML =
-        `Ceiling: <strong>headY + ${relHead} m</strong> (${state.ceilingY.toFixed(2)} m)<br />` +
-        `Opening: <strong>Full Ceiling (5.60 × 5.60 m)</strong><br />` +
-        `Panel travel: <strong>${travel} m</strong> each side · Rim ${state.slabDepth.toFixed(2)} m`;
+        `Ceiling: <strong>headY + ${relHead} m</strong> (${state.ceilingY.toFixed(2)} m) · Rim ${state.slabDepth.toFixed(2)} m<br />` +
+        `Swipe: <strong>Left → Right</strong> (${travel} m) · <strong>4-Boundary Frame</strong><br />` +
+        `Sky: <strong>Sky-Only</strong> · <strong>6 Winter Constellations</strong>`;
     }
 
     function syncOpenUI() {
@@ -2292,9 +2664,9 @@
         sw.classList.toggle("on", state[key]);
       });
     };
-    bindToggle("toggle-shafts", "sw-shafts", "showShafts");
-    bindToggle("toggle-snow",   "sw-snow",   "showSnow");
-    bindToggle("toggle-guides", "sw-guides", "showGuides");
+    bindToggle("toggle-constellations", "sw-constellations", "showConstellations");
+    bindToggle("toggle-shafts",         "sw-shafts",         "showShafts");
+    bindToggle("toggle-snow",           "sw-snow",           "showSnow");
 
     // Camera presets
     document.querySelectorAll(".cam-btn").forEach((btn) => {

@@ -4,19 +4,38 @@ import com.merrychristmas.spatial.model.CeilingPlacement
 import com.merrychristmas.spatial.model.FloorPlacement
 import com.merrychristmas.spatial.model.RitualEngine
 import com.merrychristmas.spatial.model.SurfaceSource
+import com.merrychristmas.spatial.scene.ChristmasSceneController
+import com.merrychristmas.spatial.spatial.CEILING_BOUNDARY_HALF_THICKNESS_METERS
+import com.merrychristmas.spatial.spatial.CEILING_EDGE_FADE_IN_END
+import com.merrychristmas.spatial.spatial.CEILING_FEATHER_DEPTH_METERS
+import com.merrychristmas.spatial.spatial.CEILING_OPEN_VISIBILITY_THRESHOLD
 import com.merrychristmas.spatial.spatial.DefaultRoomSurfaceProvider
 import com.merrychristmas.spatial.spatial.ObservedPlane
 import com.merrychristmas.spatial.spatial.PlaneKind
 import com.merrychristmas.spatial.spatial.Quat4
 import com.merrychristmas.spatial.spatial.Vec3
+import com.merrychristmas.spatial.spatial.WALL_BLEND_HEIGHT_METERS
+import com.merrychristmas.spatial.spatial.computeCeilingEdgeBlendLayout
+import com.merrychristmas.spatial.spatial.computeCeilingEdgeBlendOpacity
 import com.merrychristmas.spatial.spatial.computeCeilingPortalLayout
+import com.merrychristmas.spatial.spatial.computeGiftAnchorPosition
+import com.merrychristmas.spatial.spatial.computeGiftHoverPose
+import com.merrychristmas.spatial.spatial.computeHeroTreeScale
+import com.merrychristmas.spatial.spatial.computeSantaCeilingSafeScale
+import com.merrychristmas.spatial.spatial.computeSantaHoverPose
+import com.merrychristmas.spatial.spatial.computeTreeReticleTarget
+import com.merrychristmas.spatial.spatial.computeYawFacingUserDegrees
+import com.merrychristmas.spatial.spatial.intersectRayWithHorizontalPlane
 import com.merrychristmas.spatial.spatial.normalizeRoomYawDegrees
+import com.merrychristmas.spatial.spatial.orientCeilingLeftToRight
+import com.merrychristmas.spatial.spatial.projectHorizontalDragAlongAxis
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -297,7 +316,7 @@ class RoomSurfaceProviderTest {
     }
 
     @Test
-    fun ceilingPortalLayoutAlignsTrimHalvesAndCornersFlushWithRotatedOffOriginRoom() {
+    fun ceilingPortalLayoutHidesClosedBoundariesAndFramesAllFourEdgesWhenOpen() {
         val ceiling = CeilingPlacement(
             centerXMeters = 1.40f,
             heightMeters = 2.79f,
@@ -307,33 +326,124 @@ class RoomSurfaceProviderTest {
             depthMeters = 3.40f,
             source = SurfaceSource.ROOM_CAPTURE_CEILING
         )
-
-        // At 0% open: both trims meet at the center seam
-        val closed = computeCeilingPortalLayout(ceiling, openProgress = 0f)
-        assertEquals(1.40f, closed.leftTrimWorldPos.x, 0.001f)
-        assertEquals(-0.80f, closed.leftTrimWorldPos.z, 0.001f)
-        assertEquals(closed.leftTrimWorldPos, closed.rightTrimWorldPos)
-
-        // At 50% open: trims sit +/- 1.05m along rotated +X = (cos 30, 0, -sin 30)
-        val half = computeCeilingPortalLayout(ceiling, openProgress = 0.5f)
         val cos30 = cos(30.0 * PI / 180.0).toFloat()
         val sin30 = sin(30.0 * PI / 180.0).toFloat()
-        assertEquals(1.40f - 1.05f * cos30, half.leftTrimWorldPos.x, 0.002f)
-        assertEquals(-0.80f + 1.05f * sin30, half.leftTrimWorldPos.z, 0.002f)
-        assertEquals(1.40f + 1.05f * cos30, half.rightTrimWorldPos.x, 0.002f)
-        assertEquals(-0.80f - 1.05f * sin30, half.rightTrimWorldPos.z, 0.002f)
-        assertEquals(2.79f - 0.008f, half.leftTrimWorldPos.y, 0.001f)
-
-        // At 100% open: all 4 portal corners match exact rotated room ceiling corners at y = 2.79m
-        val full = computeCeilingPortalLayout(ceiling, openProgress = 1.0f)
-        assertEquals(4, full.openCornersWorld.size)
         val right = Vec3(cos30, 0f, -sin30)
         val depth = Vec3(sin30, 0f, cos30)
+        val center = Vec3(1.40f, 2.79f, -0.80f)
+        val halfW = 2.10f
+        val halfD = 1.70f
+        val inset = CEILING_BOUNDARY_HALF_THICKNESS_METERS
+        val dropY = 2.79f - 0.008f
+
+        fun expectedWorld(lx: Float, lz: Float): Vec3 = Vec3(
+            x = center.x + right.x * lx + depth.x * lz,
+            y = dropY,
+            z = center.z + right.z * lx + depth.z * lz
+        )
+
+        // At 0% open (and at threshold 0.005f): all 4 boundaries hidden and ZERO seam line
+        val closed = computeCeilingPortalLayout(ceiling, openProgress = 0f)
+        assertFalse(closed.showBoundaries)
+        assertFalse(closed.showSeamLine)
+        assertEquals(-halfW, closed.leftEdgeLocalX, 0.001f)
+        assertEquals(-halfW, closed.leadingEdgeLocalX, 0.001f)
+        assertEquals(-halfW, closed.openCenterLocalX, 0.001f)
+
+        val atThreshold = computeCeilingPortalLayout(ceiling, openProgress = CEILING_OPEN_VISIBILITY_THRESHOLD)
+        assertFalse(atThreshold.showBoundaries)
+        assertFalse(atThreshold.showSeamLine)
+
+        // At 50% open: opens [-halfW, 0] with center at -halfW / 2; all 4 boundaries visible & exact
+        val half = computeCeilingPortalLayout(ceiling, openProgress = 0.5f)
+        assertTrue(half.showBoundaries)
+        assertFalse(half.showSeamLine)
+        assertEquals(halfW, half.openWidthMeters, 0.001f)
+        assertEquals(-halfW, half.leftEdgeLocalX, 0.001f)
+        assertEquals(0f, half.leadingEdgeLocalX, 0.001f)
+        assertEquals(-halfW * 0.5f, half.openCenterLocalX, 0.001f)
+        assertEquals(center.x - right.x * (halfW * 0.5f), half.openPortalCenterWorldPos.x, 0.002f)
+        assertEquals(center.z - right.z * (halfW * 0.5f), half.openPortalCenterWorldPos.z, 0.002f)
+
+        // Left boundary: x = -halfW + 0.03, yaw = 90°, scaleX = depthMeters
+        assertEquals(-halfW + inset, half.leftBoundary.localPosition.x, 0.0005f)
+        assertEquals(-0.008f, half.leftBoundary.localPosition.y, 0.0005f)
+        assertEquals(0f, half.leftBoundary.localPosition.z, 0.0005f)
+        assertEquals(90f, half.leftBoundary.localYawDegrees, 0.001f)
+        assertEquals(3.40f, half.leftBoundary.scaleX, 0.001f)
+        val halfLeftWorld = expectedWorld(-halfW + inset, 0f)
+        assertEquals(halfLeftWorld.x, half.leftTrimWorldPos.x, 0.002f)
+        assertEquals(halfLeftWorld.y, half.leftTrimWorldPos.y, 0.001f)
+        assertEquals(halfLeftWorld.z, half.leftTrimWorldPos.z, 0.002f)
+
+        // Right / Leading boundary: x = leadingEdgeLocalX - 0.03 = -0.03, yaw = 90°, scaleX = depthMeters
+        assertEquals(0f - inset, half.rightBoundary.localPosition.x, 0.0005f)
+        assertEquals(0f, half.rightBoundary.localPosition.z, 0.0005f)
+        assertEquals(90f, half.rightBoundary.localYawDegrees, 0.001f)
+        assertEquals(3.40f, half.rightBoundary.scaleX, 0.001f)
+        val halfRightWorld = expectedWorld(-inset, 0f)
+        assertEquals(halfRightWorld.x, half.rightTrimWorldPos.x, 0.002f)
+        assertEquals(halfRightWorld.z, half.rightTrimWorldPos.z, 0.002f)
+
+        // Front boundary: z = -halfD + 0.03, x = openCenterLocalX, yaw = 0°, scaleX = openWidth
+        assertEquals(-halfW * 0.5f, half.frontBoundary.localPosition.x, 0.0005f)
+        assertEquals(-halfD + inset, half.frontBoundary.localPosition.z, 0.0005f)
+        assertEquals(0f, half.frontBoundary.localYawDegrees, 0.001f)
+        assertEquals(halfW, half.frontBoundary.scaleX, 0.001f)
+        val halfFrontWorld = expectedWorld(-halfW * 0.5f, -halfD + inset)
+        assertEquals(halfFrontWorld.x, half.frontTrimWorldPos.x, 0.002f)
+        assertEquals(halfFrontWorld.z, half.frontTrimWorldPos.z, 0.002f)
+
+        // Back boundary: z = +halfD - 0.03, x = openCenterLocalX, yaw = 0°, scaleX = openWidth
+        assertEquals(-halfW * 0.5f, half.backBoundary.localPosition.x, 0.0005f)
+        assertEquals(halfD - inset, half.backBoundary.localPosition.z, 0.0005f)
+        assertEquals(0f, half.backBoundary.localYawDegrees, 0.001f)
+        assertEquals(halfW, half.backBoundary.scaleX, 0.001f)
+        val halfBackWorld = expectedWorld(-halfW * 0.5f, halfD - inset)
+        assertEquals(halfBackWorld.x, half.backTrimWorldPos.x, 0.002f)
+        assertEquals(halfBackWorld.z, half.backTrimWorldPos.z, 0.002f)
+
+        val expectedHalfCorners = listOf(
+            center - right * halfW - depth * halfD,
+            center - depth * halfD,
+            center + depth * halfD,
+            center - right * halfW + depth * halfD
+        )
+        expectedHalfCorners.forEachIndexed { idx, expected ->
+            val actual = half.openCornersWorld[idx]
+            assertEquals("halfCorner[$idx].x", expected.x, actual.x, 0.002f)
+            assertEquals("halfCorner[$idx].z", expected.z, actual.z, 0.002f)
+        }
+
+        // At 100% open: opens [-halfW, +halfW] centered at 0; ALL 4 boundaries remain visible
+        val full = computeCeilingPortalLayout(ceiling, openProgress = 1.0f)
+        assertTrue(full.showBoundaries)
+        assertFalse(full.showSeamLine)
+        assertEquals(4.20f, full.openWidthMeters, 0.001f)
+        assertEquals(0f, full.openCenterLocalX, 0.001f)
+        assertEquals(halfW, full.leadingEdgeLocalX, 0.001f)
+
+        assertEquals(-halfW + inset, full.leftBoundary.localPosition.x, 0.0005f)
+        assertEquals(3.40f, full.leftBoundary.scaleX, 0.001f)
+        assertEquals(halfW - inset, full.rightBoundary.localPosition.x, 0.0005f)
+        assertEquals(3.40f, full.rightBoundary.scaleX, 0.001f)
+        assertEquals(0f, full.frontBoundary.localPosition.x, 0.0005f)
+        assertEquals(-halfD + inset, full.frontBoundary.localPosition.z, 0.0005f)
+        assertEquals(4.20f, full.frontBoundary.scaleX, 0.001f)
+        assertEquals(0f, full.backBoundary.localPosition.x, 0.0005f)
+        assertEquals(halfD - inset, full.backBoundary.localPosition.z, 0.0005f)
+        assertEquals(4.20f, full.backBoundary.scaleX, 0.001f)
+
+        val fullRightWorld = expectedWorld(halfW - inset, 0f)
+        assertEquals(fullRightWorld.x, full.rightTrimWorldPos.x, 0.002f)
+        assertEquals(fullRightWorld.z, full.rightTrimWorldPos.z, 0.002f)
+
+        assertEquals(4, full.openCornersWorld.size)
         val expectedCorners = listOf(
-            Vec3(1.40f, 2.79f, -0.80f) - right * 2.10f - depth * 1.70f,
-            Vec3(1.40f, 2.79f, -0.80f) + right * 2.10f - depth * 1.70f,
-            Vec3(1.40f, 2.79f, -0.80f) + right * 2.10f + depth * 1.70f,
-            Vec3(1.40f, 2.79f, -0.80f) - right * 2.10f + depth * 1.70f
+            center - right * halfW - depth * halfD,
+            center + right * halfW - depth * halfD,
+            center + right * halfW + depth * halfD,
+            center - right * halfW + depth * halfD
         )
         expectedCorners.forEachIndexed { idx, expected ->
             val actual = full.openCornersWorld[idx]
@@ -341,6 +451,49 @@ class RoomSurfaceProviderTest {
             assertEquals("corner[$idx].y", expected.y, actual.y, 0.002f)
             assertEquals("corner[$idx].z", expected.z, actual.z, 0.002f)
         }
+    }
+
+    @Test
+    fun orientCeilingLeftToRightAlignsOpeningAxisWithUserRightAcrossAllHeadings() {
+        val base = CeilingPlacement(
+            centerXMeters = 0f,
+            heightMeters = 2.80f,
+            centerZMeters = 0f,
+            yawDegrees = 0f,
+            widthMeters = 4.60f,
+            depthMeters = 3.40f,
+            source = SurfaceSource.ROOM_CAPTURE_CEILING
+        )
+
+        // User facing -Z -> userRight is +X -> yaw stays 0°
+        val facingNorth = orientCeilingLeftToRight(base, userForwardX = 0f, userForwardZ = -1f)
+        assertEquals(0f, facingNorth.yawDegrees, 0.01f)
+        assertEquals(4.60f, facingNorth.widthMeters, 0.01f)
+
+        // User facing +Z (turned 180°) -> userRight is -X -> yaw flips by 180° so -halfW is on user's LEFT
+        val facingSouth = orientCeilingLeftToRight(base, userForwardX = 0f, userForwardZ = 1f)
+        assertEquals(180f, abs(facingSouth.yawDegrees), 0.01f)
+        assertEquals(4.60f, facingSouth.widthMeters, 0.01f)
+        assertEquals(-1f, computeCeilingPortalLayout(facingSouth, 0.5f).rightAxisXZ.x, 0.001f)
+
+        // User facing +X -> userRight is +Z -> yaw rotates to -90° with width/depth swapped cleanly
+        val facingEast = orientCeilingLeftToRight(base, userForwardX = 1f, userForwardZ = 0f)
+        assertEquals(-90f, facingEast.yawDegrees, 0.01f)
+        assertEquals(3.40f, facingEast.widthMeters, 0.01f)
+        assertEquals(4.60f, facingEast.depthMeters, 0.01f)
+        assertEquals(1f, computeCeilingPortalLayout(facingEast, 0.5f).rightAxisXZ.z, 0.001f)
+
+        // Horizontal drag projection along +U: left -> right opens (+), right -> left closes (-)
+        val openDrag = projectHorizontalDragAlongAxis(dragX = 120f, dragZ = 0f, axisX = 1f, axisZ = 0f)
+        val closeDrag = projectHorizontalDragAlongAxis(dragX = -120f, dragZ = 0f, axisX = 1f, axisZ = 0f)
+        assertTrue(openDrag > 0f)
+        assertTrue(closeDrag < 0f)
+
+        // When room is flipped 180° (+U = -X), dragging along -X opens and +X closes
+        val flippedOpen = projectHorizontalDragAlongAxis(dragX = -120f, dragZ = 0f, axisX = -1f, axisZ = 0f)
+        val flippedClose = projectHorizontalDragAlongAxis(dragX = 120f, dragZ = 0f, axisX = -1f, axisZ = 0f)
+        assertTrue(flippedOpen > 0f)
+        assertTrue(flippedClose < 0f)
     }
 
     @Test
@@ -563,6 +716,8 @@ class RoomSurfaceProviderTest {
         assertEquals(3.93f, engine.ceilingPlacement.heightMeters, 0.02f)
         assertEquals(-3.50f, engine.ceilingPlacement.centerXMeters, 0.05f)
         assertEquals(6.00f, engine.ceilingPlacement.centerZMeters, 0.05f)
+        // Launch forward locked once at (0, -1) upstairs, so downstairs keeps yaw=0° (width 4.40m, depth 3.80m)
+        assertEquals(0f, engine.ceilingPlacement.yawDegrees, 0.05f)
         assertEquals(4.40f, engine.ceilingPlacement.widthMeters, 0.05f)
         assertEquals(3.80f, engine.ceilingPlacement.depthMeters, 0.05f)
         assertEquals(0.59f, engine.floorPlacement.yMeters, 0.02f)
@@ -627,7 +782,7 @@ class RoomSurfaceProviderTest {
 
     @Test
     fun treePlacementAnchorsInFrontOfUserAndClampsInsideCapturedRoom() {
-        val engine = RitualEngine()
+        val engine = RitualEngine(skyOnlyMode = false)
         // User stands downstairs at (-3.55, 2.20, 6.05) facing +X (1, 0) in a room centered at (-3.50, 6.00)
         // with width = 4.40m (X in [-5.70, -1.30]) and depth = 3.80m (Z in [4.10, 7.90])
         engine.updateHeadPose(
@@ -688,5 +843,240 @@ class RoomSurfaceProviderTest {
             assertTrue("range($input): $yaw", yaw > -45f - 1e-4f && yaw <= 45f + 1e-4f)
             assertTrue(abs(yaw) <= 45f + 1e-4f)
         }
+    }
+
+    @Test
+    fun ceilingEdgeBlendLayoutHidesWhenClosedFadesInSmoothlyAndFramesAllFourWalls() {
+        val ceiling = CeilingPlacement(
+            centerXMeters = 0f,
+            heightMeters = 2.80f,
+            centerZMeters = 0f,
+            yawDegrees = 0f,
+            widthMeters = 4.40f,
+            depthMeters = 3.60f,
+            source = SurfaceSource.ROOM_CAPTURE_CEILING
+        )
+
+        // Closed & at visibility threshold: 100% hidden with exact 0 opacity
+        assertEquals(0f, computeCeilingEdgeBlendOpacity(0f), 1e-6f)
+        assertEquals(0f, computeCeilingEdgeBlendOpacity(CEILING_OPEN_VISIBILITY_THRESHOLD), 1e-6f)
+        val closedPortal = computeCeilingPortalLayout(ceiling, openProgress = CEILING_OPEN_VISIBILITY_THRESHOLD)
+        val closedBlend = computeCeilingEdgeBlendLayout(closedPortal, openProgress = CEILING_OPEN_VISIBILITY_THRESHOLD)
+        assertFalse(closedBlend.visible)
+        assertEquals(0f, closedBlend.fadeAlpha, 1e-6f)
+
+        // Mid fade-in (open = 0.0625, halfway between 0.005 and 0.12): smoothstep = 0.5, and narrow feather stays inside opening
+        val midFadeOpen = 0.5f * (CEILING_OPEN_VISIBILITY_THRESHOLD + CEILING_EDGE_FADE_IN_END)
+        val midFadePortal = computeCeilingPortalLayout(ceiling, openProgress = midFadeOpen)
+        val midFadeBlend = computeCeilingEdgeBlendLayout(midFadePortal, openProgress = midFadeOpen)
+        assertTrue(midFadeBlend.visible)
+        assertEquals(0.5f, midFadeBlend.fadeAlpha, 0.01f)
+        assertTrue(
+            "Narrow opening ceiling feather must never overhang past half open width",
+            midFadeBlend.leftCeilingFeather.scaleY <= midFadePortal.openWidthMeters * 0.5f + 1e-4f
+        )
+
+        // Full open (100%): full fadeAlpha = 1.0, all 4 wall curtains face inward, all 4 ceiling feathers face downward
+        val fullPortal = computeCeilingPortalLayout(ceiling, openProgress = 1.0f)
+        val fullBlend = computeCeilingEdgeBlendLayout(fullPortal, openProgress = 1.0f)
+        assertTrue(fullBlend.visible)
+        assertEquals(1f, fullBlend.fadeAlpha, 1e-6f)
+
+        // Verify vertical wall-wash blur veils span y = [0 .. -0.42m] and face strictly inward
+        assertEquals(0.42f, WALL_BLEND_HEIGHT_METERS, 1e-5f)
+        assertEquals(0.38f, CEILING_FEATHER_DEPTH_METERS, 1e-5f)
+        assertEquals(0.14f, CEILING_EDGE_FADE_IN_END, 1e-5f)
+        val wallChecks = listOf(
+            fullBlend.leftWallCurtain to Vec3(1f, 0f, 0f),
+            fullBlend.rightWallCurtain to Vec3(-1f, 0f, 0f),
+            fullBlend.frontWallCurtain to Vec3(0f, 0f, 1f),
+            fullBlend.backWallCurtain to Vec3(0f, 0f, -1f)
+        )
+        for ((strip, expectedInward) in wallChecks) {
+            assertEquals(-WALL_BLEND_HEIGHT_METERS * 0.5f, strip.localPosition.y, 0.0005f)
+            assertEquals(WALL_BLEND_HEIGHT_METERS, strip.scaleY, 0.0005f)
+            val up = strip.localRotation.rotate(Vec3(0f, 1f, 0f))
+            val normal = strip.localRotation.rotate(Vec3(0f, 0f, 1f))
+            assertEquals(1f, up.y, 0.001f)
+            assertEquals(expectedInward.x, normal.x, 0.001f)
+            assertEquals(expectedInward.y, normal.y, 0.001f)
+            assertEquals(expectedInward.z, normal.z, 0.001f)
+        }
+
+        // Verify horizontal ceiling feathers face downward (-Y) with local +Y pointing to each wall
+        val featherChecks = listOf(
+            fullBlend.leftCeilingFeather to Vec3(-1f, 0f, 0f),
+            fullBlend.rightCeilingFeather to Vec3(1f, 0f, 0f),
+            fullBlend.frontCeilingFeather to Vec3(0f, 0f, -1f),
+            fullBlend.backCeilingFeather to Vec3(0f, 0f, 1f)
+        )
+        for ((strip, expectedWallDir) in featherChecks) {
+            assertEquals(CEILING_FEATHER_DEPTH_METERS, strip.scaleY, 0.0005f)
+            val wallDir = strip.localRotation.rotate(Vec3(0f, 1f, 0f))
+            val normal = strip.localRotation.rotate(Vec3(0f, 0f, 1f))
+            assertEquals(expectedWallDir.x, wallDir.x, 0.001f)
+            assertEquals(expectedWallDir.y, wallDir.y, 0.001f)
+            assertEquals(expectedWallDir.z, wallDir.z, 0.001f)
+            assertEquals(-1f, normal.y, 0.001f)
+        }
+    }
+
+    @Test
+    fun rayFloorIntersectionAndReticleClampingRespectDistanceAndRoomWallMargin() {
+        // Downward ray hits floor plane exactly
+        val hit = intersectRayWithHorizontalPlane(
+            rayOrigin = Vec3(0f, 1.50f, 0f),
+            rayDirection = Vec3(0f, -0.75f, -1.0f),
+            planeY = 0.0f
+        )
+        assertNotNull(hit)
+        assertEquals(0f, hit!!.x, 0.001f)
+        assertEquals(0f, hit.y, 0.001f)
+        assertEquals(-2.0f, hit.z, 0.001f)
+
+        // Parallel or upward rays return null
+        assertNull(intersectRayWithHorizontalPlane(Vec3(0f, 1.5f, 0f), Vec3(0f, 0f, -1f), 0f))
+        assertNull(intersectRayWithHorizontalPlane(Vec3(0f, 1.5f, 0f), Vec3(0f, 0.5f, -1f), 0f))
+        assertNull(intersectRayWithHorizontalPlane(Vec3(Float.NaN, 1.5f, 0f), Vec3(0f, -1f, 0f), 0f))
+
+        val ceiling = CeilingPlacement(
+            centerXMeters = 0f,
+            heightMeters = 2.80f,
+            centerZMeters = 0f,
+            yawDegrees = 0f,
+            widthMeters = 4.60f, // X in [-2.30, +2.30] -> with 0.85 m margin: [-1.45, +1.45]
+            depthMeters = 5.00f, // Z in [-2.50, +2.50] -> with 0.85 m margin: [-1.65, +1.65]
+            source = SurfaceSource.ROOM_CAPTURE_CEILING
+        )
+        val head = Vec3(0f, 1.55f, 1.0f)
+
+        // Steep downward ray clamps outward to min 1.15 m from HMD (1.0 - 1.15 = -0.15)
+        val tooClose = computeTreeReticleTarget(
+            rayOrigin = head,
+            rayDirection = Vec3(0f, -1.0f, -0.10f),
+            headPos = head,
+            headForwardXZ = Vec3(0f, 0f, -1f),
+            floorY = 0f,
+            ceiling = ceiling
+        )
+        assertEquals(0f, tooClose.y, 0.001f)
+        assertEquals(1.15f, hypot(tooClose.x - head.x, tooClose.z - head.z), 0.02f)
+
+        // Shallow ray hitting far past wall clamps cleanly inside 0.85 m wall margin (-1.65)
+        val tooFar = computeTreeReticleTarget(
+            rayOrigin = head,
+            rayDirection = Vec3(0f, -0.15f, -1.0f),
+            headPos = head,
+            headForwardXZ = Vec3(0f, 0f, -1f),
+            floorY = 0f,
+            ceiling = ceiling
+        )
+        assertEquals(-1.65f, tooFar.z, 0.01f)
+        assertTrue(abs(tooFar.x) <= 1.451f)
+
+        // In a huge room, shallow ray clamps to max 3.40 m from HMD
+        val hugeRoom = ceiling.copy(widthMeters = 14f, depthMeters = 14f)
+        val clampedMax = computeTreeReticleTarget(
+            rayOrigin = head,
+            rayDirection = Vec3(0f, -0.15f, -1.0f),
+            headPos = head,
+            headForwardXZ = Vec3(0f, 0f, -1f),
+            floorY = 0f,
+            ceiling = hugeRoom
+        )
+        assertEquals(3.40f, hypot(clampedMax.x - head.x, clampedMax.z - head.z), 0.02f)
+    }
+
+    @Test
+    fun santaHoverPoseRespectsCeilingClearanceScaleWallFlipAndUserFacingYaw() {
+        // Standard 2.80 m room: scale stays in 0.72..0.85 and hover sits cleanly in 0.65..0.95 above floor
+        val stdScale = computeSantaCeilingSafeScale(ceilingY = 2.80f, floorY = 0f)
+        assertTrue(stdScale in 0.72f..0.85f)
+
+        // Low 2.05 m room: scale dynamically clamps to <= (2.05 - 0 - 0.85) / 1.75
+        val lowScale = computeSantaCeilingSafeScale(ceilingY = 2.05f, floorY = 0f)
+        val expectedCap = (2.05f - 0.85f) / 1.75f
+        assertTrue("Expected $lowScale <= $expectedCap", lowScale <= expectedCap + 0.001f)
+
+        val ceiling = CeilingPlacement(0f, 2.80f, 0f, 0f, 5.0f, 5.0f, source = SurfaceSource.ROOM_CAPTURE_CEILING)
+        val head = Vec3(0f, 1.55f, 0f)
+        val tree = Vec3(0f, 0f, -1.80f)
+        val pose = computeSantaHoverPose(
+            treePos = tree,
+            headPos = head,
+            ceiling = ceiling,
+            floorY = 0f,
+            arrivalProgress = 1f,
+            elapsedSeconds = 0f
+        )
+        assertTrue("Santa hovers to user-right (+X) when unobstructed", pose.position.x > tree.x + 0.80f)
+        assertTrue("Santa hover height in 0.65..0.95 m", pose.position.y in 0.65f..0.95f)
+        assertTrue("Santa hat clears ceiling", pose.position.y + pose.scale * 1.75f <= ceiling.heightMeters - 0.05f)
+
+        // Verify local +Z points directly toward the user
+        val rot = Quat4.fromAxisAngleDegrees(Vec3(0f, 1f, 0f), pose.yawDegrees)
+        val facing = rot.rotate(Vec3(0f, 0f, 1f))
+        val toUserX = head.x - pose.position.x
+        val toUserZ = head.z - pose.position.z
+        val toUserLen = hypot(toUserX, toUserZ)
+        val dot = facing.x * (toUserX / toUserLen) + facing.z * (toUserZ / toUserLen)
+        assertTrue("Santa must face user (dot=$dot)", dot > 0.99f)
+
+        // Forward-axis offset 180 deg maps local -Z toward user
+        val yawFlipped = computeYawFacingUserDegrees(Vec3(0f, 0f, -2f), Vec3(0f, 0f, 0f), 180f)
+        assertEquals(180f, abs(yawFlipped), 0.1f)
+
+        // When tree is placed right beside the +X wall with user facing straight -Z, Santa flips to user-left
+        val rightWallTree = Vec3(1.65f, 0f, -1.50f)
+        val rightWallHead = Vec3(1.65f, 1.55f, 0.50f)
+        val flippedPose = computeSantaHoverPose(
+            treePos = rightWallTree,
+            headPos = rightWallHead,
+            ceiling = ceiling,
+            floorY = 0f,
+            arrivalProgress = 1f,
+            elapsedSeconds = 0f
+        )
+        assertTrue("Santa flips to user-left near right wall", flippedPose.position.x < rightWallTree.x - 0.80f)
+
+        // Hero tree stays 1.0x in tall room and scales down cleanly under low ceiling
+        assertEquals(1f, computeHeroTreeScale(2.80f, 0f, ChristmasSceneController.HERO_TREE_NOMINAL_HEIGHT_METERS), 0.001f)
+        assertTrue(
+            computeHeroTreeScale(2.05f, 0f, ChristmasSceneController.HERO_TREE_NOMINAL_HEIGHT_METERS) *
+                ChristmasSceneController.HERO_TREE_NOMINAL_HEIGHT_METERS <= 2.05f - 0.10f
+        )
+
+        // Exporter-verified GLB calibration constants match Phase 2 handoffs
+        assertEquals(2.148f, ChristmasSceneController.HERO_TREE_NOMINAL_HEIGHT_METERS, 0.0005f)
+        assertEquals(2.020f, ChristmasSceneController.HERO_TREE_STAR_PIVOT_Y_METERS, 0.0005f)
+        assertEquals(1.750f, ChristmasSceneController.HERO_SANTA_NOMINAL_HEIGHT_METERS, 0.0005f)
+        assertEquals(0f, ChristmasSceneController.HERO_SANTA_FORWARD_YAW_OFFSET_DEG, 0.001f)
+        assertEquals(0f, ChristmasSceneController.PICO_HEADSET_FORWARD_YAW_OFFSET_DEG, 0.001f)
+        assertEquals(0.1905f, ChristmasSceneController.GIFT_BASE_RIM_Y_METERS, 0.0005f)
+        assertEquals(0.195f, ChristmasSceneController.GIFT_LID_PIVOT_Y_METERS, 0.0005f)
+    }
+
+    @Test
+    fun giftAnchorAndHoverPoseDriftSmoothlyAndStayInsideRoom() {
+        val ceiling = CeilingPlacement(0f, 2.80f, 0f, 0f, 4.0f, 4.0f, source = SurfaceSource.ROOM_CAPTURE_CEILING)
+        val head = Vec3(0f, 1.55f, 0f)
+        val anchor = computeGiftAnchorPosition(head, Vec3(0f, 0f, -1f), ceiling, floorY = 0f)
+        assertEquals(0f, anchor.x, 0.001f)
+        assertEquals(1.39f, anchor.y, 0.001f)
+        assertEquals(-1.05f, anchor.z, 0.001f)
+
+        val santa = Vec3(0.95f, 0.78f, -1.80f)
+        val start = computeGiftHoverPose(santa, head, Vec3(0f, 0f, -1f), ceiling, 0f, driftProgress = 0f, elapsedSeconds = 0f)
+        val mid = computeGiftHoverPose(santa, head, Vec3(0f, 0f, -1f), ceiling, 0f, driftProgress = 0.5f, elapsedSeconds = 1f)
+        val end = computeGiftHoverPose(santa, head, Vec3(0f, 0f, -1f), ceiling, 0f, driftProgress = 1f, elapsedSeconds = 0f)
+        assertEquals(santa.x, start.position.x, 0.01f)
+        assertEquals(anchor.x, end.position.x, 0.01f)
+        assertEquals(anchor.z, end.position.z, 0.01f)
+        assertTrue("Mid-drift includes gentle upward arc", mid.position.y > 0.5f * (start.position.y + end.position.y))
+
+        // Near wall: gift anchor clamps cleanly inside room (0.35 m margin)
+        val nearWallHead = Vec3(0f, 1.55f, -1.50f)
+        val clampedAnchor = computeGiftAnchorPosition(nearWallHead, Vec3(0f, 0f, -1f), ceiling, floorY = 0f)
+        assertEquals(-1.65f, clampedAnchor.z, 0.01f)
     }
 }
