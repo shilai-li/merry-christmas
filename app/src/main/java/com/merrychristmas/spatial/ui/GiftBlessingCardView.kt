@@ -30,10 +30,10 @@ import com.pico.spatial.ui.design.Text
  * Scaled on the ECS entity via `LocalPhysicalLengthConverter` to [PHYSICAL_WIDTH_METERS].
  */
 object IntroPromptMetrics {
-    val PanelWidthDp = 420.dp
+    val PanelWidthDp = 220.dp
     val PanelHeightDp = 58.dp
     val CornerRadiusDp = 29.dp
-    const val PHYSICAL_WIDTH_METERS: Float = 0.44f
+    const val PHYSICAL_WIDTH_METERS: Float = 0.28f
     const val PANEL_ID: String = "merry_christmas_intro_prompt"
 }
 
@@ -42,10 +42,10 @@ object IntroPromptMetrics {
  * Scaled on the ECS entity via `LocalPhysicalLengthConverter` to [PHYSICAL_WIDTH_METERS].
  */
 object ReticlePromptMetrics {
-    val PanelWidthDp = 200.dp
+    val PanelWidthDp = 310.dp
     val PanelHeightDp = 56.dp
     val CornerRadiusDp = 28.dp
-    const val PHYSICAL_WIDTH_METERS: Float = 0.28f
+    const val PHYSICAL_WIDTH_METERS: Float = 0.36f
     const val PANEL_ID: String = "merry_christmas_reticle_prompt"
 }
 
@@ -55,10 +55,10 @@ object ReticlePromptMetrics {
  * Scaled on the ECS entity via `LocalPhysicalLengthConverter` to [PHYSICAL_WIDTH_METERS].
  */
 object TreeShowcaseDockMetrics {
-    val PanelWidthDp = 396.dp
+    val PanelWidthDp = 510.dp
     val PanelHeightDp = 56.dp
     val CornerRadiusDp = 28.dp
-    const val PHYSICAL_WIDTH_METERS: Float = 0.42f
+    const val PHYSICAL_WIDTH_METERS: Float = 0.52f
     const val PANEL_ID: String = "merry_christmas_tree_showcase_dock"
 }
 
@@ -68,14 +68,8 @@ object TreeShowcaseDockMetrics {
  */
 @Composable
 fun IntroPromptPanel() {
-    val state by ControlPanelStateHolder.uiState.collectAsState()
-    val callbacks = ControlPanelStateHolder.callbacks
-    PicoTheme {
-        IntroPromptView(
-            visible = state.introPromptVisible && !state.hudHidden,
-            callbacks = callbacks
-        )
-    }
+    // Physical 3D hanging lamp pull-cord switch owns the closed-ceiling state cleanly with zero 2D clutter
+    Box(modifier = Modifier.fillMaxSize().background(Color.Transparent))
 }
 
 @Composable
@@ -94,34 +88,14 @@ fun IntroPromptView(
         contentAlignment = Alignment.Center,
         useHostMaterial = true
     ) {
-        Row(
-            modifier = Modifier.padding(start = 18.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            SlideArrowsGlyph(tint = CloudCrystalTokens.InkSecondary, size = 14.dp)
-            Text(
-                text = "Slide ceiling left → right",
-                color = CloudCrystalTokens.InkSecondary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1
-            )
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(22.dp)
-                    .background(CloudCrystalTokens.InkHairline)
-            )
-            CloudCrystalActionButton(
-                label = "Open Sky",
-                active = true,
-                fontSize = 13.5.sp,
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
-                icon = { tint -> SparkleGlyph(tint = tint, size = 13.dp) },
-                onClick = { callbacks?.onOpenSky() }
-            )
-        }
+        CloudCrystalActionButton(
+            label = "Open Sky",
+            active = true,
+            fontSize = 14.5.sp,
+            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 8.dp),
+            icon = { tint -> SparkleGlyph(tint = tint, size = 14.dp) },
+            onClick = { callbacks?.onOpenSky() }
+        )
     }
 }
 
@@ -159,14 +133,32 @@ fun ReticlePromptView(
         contentAlignment = Alignment.Center,
         useHostMaterial = true
     ) {
-        CloudCrystalActionButton(
-            label = "Plant Tree",
-            active = true,
-            fontSize = 14.5.sp,
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-            icon = { tint -> TreeGlyph(tint = tint, size = 15.dp) },
-            onClick = { callbacks?.onConfirmTreePlacement() }
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CloudCrystalActionButton(
+                label = "Plant Tree",
+                active = true,
+                fontSize = 14.sp,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                icon = { tint -> TreeGlyph(tint = tint, size = 15.dp) },
+                onClick = { callbacks?.onConfirmTreePlacement() }
+            )
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(22.dp)
+                    .background(CloudCrystalTokens.InkHairline)
+            )
+            CloudCrystalActionButton(
+                label = "Close Sky",
+                fontSize = 13.sp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                onClick = { callbacks?.onCloseSky() }
+            )
+        }
     }
 }
 
@@ -193,6 +185,7 @@ fun TreeShowcaseDockView(
         Box(modifier = modifier.fillMaxSize().background(Color.Transparent))
         return
     }
+    val skyIsOpen = state.ceilingOpenProgress >= 0.5f
     CloudCrystalGlassSurface(
         shape = RoundedCornerShape(TreeShowcaseDockMetrics.CornerRadiusDp),
         modifier = modifier.fillMaxSize(),
@@ -205,10 +198,19 @@ fun TreeShowcaseDockView(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             CloudCrystalActionButton(
-                label = "Next Sky",
+                label = if (skyIsOpen) "Close Sky" else "Open Sky",
+                active = !skyIsOpen,
                 fontSize = 13.sp,
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
                 icon = { tint -> SparkleGlyph(tint = tint, size = 13.dp) },
+                onClick = {
+                    if (skyIsOpen) callbacks?.onCloseSky() else callbacks?.onOpenSky()
+                }
+            )
+            CloudCrystalActionButton(
+                label = "Next Sky",
+                fontSize = 13.sp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
                 onClick = { callbacks?.onCycleSkyTheme() }
             )
             CloudCrystalActionButton(

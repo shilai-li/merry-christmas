@@ -139,6 +139,7 @@ enum class TreeGrowthBeat {
  */
 enum class RitualAudioCue {
     SEAL_BREAK,
+    BALLOON_POP,
     SKY_THEME_CHIME,
     STAR_DESCENT_START,
     STAR_LANDED,

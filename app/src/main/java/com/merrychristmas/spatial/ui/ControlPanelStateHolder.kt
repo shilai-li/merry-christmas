@@ -37,6 +37,7 @@ object ControlPanelStateHolder {
             current.phase != next.phase ||
             current.act != next.act ||
             current.introPromptVisible != next.introPromptVisible ||
+            (current.ceilingOpenProgress >= 0.5f) != (next.ceilingOpenProgress >= 0.5f) ||
             current.skyTheme != next.skyTheme ||
             current.treeTheme != next.treeTheme ||
             current.treePlaced != next.treePlaced ||

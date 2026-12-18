@@ -9,6 +9,7 @@ package com.merrychristmas.spatial.ui
  */
 interface RitualControlCallbacks {
     fun onOpenSky()
+    fun onCloseSky()
     fun onConfirmTreePlacement()
     fun onCycleSkyTheme()
     fun onTriggerSnowFlurry()

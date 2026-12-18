@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Merry Christmas MR — Hanging Lamp Pull-Cord Switch Prototype</title>
+  <style>
+    :root {
+      --ink: #1c1e21;
+      --ink-2: rgba(28, 30, 33, 0.68);
+      --glass: rgba(255, 255, 255, 0.80);
+      --border: rgba(255, 255, 255, 0.92);
+      --hairline: rgba(28, 30, 33, 0.09);
+      --blue: #2563eb;
+      --gold: #d4a644;
+      --shadow: 0 22px 54px rgba(15, 23, 42, 0.14);
+      --font: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: "SF Mono", ui-monospace, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      color: var(--ink);
+      background: #e9eef5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 20px 24px 36px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      max-width: 1180px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* Interactive Room + Hanging Pull-Cord Stage */
+    .stage-card {
+      position: relative;
+      height: 540px;
+      border-radius: 30px;
+      overflow: hidden;
+      background: #141923;
+      box-shadow: var(--shadow);
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      user-select: none;
+    }
+
+    /* 180m Infinite Night Sky Layer (revealed when ceiling opens) */
+    .sky-layer {
+      position: absolute;
+      inset: 0 0 38% 0;
+      background:
+        radial-gradient(ellipse at 70% 42%, rgba(226, 240, 255, 0.20) 0%, transparent 24%),
+        radial-gradient(ellipse at 34% 40%, rgba(28, 224, 166, 0.44) 0%, rgba(16, 158, 174, 0.16) 42%, transparent 68%),
+        radial-gradient(ellipse at 56% 18%, rgba(118, 56, 208, 0.26) 0%, transparent 54%),
+        linear-gradient(180deg, #02050d 0%, #071429 68%, #0d233d 100%);
+    }
+    .stars {
+      position: absolute;
+      inset: 0;
+      background-image:
+        radial-gradient(1.5px 1.5px at 14% 24%, #fff 80%, transparent),
+        radial-gradient(1.1px 1.1px at 24% 62%, #dbeafe 80%, transparent),
+        radial-gradient(1.7px 1.7px at 38% 18%, #fef3c7 80%, transparent),
+        radial-gradient(1.2px 1.2px at 54% 48%, #fff 80%, transparent),
+        radial-gradient(1.6px 1.6px at 78% 26%, #e0f2fe 80%, transparent),
+        radial-gradient(1.1px 1.1px at 88% 64%, #fff 80%, transparent),
+        radial-gradient(1.3px 1.3px at 31% 74%, #fde68a 80%, transparent),
+        radial-gradient(1.4px 1.4px at 64% 16%, #fff 80%, transparent),
+        radial-gradient(1.1px 1.1px at 46% 34%, #e2e8f0 80%, transparent),
+        radial-gradient(1.2px 1.2px at 91% 38%, #fff 80%, transparent),
+        radial-gradient(1.2px 1.2px at 18% 48%, #fff 80%, transparent);
+    }
+    .moon {
+      position: absolute;
+      right: 22%;
+      top: 24%;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      box-shadow: -7px 1.5px 0 0 #f8fafc, 0 0 28px rgba(210, 232, 255, 0.45);
+      transform: rotate(-16deg);
+    }
+
+    /* Real Room Ceiling Shutter (slides L -> R cleanly) */
+    .ceiling-slab {
+      position: absolute;
+      inset: 0 0 58% 0;
+      background: linear-gradient(180deg, #dde4ee 0%, #cfd8e4 75%, #bec8d6 100%);
+      transition: transform 1.05s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: -14px 0 36px rgba(2, 6, 23, 0.52);
+      z-index: 2;
+    }
+    body.sky-open .ceiling-slab {
+      transform: translateX(100%);
+    }
+
+    /* Cozy Evening Room Walls & Floor */
+    .room-lower {
+      position: absolute;
+      inset: 42% 0 0 0;
+      background: linear-gradient(180deg, #272d3a 0%, #1d222d 56%, #141821 100%);
+      border-top: 3px solid rgba(15, 23, 42, 0.55);
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    /* Falling Snowflakes Canvas */
+    canvas#fx-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    /* =======================================================================
+       HANGING LAMP PULL-CORD SWITCH (3D-styled Brass + Crystal Pendant)
+       ======================================================================= */
+    .cord-assembly {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      transform: translateX(-50%);
+      width: 180px;
+      height: 410px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 10;
+      transition: transform 0.65s cubic-bezier(0.55, 0, 0.25, 1), opacity 0.45s ease;
+    }
+    .cord-assembly.vanished {
+      transform: translateX(-50%) translateY(-340px);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Small Brass Ceiling Canopy Rosette */
+    .rosette {
+      width: 58px;
+      height: 18px;
+      border-radius: 0 0 16px 16px;
+      background: linear-gradient(90deg, #6d4c14 0%, #f5dc96 42%, #c9973d 74%, #5e400e 100%);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Swinging + Vertically Stretching Pull-Cord */
+    .cord-pendulum {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform-origin: top center;
+      will-change: transform;
+    }
+
+    .beaded-chain {
+      width: 6px;
+      height: 220px;
+      border-radius: 3px;
+      background:
+        repeating-linear-gradient(
+          180deg,
+          #fff2c6 0px,
+          #e3b752 3px,
+          #7a5415 5.5px,
+          #4e340b 7px
+        );
+      box-shadow: 2px 6px 12px rgba(0, 0, 0, 0.38);
+      transition: height 0.06s linear;
+    }
+
+    /* Interactive Pull Pendant Handle */
+    .pendant-hit {
+      position: relative;
+      margin-top: -4px;
+      padding: 12px 22px 18px;
+      cursor: grab;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      touch-action: none;
+    }
+    .pendant-hit:active { cursor: grabbing; }
+
+    .pendant-aura {
+      position: absolute;
+      top: 6px;
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 224, 130, 0.42) 0%, rgba(255, 210, 100, 0.12) 48%, transparent 72%);
+      transition: transform 0.2s ease, opacity 0.2s ease;
+      pointer-events: none;
+    }
+    .pendant-hit:hover .pendant-aura {
+      transform: scale(1.18);
+      opacity: 1;
+    }
+
+    /* Sculpted Brass Bell + Faceted Crystal/Star Drop Finial */
+    .pendant-body {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.48));
+    }
+    .brass-cap {
+      width: 22px;
+      height: 16px;
+      border-radius: 8px 8px 4px 4px;
+      background: linear-gradient(90deg, #755014, #f7e1a0 42%, #c9973d 76%, #62420d);
+      border-bottom: 1.5px solid #fff3cc;
+    }
+    .acorn-weight {
+      width: 34px;
+      height: 52px;
+      border-radius: 14px 14px 18px 18px / 14px 14px 30px 30px;
+      background:
+        radial-gradient(circle at 34% 28%, #fffaf0 0%, #f5d888 28%, #c99334 66%, #6b4910 100%);
+      box-shadow: inset 0 -6px 12px rgba(48, 28, 4, 0.55), inset 0 2px 4px rgba(255, 252, 232, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .acorn-weight::before {
+      content: "";
+      position: absolute;
+      left: 3px; right: 3px; top: 10px; height: 9px;
+      border-radius: 4px;
+      background: repeating-linear-gradient(90deg, rgba(90, 58, 12, 0.32) 0 2px, rgba(255, 248, 224, 0.45) 2px 4px);
+    }
+    .crystal-tip {
+      width: 14px;
+      height: 14px;
+      margin-top: -3px;
+      transform: rotate(45deg);
+      border-radius: 3px;
+      background: radial-gradient(circle at 35% 35%, #ffffff 0%, #fde68a 45%, #d97706 100%);
+      box-shadow: 0 0 18px rgba(253, 224, 71, 0.85);
+    }
+
+    /* Pull Progress Threshold Ring */
+    .pull-cue {
+      margin-top: 10px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.86);
+      color: var(--ink);
+      font-size: 11.5px;
+      font-weight: 650;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.25);
+      backdrop-filter: blur(12px);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .pull-cue .arrow {
+      color: var(--blue);
+      font-weight: 800;
+      animation: bobDown 1.4s ease-in-out infinite;
+    }
+    @keyframes bobDown {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(3px); }
+    }
+
+    /* Top Overlay HUD inside Stage */
+    .stage-top {
+      position: absolute;
+      top: 16px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 15;
+      pointer-events: none;
+    }
+    .glass-chip {
+      pointer-events: auto;
+      padding: 8px 15px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(16px);
+      font-size: 12.5px;
+      font-weight: 650;
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.16);
+    }
+    .glass-chip .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #94a3b8;
+      transition: all 0.3s ease;
+    }
+    body.sky-open .glass-chip .dot {
+      background: #10b981;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.85);
+    }
+
+    /* Bottom Dock (only appears after sky opens, so you can close & test again!) */
+    .stage-dock {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.30);
+      transition: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    body.sky-open .stage-dock {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .dock-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 640;
+      padding: 8px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .dock-btn:hover { background: rgba(255, 255, 255, 0.95); color: var(--blue); }
+    .dock-btn.primary { color: var(--blue); }
+
+    /* Variant Switcher + Blender Spec Row */
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 960px) {
+      .info-grid { grid-template-columns: 1fr; }
+    }
+    .info-card {
+      border-radius: 24px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      padding: 20px 22px;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .info-card h3 {
+      font-size: 12.5px;
+      font-weight: 760;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--blue);
+    }
+    .info-card p, .info-card li {
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--ink-2);
+    }
+    .info-card ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .info-card strong { color: var(--ink); }
+    .code {
+      font-family: var(--mono);
+      font-size: 11.4px;
+      background: rgba(15, 23, 42, 0.06);
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: var(--ink);
+    }
+
+    .style-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+    .style-pill {
+      border: 1px solid var(--hairline);
+      background: rgba(255, 255, 255, 0.72);
+      color: var(--ink);
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 640;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .style-pill.active {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Interactive Full-Stage Pull-Cord Prototype -->
+    <section class="stage-card" id="stage">
+      <div class="sky-layer">
+        <div class="stars"></div>
+        <div class="moon"></div>
+      </div>
+      <div class="ceiling-slab"></div>
+      <div class="room-lower"></div>
+      <canvas id="fx-canvas"></canvas>
+
+      <div class="stage-top">
+        <div class="glass-chip">
+          <span class="dot"></span>
+          <span id="status-label">Pull the hanging cord straight down to open the sky</span>
+        </div>
+        <div class="glass-chip" id="pull-meter">Pull: 0.0 / 8.0 cm</div>
+      </div>
+
+      <!-- Hanging Lamp Pull-Cord Switch -->
+      <div class="cord-assembly" id="cord-assembly">
+        <div class="rosette"></div>
+        <div class="cord-pendulum" id="cord-pendulum">
+          <div class="beaded-chain" id="beaded-chain"></div>
+          <div class="pendant-hit" id="pendant-hit" title="Drag straight down ~8 cm (or click) to open sky">
+            <div class="pendant-aura"></div>
+            <div class="pendant-body" id="pendant-body">
+              <div class="brass-cap"></div>
+              <div class="acorn-weight" id="pendant-weight"></div>
+              <div class="crystal-tip" id="pendant-tip"></div>
+            </div>
+            <div class="pull-cue" id="pull-cue">
+              <span class="arrow">↓</span>
+              <span>Pull down to open sky</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Appears after sky opens so you can close the sky & bring the cord back -->
+      <div class="stage-dock">
+        <button class="dock-btn primary" id="btn-close-sky">Close Sky &amp; Drop Cord</button>
+      </div>
+    </section>
+
+    <!-- Design & Blender Spec Breakdown -->
+    <section class="info-grid">
+      <div class="info-card">
+        <h3>1. Pull-Once-Then-Vanish Ritual</h3>
+        <p>
+          A physical hanging lamp pull-cord drops naturally from your real room ceiling to chest height.
+          <strong>Pull straight down (~8 cm)</strong> → crisp brass lamp-switch <em>clack-chime</em> → the roof slides open to the 180 m night sky while the cord <strong>retracts upward &amp; disappears cleanly</strong>, leaving zero UI clutter in your room.
+        </p>
+        <div class="style-pills">
+          <button class="style-pill active" data-finial="acorn">Brass Lamp Acorn ★</button>
+          <button class="style-pill" data-finial="star">Faceted Gold Star</button>
+          <button class="style-pill" data-finial="crystal">Icicle Crystal Drop</button>
+        </div>
+      </div>
+      <div class="info-card">
+        <h3>2. Blender 3D Asset Spec</h3>
+        <ul>
+          <li><strong>2 modular GLBs:</strong> <span class="code">sky_pull_rosette.glb</span> (ceiling mount) + <span class="code">sky_pull_pendant.glb</span> (beaded brass chain + sculpted finial, ~2.2k tris).</li>
+          <li><strong>Materials:</strong> Brushed champagne brass (<span class="code">M=0.95, R=0.20</span>), knurled grip collar, warm glowing crystal tip (<span class="code">emissive=2.0</span>).</li>
+          <li><strong>Real-world scale:</strong> <span class="code">3.6 cm × 7.8 cm</span> weighted pendant hanging at <span class="code">headY - 0.08 m</span>, <span class="code">0.78 m</span> in front of user.</li>
+        </ul>
+      </div>
+      <div class="info-card">
+        <h3>3. PICO Spatial SDK Behavior</h3>
+        <ul>
+          <li><strong>Direct Pull + Tap:</strong> Grab/pinch pendant and pull down <span class="code">≥ 8 cm</span> (or single-tap fallback) triggers the mechanical click.</li>
+          <li><strong>Auto-Vanish:</strong> Cord springs upward into the opening ceiling over <span class="code">0.55 s</span> + disables entity (<span class="code">enabled = false</span>) with golden sparkles.</li>
+          <li><strong>Zero accidental gestures:</strong> Only pulling/tapping the physical pendant opens the sky; showcase dock <span class="code">Close Sky</span> closes it and drops the cord back down.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const stage = document.getElementById("stage");
+      const cordAssembly = document.getElementById("cord-assembly");
+      const cordPendulum = document.getElementById("cord-pendulum");
+      const beadedChain = document.getElementById("beaded-chain");
+      const pendantHit = document.getElementById("pendant-hit");
+      const pullCue = document.getElementById("pull-cue");
+      const pullMeter = document.getElementById("pull-meter");
+      const statusLabel = document.getElementById("status-label");
+      const btnClose = document.getElementById("btn-close-sky");
+      const fxCanvas = document.getElementById("fx-canvas");
+      const ctx = fxCanvas.getContext("2d");
+
+      const BASE_CHAIN_PX = 215;
+      const TRIGGER_PULL_PX = 82; // ~8 cm real-world pull
+      const MAX_PULL_PX = 108;
+
+      let skyOpen = false;
+      let dragging = false;
+      let startY = 0;
+      let startX = 0;
+      let pullPx = 0;
+      let swayAngle = 0;
+      let swayVel = 0;
+      let audioCtx = null;
+
+      // Particles (sparks + snowflakes)
+      const sparks = [];
+      const flakes = Array.from({ length: 70 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        r: 1.4 + Math.random() * 2.6,
+        vy: 0.04 + Math.random() * 0.06,
+        phase: Math.random() * Math.PI * 2
+      }));
+
+      function playLampClick(opening) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const t = audioCtx.currentTime;
+
+        // Crisp metallic brass pull-chain ratchet click (double transient)
+        [0, 0.042].forEach((offset, i) => {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(i === 0 ? 740 : (opening ? 1120 : 520), t + offset);
+          osc.frequency.exponentialRampToValueAtTime(140, t + offset + 0.036);
+          g.gain.setValueAtTime(i === 0 ? 0.16 : 0.20, t + offset);
+          g.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.045);
+          osc.connect(g);
+          g.connect(audioCtx.destination);
+          osc.start(t + offset);
+          osc.stop(t + offset + 0.05);
+        });
+
+        if (opening) {
+          // Delicate celestial shimmer chord
+          [523.25, 659.25, 1046.5].forEach((freq, i) => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, t + 0.05 + i * 0.03);
+            g.gain.setValueAtTime(0.045, t + 0.05 + i * 0.03);
+            g.gain.exponentialRampToValueAtTime(0.0006, t + 0.85);
+            osc.connect(g);
+            g.connect(audioCtx.destination);
+            osc.start(t + 0.05 + i * 0.03);
+            osc.stop(t + 0.9);
+          });
+        }
+      }
+
+      function spawnVanishSparks() {
+        const rect = pendantHit.getBoundingClientRect();
+        const srect = stage.getBoundingClientRect();
+        const cx = rect.left + rect.width * 0.5 - srect.left;
+        const cy = rect.top + rect.height * 0.45 - srect.top;
+        for (let i = 0; i < 28; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 30 + Math.random() * 95;
+          sparks.push({
+            x: cx, y: cy,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp - 45,
+            life: 1.0,
+            r: 2 + Math.random() * 2.5
+          });
+        }
+      }
+
+      function triggerOpenAndVanish() {
+        if (skyOpen) return;
+        skyOpen = true;
+        dragging = false;
+        playLampClick(true);
+        spawnVanishSparks();
+        document.body.classList.add("sky-open");
+        cordAssembly.classList.add("vanished");
+        statusLabel.textContent = "Sky Open · Pull-cord retracted & vanished cleanly";
+        pullMeter.textContent = "Triggered · 8.0 cm";
+      }
+
+      function closeSkyAndDropCord() {
+        skyOpen = false;
+        pullPx = 0;
+        beadedChain.style.height = `${BASE_CHAIN_PX}px`;
+        playLampClick(false);
+        document.body.classList.remove("sky-open");
+        cordAssembly.classList.remove("vanished");
+        swayVel = 0.65; // Gentle natural drop-in pendulum sway
+        pullCue.style.opacity = "1";
+        statusLabel.textContent = "Pull the hanging cord straight down to open the sky";
+        pullMeter.textContent = "Pull: 0.0 / 8.0 cm";
+      }
+
+      pendantHit.addEventListener("pointerdown", (e) => {
+        if (skyOpen) return;
+        dragging = true;
+        startY = e.clientY;
+        startX = e.clientX;
+        pendantHit.setPointerCapture(e.pointerId);
+        pullCue.style.opacity = "0.25";
+      });
+
+      pendantHit.addEventListener("pointermove", (e) => {
+        if (!dragging || skyOpen) return;
+        const dy = Math.max(0, e.clientY - startY);
+        const dx = e.clientX - startX;
+        // Soft elastic resistance near max travel
+        pullPx = Math.min(MAX_PULL_PX, dy * 0.88);
+        beadedChain.style.height = `${BASE_CHAIN_PX + pullPx}px`;
+        swayAngle = Math.max(-0.18, Math.min(0.18, -dx * 0.0022));
+        const cm = (pullPx / TRIGGER_PULL_PX) * 8.0;
+        pullMeter.textContent = `Pull: ${Math.min(8.0, cm).toFixed(1)} / 8.0 cm`;
+
+        if (pullPx >= TRIGGER_PULL_PX) {
+          triggerOpenAndVanish();
+        }
+      });
+
+      function endDrag(e) {
+        if (!dragging) return;
+        const moved = Math.hypot(e.clientX - startX, e.clientY - startY);
+        dragging = false;
+        if (!skyOpen) {
+          if (moved < 8) {
+            // Tap fallback: animate quick pull down & vanish
+            beadedChain.style.height = `${BASE_CHAIN_PX + TRIGGER_PULL_PX}px`;
+            setTimeout(triggerOpenAndVanish, 130);
+          } else {
+            // Released before threshold -> spring back with natural sway
+            pullPx = 0;
+            beadedChain.style.height = `${BASE_CHAIN_PX}px`;
+            swayVel += 0.35;
+            pullCue.style.opacity = "1";
+            pullMeter.textContent = "Pull: 0.0 / 8.0 cm";
+          }
+        }
+      }
+      pendantHit.addEventListener("pointerup", endDrag);
+      pendantHit.addEventListener("pointercancel", endDrag);
+      btnClose.addEventListener("click", closeSkyAndDropCord);
+
+      // Finial style switcher
+      const pendantWeight = document.getElementById("pendant-weight");
+      const pendantTip = document.getElementById("pendant-tip");
+      document.querySelectorAll(".style-pill").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".style-pill").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          const kind = btn.dataset.finial;
+          if (kind === "acorn") {
+            pendantWeight.style.borderRadius = "14px 14px 18px 18px / 14px 14px 30px 30px";
+            pendantWeight.style.width = "34px";
+            pendantWeight.style.height = "52px";
+            pendantWeight.style.clipPath = "none";
+            pendantWeight.style.background = "radial-gradient(circle at 34% 28%, #fffaf0 0%, #f5d888 28%, #c99334 66%, #6b4910 100%)";
+            pendantTip.style.display = "block";
+          } else if (kind === "star") {
+            pendantWeight.style.width = "54px";
+            pendantWeight.style.height = "54px";
+            pendantWeight.style.borderRadius = "0";
+            pendantWeight.style.clipPath = "polygon(50% 0%, 62% 35%, 98% 35%, 69% 57%, 80% 92%, 50% 71%, 20% 92%, 31% 57%, 2% 35%, 38% 35%)";
+            pendantWeight.style.background = "radial-gradient(circle at 38% 32%, #fff9df 0%, #f1c75b 48%, #8f6215 100%)";
+            pendantTip.style.display = "none";
+          } else {
+            pendantWeight.style.width = "26px";
+            pendantWeight.style.height = "62px";
+            pendantWeight.style.borderRadius = "0";
+            pendantWeight.style.clipPath = "polygon(50% 0%, 100% 34%, 50% 100%, 0% 34%)";
+            pendantWeight.style.background = "linear-gradient(135deg, #ffffff 0%, #bae6fd 42%, #e0f2fe 68%, #64748b 100%)";
+            pendantTip.style.display = "none";
+          }
+          swayVel += 0.35;
+        });
+      });
+
+      // Animation loop: pendulum physics + sparks + snow
+      let last = performance.now();
+      function tick(now) {
+        const dt = Math.min((now - last) * 0.001, 0.05);
+        last = now;
+
+        if (!dragging) {
+          // Damped harmonic pendulum sway
+          const acc = -14.0 * swayAngle - 2.6 * swayVel;
+          swayVel += acc * dt;
+          swayAngle += swayVel * dt;
+        }
+        cordPendulum.style.transform = `rotate(${swayAngle.toFixed(4)}rad)`;
+
+        const w = stage.clientWidth;
+        const h = stage.clientHeight;
+        if (fxCanvas.width !== w || fxCanvas.height !== h) {
+          fxCanvas.width = w;
+          fxCanvas.height = h;
+        }
+        ctx.clearRect(0, 0, w, h);
+
+        // Snow when sky is open
+        if (skyOpen) {
+          ctx.fillStyle = "rgba(240, 249, 255, 0.78)";
+          for (const f of flakes) {
+            f.y += f.vy * dt;
+            f.x += Math.sin(now * 0.001 + f.phase) * 0.012 * dt;
+            if (f.y > 1) { f.y = -0.02; f.x = Math.random(); }
+            ctx.beginPath();
+            ctx.arc(f.x * w, f.y * h, f.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Golden vanish sparks
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const s = sparks[i];
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.vy += 120 * dt;
+          s.life -= dt * 1.35;
+          if (s.life <= 0) { sparks.splice(i, 1); continue; }
+          ctx.fillStyle = `rgba(255, 232, 150, ${s.life.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r * s.life, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

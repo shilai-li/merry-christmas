@@ -40,6 +40,7 @@ import com.pico.spatial.core.ecs.resource.MaterialCullingMode
 import com.pico.spatial.core.ecs.resource.MaterialTextureParameter
 import com.pico.spatial.core.ecs.resource.MaterialTextureSampler
 import com.pico.spatial.core.ecs.resource.MeshResource
+import com.pico.spatial.core.ecs.resource.PhysicallyBasedMaterial
 import com.pico.spatial.core.ecs.resource.PhysicsMaterialResource
 import com.pico.spatial.core.ecs.resource.PortalMaterial
 import com.pico.spatial.core.ecs.resource.SamplerMagFilter
@@ -242,6 +243,23 @@ class ChristmasSceneController(
     private var lastHeroStarScale: Float = Float.NaN
     private var ceilingInteractableAttached: Boolean = true
 
+    // 5 Festive Floating Christmas Balloons (tap/click to explode one by one -> final pop opens the sky!)
+    private val balloonsRoot = Entity().apply { setName("sky_balloons_root") }
+    private val balloonPivots = Array(BALLOON_COUNT) { idx -> Entity().apply { setName("sky_balloon_pivot_$idx") } }
+    private val balloonInteractEntities = Array(BALLOON_COUNT) { idx -> Entity().apply { setName("$ENTITY_BALLOON_PREFIX$idx") } }
+    private val balloonBodyMaterials = mutableListOf<PhysicallyBasedMaterial>()
+    private val balloonPopped = BooleanArray(BALLOON_COUNT) { false }
+    private val balloonPopFlash = FloatArray(BALLOON_COUNT) { 0f }
+    private val balloonWorldPositions = Array(BALLOON_COUNT) { Vec3() }
+    private var balloonsAnchorFwdXZ: Vec3? = null
+    private var balloonsAnchorHeadPos: Vec3? = null
+    private var balloonsAllPopped: Boolean = false
+    private var balloonsAppearProgress: Float = 1f
+
+    // Pre-allocated radial explosion burst particles (BALLOON_COUNT * BURST_PER_BALLOON)
+    private val burstParticlesRoot = Entity().apply { setName("balloon_burst_particles_root") }
+    private val burstSlots = ArrayList<BalloonBurstParticle>(BALLOON_COUNT * BURST_PARTICLES_PER_BALLOON)
+
     // Floating Cloud Crystal diegetic AttachmentPanels (NO OpacityControllerComponent on
     // AttachmentPanel pivots — use enabled on both pivot & child + subtle scale easing).
     private val introPromptPivot = Entity().apply { setName("intro_prompt_panel_pivot") }
@@ -321,6 +339,7 @@ class ChristmasSceneController(
 
         setupLighting()
         setupCeilingSkyPortal()
+        setupBalloonCluster()
         setupSnowfallSpritePool()
         setupReticleAndRipple()
         setupTreeHierarchy()
@@ -344,6 +363,8 @@ class ChristmasSceneController(
         portalRoot.addChild(ceilingInteractEntity)
 
         stageSpaceRoot.addChild(portalRoot)
+        stageSpaceRoot.addChild(balloonsRoot)
+        stageSpaceRoot.addChild(burstParticlesRoot)
         stageSpaceRoot.addChild(snowfallRoot)
         stageSpaceRoot.addChild(treeReticleRoot)
         stageSpaceRoot.addChild(landingRingEntity)
@@ -417,6 +438,12 @@ class ChristmasSceneController(
                         if (authoredCurtain != null) {
                             mountAuroraCurtain(idx, assetId, authoredCurtain)
                         }
+                    }
+                }
+                for (bIdx in 0 until BALLOON_COUNT) {
+                    launch {
+                        val authoredBalloon = assetRenderer.loadAssetOrNull(SpatialAssetId.CHRISTMAS_BALLOON)
+                        mountBalloonInstance(bIdx, authoredBalloon)
                     }
                 }
             }
@@ -623,9 +650,21 @@ class ChristmasSceneController(
             time = time
         )
 
-        // 3b. Gentle closed-ceiling intro pill (visible only while ceilingOpenProgress <= 0.02f)
+        // 3b. 5 Festive Christmas Balloons (tap/click to pop one by one -> last pop opens the sky!)
+        updateBalloonCluster(
+            ceiling = ceiling,
+            floor = floor,
+            ceilingOpen = open,
+            targetCeilingOpen = engine.targetCeilingOpen,
+            headPos = headPos,
+            headForwardXZ = headForwardXZ,
+            dt = safeDt,
+            time = time
+        )
+
+        // Keep 2D intro prompt hidden while physical 3D balloons own the closed-ceiling state
         updateIntroPrompt(
-            visible = uiState.introPromptVisible && !uiState.hudHidden,
+            visible = false,
             ceilingOpen = open,
             ceiling = ceiling,
             floor = floor,
@@ -701,6 +740,8 @@ class ChristmasSceneController(
         ownedScope?.cancel()
         mountedAssets.clear()
         snowflakeSlots.clear()
+        burstSlots.clear()
+        balloonBodyMaterials.clear()
         fairyHaloSlots.clear()
         constellationStars.clear()
         skyDomeMaterial = null
@@ -1054,6 +1095,285 @@ class ChristmasSceneController(
      * textures, and 3 `UnlitMaterial(BlendingMode.TRANSPARENT)` materials (zero per-flake
      * `setBaseColor` calls at runtime).
      */
+    /**
+     * Pops balloon [index] (`0..4`) with an immediate flash-expansion + radial sparkle explosion.
+     * Returns `true` when that pop was the **final remaining balloon** so the caller opens the sky!
+     */
+    fun popBalloon(index: Int): Boolean {
+        if (released || index !in 0 until BALLOON_COUNT) return false
+        if (balloonPopped[index]) return false
+        balloonPopped[index] = true
+        balloonPopFlash[index] = 1f
+        setEnabledIfChanged(balloonInteractEntities[index], false)
+        triggerBalloonBurstParticles(index, balloonWorldPositions[index])
+
+        val allDone = balloonPopped.all { it }
+        if (allDone) {
+            balloonsAllPopped = true
+        }
+        return allDone
+    }
+
+    /** Hides all balloons cleanly (e.g. if the sky is opened from the showcase dock). */
+    fun dismissAllBalloons() {
+        for (i in 0 until BALLOON_COUNT) {
+            balloonPopped[i] = true
+            balloonPopFlash[i] = 0f
+            setEnabledIfChanged(balloonPivots[i], false)
+            setEnabledIfChanged(balloonInteractEntities[i], false)
+        }
+        balloonsAllPopped = true
+    }
+
+    /** Respawns all 5 balloons smoothly when the sky closes or the ritual replays. */
+    fun resetBalloonsForClosedSky() {
+        for (i in 0 until BALLOON_COUNT) {
+            balloonPopped[i] = false
+            balloonPopFlash[i] = 0f
+            setEnabledIfChanged(balloonPivots[i], true)
+            setEnabledIfChanged(balloonInteractEntities[i], true)
+        }
+        balloonsAllPopped = false
+        balloonsAppearProgress = 0f
+    }
+
+    private suspend fun mountBalloonInstance(idx: Int, authored: Entity?) {
+        val callerJob = currentCoroutineContext()[Job]
+        withContext(NonCancellable + Dispatchers.Main.immediate) {
+            if (released || callerJob?.isCancelled == true) {
+                runCatching { authored?.destroy(true) }
+            } else {
+                val entity = authored ?: assetRenderer.createProceduralFallback(SpatialAssetId.CHRISTMAS_BALLOON)
+                val bodyMat = balloonBodyMaterials.getOrNull(idx)
+                if (bodyMat != null) {
+                    applyBalloonBodyMaterial(entity, bodyMat)
+                }
+                balloonPivots[idx].addChild(entity)
+                if (idx == 0) {
+                    Log.i(TAG, "Mounted ${BALLOON_COUNT}x christmas_balloon.glb (${if (authored != null) "authored GLB" else "fallback"})")
+                }
+            }
+        }
+    }
+
+    private fun applyBalloonBodyMaterial(entity: Entity, bodyMat: PhysicallyBasedMaterial) {
+        val name = entity.getName()
+        if (name.contains("Balloon_Body", ignoreCase = true) || name.startsWith("fallback_")) {
+            entity.components[ModelComponent::class.java]?.let { mc ->
+                if (mc.materials.size > 0) {
+                    mc.materials[0] = bodyMat
+                }
+            }
+        }
+        entity.getChildren().forEach { child ->
+            applyBalloonBodyMaterial(child, bodyMat)
+        }
+    }
+
+    private fun setupBalloonCluster() {
+        balloonsRoot.components.set(TransformComponent())
+        burstParticlesRoot.components.set(TransformComponent())
+        burstParticlesRoot.enabled = false
+
+        val palette = arrayOf(
+            Triple(RgbColor(0.86f, 0.10f, 0.16f), 0.18f, 0.14f), // Royal Crimson
+            Triple(RgbColor(0.96f, 0.76f, 0.28f), 0.76f, 0.18f), // Champagne Gold
+            Triple(RgbColor(0.08f, 0.64f, 0.38f), 0.24f, 0.14f), // Nordic Emerald
+            Triple(RgbColor(0.95f, 0.96f, 0.99f), 0.22f, 0.12f), // Pearl Ivory
+            Triple(RgbColor(0.92f, 0.34f, 0.48f), 0.44f, 0.15f)  // Festive Rose-Gold
+        )
+        val particleMesh = trackMesh(MeshResource.createSphere(radius = 1f))
+
+        for (i in 0 until BALLOON_COUNT) {
+            val (col, met, rgh) = palette[i % palette.size]
+            val pbr = trackMaterial(
+                PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
+                    setBaseColor(col.toColor4(1f))
+                    setMetallic(met)
+                    setRoughness(rgh)
+                }
+            )
+            balloonBodyMaterials.add(pbr)
+
+            val pivot = balloonPivots[i]
+            pivot.components.set(TransformComponent())
+            val hitbox = balloonInteractEntities[i]
+            hitbox.components.set(InteractableComponent())
+            hitbox.components.set(
+                CollisionComponent(
+                    collisionShape = listOf(ShapeResource.createBox(Vector3(0.30f, 0.34f, 0.30f))),
+                    physicsMaterial = PhysicsMaterialResource()
+                )
+            )
+            hitbox.components.set(TransformComponent())
+            pivot.addChild(hitbox)
+            balloonsRoot.addChild(pivot)
+
+            // Pre-allocate 12 glowing burst particles per balloon (60 total, 1 shared sphere mesh)
+            val burstMat = trackMaterial(
+                UnlitMaterial.create(BlendingMode.ADD).apply {
+                    setDepthWrite(false)
+                    setApplyToneMapping(false)
+                    setBaseColor(Color4(col.r * 0.75f + 0.25f, col.g * 0.75f + 0.25f, col.b * 0.75f + 0.25f, 0.95f))
+                }
+            )
+            for (p in 0 until BURST_PARTICLES_PER_BALLOON) {
+                val tc = TransformComponent().apply {
+                    setScaleVector(Vector3(MIN_SCALE))
+                }
+                val pe = Entity().apply {
+                    setName("balloon_${i}_burst_$p")
+                    components.set(ModelComponent(particleMesh, burstMat))
+                    components.set(tc)
+                    enabled = false
+                }
+                burstParticlesRoot.addChild(pe)
+                burstSlots.add(BalloonBurstParticle(balloonIdx = i, entity = pe, transform = tc))
+            }
+        }
+        balloonsRoot.enabled = true
+    }
+
+    private fun triggerBalloonBurstParticles(balloonIdx: Int, origin: Vec3) {
+        val base = balloonIdx * BURST_PARTICLES_PER_BALLOON
+        for (k in 0 until BURST_PARTICLES_PER_BALLOON) {
+            val slot = burstSlots[base + k]
+            val azimuth = k * GOLDEN_ANGLE_RAD + balloonIdx * 0.7f
+            val elev = ((k % 5) - 2) * 0.34f
+            val speed = 0.72f + (k % 4) * 0.26f
+            slot.px = origin.x
+            slot.py = origin.y
+            slot.pz = origin.z
+            slot.vx = cos(azimuth) * cos(elev) * speed
+            slot.vy = sin(elev) * speed + 0.28f
+            slot.vz = sin(azimuth) * cos(elev) * speed
+            slot.age = 0f
+            slot.lifetime = 0.46f + (k % 3) * 0.10f
+            slot.baseRadius = 0.014f + (k % 3) * 0.006f
+            slot.active = true
+            slot.entity.enabled = true
+        }
+        setEnabledIfChanged(burstParticlesRoot, true)
+    }
+
+    private fun updateBalloonCluster(
+        ceiling: CeilingPlacement,
+        floor: FloorPlacement,
+        ceilingOpen: Float,
+        targetCeilingOpen: Float,
+        headPos: Vec3,
+        headForwardXZ: Vec3,
+        dt: Float,
+        time: Float
+    ) {
+        // Respawn all 5 balloons smoothly whenever the sky closes again
+        if (balloonsAllPopped && ceilingOpen <= 0.02f && targetCeilingOpen <= 0.02f) {
+            resetBalloonsForClosedSky()
+        }
+        // If sky opened externally (e.g. dock Open Sky), dismiss remaining balloons
+        if (!balloonsAllPopped && (ceilingOpen > 0.04f || targetCeilingOpen > 0.5f)) {
+            dismissAllBalloons()
+        }
+
+        // Update any active radial explosion burst particles
+        var anyBurstActive = false
+        for (i in 0 until burstSlots.size) {
+            val s = burstSlots[i]
+            if (!s.active) continue
+            s.age += dt
+            if (s.age >= s.lifetime) {
+                s.active = false
+                s.entity.enabled = false
+                continue
+            }
+            anyBurstActive = true
+            s.px += s.vx * dt
+            s.py += s.vy * dt
+            s.pz += s.vz * dt
+            s.vy -= 1.45f * dt
+            val frac = (s.age / s.lifetime).coerceIn(0f, 1f)
+            val rad = (s.baseRadius * (1f - frac * frac)).coerceAtLeast(MIN_SCALE)
+            s.transform.setPosition(Vector3(s.px, s.py, s.pz))
+            s.transform.setScaleVector(Vector3(rad))
+        }
+        setEnabledIfChanged(burstParticlesRoot, anyBurstActive)
+
+        val anyBalloonVisible = !balloonsAllPopped || balloonPopFlash.any { it > 0.01f }
+        setEnabledIfChanged(balloonsRoot, anyBalloonVisible)
+        if (!anyBalloonVisible) return
+
+        balloonsAppearProgress = (balloonsAppearProgress + dt / 0.65f).coerceIn(0f, 1f)
+        val appearEase = RitualEngine.smootherstep(balloonsAppearProgress)
+
+        val fwdLen = hypot(headForwardXZ.x, headForwardXZ.z)
+        val curFwd = if (fwdLen.isFinite() && fwdLen > 0.1f) {
+            Vec3(headForwardXZ.x / fwdLen, 0f, headForwardXZ.z / fwdLen)
+        } else {
+            Vec3(0f, 0f, -1f)
+        }
+        val prevFwd = balloonsAnchorFwdXZ
+        val anchorFwd = if (prevFwd == null || (prevFwd.x * curFwd.x + prevFwd.z * curFwd.z) < 0.60f) {
+            balloonsAnchorFwdXZ = curFwd
+            balloonsAnchorHeadPos = headPos
+            curFwd
+        } else {
+            prevFwd
+        }
+        val anchorHead = balloonsAnchorHeadPos ?: headPos
+        // Right-handed Y-up: userRight = cross(forward, up) = (-fz, fx)
+        val rx = -anchorFwd.z
+        val rz = anchorFwd.x
+
+        val rightOffsets = floatArrayOf(-0.46f, -0.23f, 0.0f, 0.23f, 0.46f)
+        val distOffsets = floatArrayOf(1.16f, 1.02f, 0.94f, 1.04f, 1.18f)
+        val heightOffsets = floatArrayOf(0.06f, 0.20f, -0.02f, 0.17f, 0.02f)
+
+        for (i in 0 until BALLOON_COUNT) {
+            if (balloonPopped[i]) {
+                if (balloonPopFlash[i] > 0f) {
+                    balloonPopFlash[i] = (balloonPopFlash[i] - dt / 0.065f).coerceAtLeast(0f)
+                    if (balloonPopFlash[i] > 0f) {
+                        val flashScale = 1f + (1f - balloonPopFlash[i]) * 0.45f
+                        balloonPivots[i].components[TransformComponent::class.java]
+                            ?.setScaleVector(Vector3(flashScale))
+                    } else {
+                        setEnabledIfChanged(balloonPivots[i], false)
+                    }
+                } else {
+                    setEnabledIfChanged(balloonPivots[i], false)
+                }
+                continue
+            }
+
+            setEnabledIfChanged(balloonPivots[i], true)
+            setEnabledIfChanged(balloonInteractEntities[i], true)
+
+            val rawX = anchorHead.x + anchorFwd.x * distOffsets[i] + rx * rightOffsets[i]
+            val rawZ = anchorHead.z + anchorFwd.z * distOffsets[i] + rz * rightOffsets[i]
+            val (cx, cz) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+                x = rawX,
+                z = rawZ,
+                ceiling = ceiling,
+                wallMarginMeters = 0.32f
+            )
+            val bob = sin(time * (1.45f + i * 0.21f) + i * 1.35f) * 0.036f
+            val minY = floor.yMeters + 0.95f
+            val maxY = maxOf(minY, ceiling.heightMeters - 0.35f)
+            val baseY = (anchorHead.y + heightOffsets[i]).coerceIn(minY, maxY)
+            val y = baseY + bob - (1f - appearEase) * 0.35f
+            balloonWorldPositions[i] = Vec3(cx, y, cz)
+
+            val swayZ = sin(time * (1.25f + i * 0.17f) + i * 0.9f) * 4.5f
+            val swayX = cos(time * (1.05f + i * 0.15f) + i * 1.6f) * 3.0f
+            val sc = appearEase.coerceAtLeast(MIN_SCALE)
+            balloonPivots[i].components[TransformComponent::class.java]?.apply {
+                setPosition(Vector3(cx, y, cz))
+                setEulerAngles(EulerAngles(swayX, (i * 42f + sin(time * 0.6f + i) * 12f), swayZ))
+                setScaleVector(Vector3(sc))
+            }
+        }
+    }
+
     private fun setupSnowfallSpritePool() {
         snowfallRoot.components.set(TransformComponent())
         snowfallRoot.enabled = false
@@ -2876,11 +3196,31 @@ class ChristmasSceneController(
         var lastScale: Float = -1f
     )
 
+    private class BalloonBurstParticle(
+        val balloonIdx: Int,
+        val entity: Entity,
+        val transform: TransformComponent,
+        var active: Boolean = false,
+        var px: Float = 0f,
+        var py: Float = 0f,
+        var pz: Float = 0f,
+        var vx: Float = 0f,
+        var vy: Float = 0f,
+        var vz: Float = 0f,
+        var age: Float = 0f,
+        var lifetime: Float = 0.5f,
+        var baseRadius: Float = 0.016f
+    )
+
     companion object {
         private const val TAG = "ChristmasSceneCtrl"
         const val ENTITY_CEILING_INTERACT = "ceiling_interact_hitbox"
+        const val ENTITY_BALLOON_PREFIX = "sky_balloon_"
         const val ENTITY_RETICLE_INTERACT = "tree_reticle_interact_hitbox"
         const val ENTITY_TREE_INTERACT = "tree_interact_hitbox"
+
+        const val BALLOON_COUNT = 5
+        private const val BURST_PARTICLES_PER_BALLOON = 12
 
         // Hero Christmas tree GLB calibration constants (synced with @tree-quality exporter report)
         const val HERO_TREE_NOMINAL_HEIGHT_METERS = 2.073f

@@ -291,7 +291,13 @@ fun HomeStage() {
             }
 
             override fun onOpenSky() {
+                sceneController.dismissAllBalloons()
                 engine.setTargetCeilingOpen(1f)
+                publishNow()
+            }
+
+            override fun onCloseSky() {
+                engine.setTargetCeilingOpen(0f)
                 publishNow()
             }
 
@@ -578,6 +584,7 @@ fun HomeStage() {
         var smoothedDt = 0f
         var lastPublishedPhase: RitualPhase? = null
         var lastPublishedIntroVisible: Boolean? = null
+        var lastPublishedSkyOpenFlag: Boolean? = null
         var lastPublishedShowcaseReady: Boolean? = null
         var lastPublishedSky: SkyTheme? = null
         var lastPublishedTree: TreeTheme? = null
@@ -638,58 +645,9 @@ fun HomeStage() {
                     CONTROLLER_SAMPLE_TIMEOUT_MS
                 )?.takeIf { !hasHead || isWithinArmReach(it.position, headPos) }
 
-                // Raised-hand/controller left -> right ceiling swipe (paused during direct drag on ceiling)
-                val curHandSeq = handPacketSeq.get()
-                val curCtrlSeq = controllerPacketSeq.get()
-                if (!activeSpatialDragOnCeilingRef.get()) {
-                    val ceilingRad = (engine.ceilingPlacement.yawDegrees * PI / 180.0).toFloat()
-                    val axisX = cos(ceilingRad)
-                    val axisZ = -sin(ceilingRad)
-                    if (curHandSeq != lastProcessedHandSeq) {
-                        lastProcessedHandSeq = curHandSeq
-                        val gesture = twoHandDetector.update(
-                            headY = headPos.y,
-                            leftX = freshLeftPalm?.x,
-                            leftY = freshLeftPalm?.y,
-                            leftZ = freshLeftPalm?.z,
-                            rightX = freshRightPalm?.x,
-                            rightY = freshRightPalm?.y,
-                            rightZ = freshRightPalm?.z,
-                            pinchBoost = latestHandPinchBoostRef.get(),
-                            axisX = axisX,
-                            axisZ = axisZ
-                        )
-                        if (gesture.swipeDeltaMeters != 0f) {
-                            engine.applyCeilingSwipeMeters(gesture.swipeDeltaMeters)
-                        } else if (gesture.justReleased) {
-                            engine.onCeilingGestureReleased(gesture.lastDirectionOpening)
-                        }
-                    } else if (!handsRecentlyActive && curCtrlSeq != lastProcessedCtrlSeq) {
-                        lastProcessedCtrlSeq = curCtrlSeq
-                        val leftPos = freshLeftCtrl?.position
-                        val rightPos = freshRightCtrl?.position
-                        val gesture = twoHandDetector.update(
-                            headY = headPos.y,
-                            leftX = leftPos?.x,
-                            leftY = leftPos?.y,
-                            leftZ = leftPos?.z,
-                            rightX = rightPos?.x,
-                            rightY = rightPos?.y,
-                            rightZ = rightPos?.z,
-                            pinchBoost = false,
-                            axisX = axisX,
-                            axisZ = axisZ
-                        )
-                        if (gesture.swipeDeltaMeters != 0f) {
-                            engine.applyCeilingSwipeMeters(gesture.swipeDeltaMeters)
-                        } else if (gesture.justReleased) {
-                            engine.onCeilingGestureReleased(gesture.lastDirectionOpening)
-                        }
-                    }
-                } else {
-                    lastProcessedHandSeq = curHandSeq
-                    lastProcessedCtrlSeq = curCtrlSeq
-                }
+                // Button-only sky open/close: hand/controller swipes do not open or close the sky.
+                lastProcessedHandSeq = handPacketSeq.get()
+                lastProcessedCtrlSeq = controllerPacketSeq.get()
 
                 val cues = engine.step(dt)
                 val openNow = engine.ceilingOpen
@@ -776,8 +734,10 @@ fun HomeStage() {
 
                 // Publish UI state strictly when discrete phase/visibility fields change (keeps Compose
                 // 100% idle during continuous ceiling glide, snow swell, reticle reveal & tree bloom)
+                val skyOpenFlag = snap.ceilingOpenProgress >= 0.5f
                 if (snap.phase != lastPublishedPhase ||
                     snap.introPromptVisible != lastPublishedIntroVisible ||
+                    skyOpenFlag != lastPublishedSkyOpenFlag ||
                     snap.treeShowcaseReady != lastPublishedShowcaseReady ||
                     snap.skyTheme != lastPublishedSky ||
                     snap.treeTheme != lastPublishedTree ||
@@ -786,6 +746,7 @@ fun HomeStage() {
                 ) {
                     lastPublishedPhase = snap.phase
                     lastPublishedIntroVisible = snap.introPromptVisible
+                    lastPublishedSkyOpenFlag = skyOpenFlag
                     lastPublishedShowcaseReady = snap.treeShowcaseReady
                     lastPublishedSky = snap.skyTheme
                     lastPublishedTree = snap.treeTheme
@@ -810,73 +771,39 @@ fun HomeStage() {
                         context = context,
                         targetedToEntity = TargetEntity.any()
                     ) { tap ->
-                        when (tap.targetEntity?.getName()) {
-                            ChristmasSceneController.ENTITY_CEILING_INTERACT -> {
+                        val targetName = tap.targetEntity?.getName()
+                        when {
+                            targetName == ChristmasSceneController.ENTITY_CEILING_INTERACT -> {
                                 if (engine.ceilingOpen >= CEILING_TAP_CYCLE_MIN_OPEN) {
                                     engine.cycleSkyTheme()
-                                } else if (engine.skyOnlyMode) {
-                                    engine.setTargetCeilingOpen(1f)
                                 }
                             }
 
-                            ChristmasSceneController.ENTITY_RETICLE_INTERACT -> {
+                            targetName != null && targetName.startsWith(ChristmasSceneController.ENTITY_BALLOON_PREFIX) -> {
+                                val idx = targetName.removePrefix(ChristmasSceneController.ENTITY_BALLOON_PREFIX).toIntOrNull()
+                                if (idx != null) {
+                                    val allPopped = sceneController.popBalloon(idx)
+                                    soundEngine.playBalloonPop(popIndex = idx, isFinal = allPopped)
+                                    if (allPopped) {
+                                        engine.setTargetCeilingOpen(1f)
+                                        ControlPanelStateHolder.publish(engine.snapshotUiState())
+                                    }
+                                }
+                            }
+
+                            targetName == ChristmasSceneController.ENTITY_RETICLE_INTERACT -> {
                                 if (engine.confirmTreePlacement()) {
                                     ControlPanelStateHolder.publish(engine.snapshotUiState())
                                 }
                             }
 
-                            ChristmasSceneController.ENTITY_TREE_INTERACT -> {
+                            targetName == ChristmasSceneController.ENTITY_TREE_INTERACT -> {
                                 if (!engine.skyOnlyMode) {
                                     engine.onTreeTapped()
                                 }
                             }
                         }
                     }
-                }
-                .pointerInput(sceneController) {
-                    var draggingCeiling = false
-                    var lastDragOpening = true
-                    fun finishDrag() {
-                        if (draggingCeiling) {
-                            draggingCeiling = false
-                            activeSpatialDragOnCeilingRef.set(false)
-                            engine.onCeilingGestureReleased(lastDragOpening)
-                        }
-                    }
-                    detectSpatialDragGesture(
-                        context = context,
-                        targetedToEntity = TargetEntity.any { entity ->
-                            entity.getName() == ChristmasSceneController.ENTITY_CEILING_INTERACT
-                        },
-                        onDragStart = { _, drag ->
-                            if (drag.targetEntity?.getName() == ChristmasSceneController.ENTITY_CEILING_INTERACT) {
-                                draggingCeiling = true
-                                lastDragOpening = true
-                                activeSpatialDragOnCeilingRef.set(true)
-                                twoHandDetector.reset()
-                            } else {
-                                draggingCeiling = false
-                            }
-                        },
-                        onDragEnd = { finishDrag() },
-                        onDragCancel = { finishDrag() },
-                        onDrag = { drag ->
-                            if (!draggingCeiling) return@detectSpatialDragGesture
-                            val (axisX, axisZ) = sceneController.getCeilingRightAxisInViewSpace(
-                                engine.ceilingPlacement
-                            )
-                            val projectedDelta = projectHorizontalDragAlongAxis(
-                                dragX = drag.dragAmount.x,
-                                dragZ = drag.dragAmount.z,
-                                axisX = axisX,
-                                axisZ = axisZ
-                            )
-                            if (abs(projectedDelta) > 0.5f) {
-                                lastDragOpening = projectedDelta > 0f
-                                engine.applyCeilingSwipeDelta(projectedDelta / DRAG_FULL_OPEN_PIXELS)
-                            }
-                        }
-                    )
                 },
             attachments = {
                 AttachmentPanel(

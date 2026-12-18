@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Merry Christmas MR — Physical 3D Sky Switch Concepts</title>
+  <style>
+    :root {
+      --bg: #eef2f7;
+      --ink: #1c1e21;
+      --ink-2: rgba(28, 30, 33, 0.68);
+      --ink-3: rgba(28, 30, 33, 0.48);
+      --glass: rgba(255, 255, 255, 0.78);
+      --glass-strong: rgba(255, 255, 255, 0.92);
+      --border: rgba(255, 255, 255, 0.92);
+      --hairline: rgba(28, 30, 33, 0.09);
+      --blue: #2563eb;
+      --blue-soft: rgba(37, 99, 235, 0.12);
+      --gold: #c99a3e;
+      --emerald: #0f9d8a;
+      --shadow: 0 18px 46px rgba(15, 23, 42, 0.10), 0 2px 8px rgba(15, 23, 42, 0.05);
+      --font: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: "SF Mono", ui-monospace, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      color: var(--ink);
+      background: radial-gradient(circle at 20% 0%, #f8fafc 0%, #e8eef6 55%, #dfe7f2 100%);
+      min-height: 100vh;
+      padding: 24px 28px 48px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Header & Live Mini Sky Preview */
+    .hero {
+      position: relative;
+      border-radius: 28px;
+      overflow: hidden;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(22px);
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      min-height: 210px;
+    }
+
+    .hero-copy {
+      padding: 26px 30px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--blue);
+    }
+    .eyebrow .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--blue);
+      box-shadow: 0 0 10px rgba(37, 99, 235, 0.65);
+    }
+
+    h1 {
+      font-size: 26px;
+      font-weight: 740;
+      letter-spacing: -0.025em;
+      line-height: 1.18;
+    }
+
+    .hero-copy p {
+      font-size: 13.8px;
+      line-height: 1.55;
+      color: var(--ink-2);
+      max-width: 560px;
+    }
+
+    .hero-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pill-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(28, 30, 33, 0.055);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .pill-status .led {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #94a3b8;
+      transition: all 0.35s ease;
+    }
+    body.sky-open .pill-status .led {
+      background: #10b981;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.85);
+    }
+
+    .audio-btn {
+      border: 1px solid var(--hairline);
+      background: var(--glass-strong);
+      color: var(--ink);
+      font-family: var(--font);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .audio-btn:hover { background: #fff; border-color: rgba(37, 99, 235, 0.3); color: var(--blue); }
+
+    /* Live Skylight Preview Window */
+    .sky-window-wrap {
+      position: relative;
+      background: #d8dee8;
+      overflow: hidden;
+      min-height: 210px;
+      border-left: 1px solid var(--hairline);
+    }
+
+    .sky-backdrop {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at 72% 44%, rgba(226, 240, 255, 0.24) 0%, transparent 26%),
+        radial-gradient(ellipse at 32% 38%, rgba(28, 220, 162, 0.42) 0%, rgba(16, 160, 172, 0.18) 38%, transparent 66%),
+        radial-gradient(ellipse at 56% 18%, rgba(124, 62, 214, 0.28) 0%, transparent 52%),
+        linear-gradient(180deg, #02050d 0%, #071429 65%, #0c223c 100%);
+    }
+
+    .sky-stars {
+      position: absolute;
+      inset: 0;
+      background-image:
+        radial-gradient(1.3px 1.3px at 14% 22%, #fff 80%, transparent),
+        radial-gradient(1px 1px at 26% 64%, #dbeafe 80%, transparent),
+        radial-gradient(1.6px 1.6px at 42% 18%, #fef3c7 80%, transparent),
+        radial-gradient(1.1px 1.1px at 58% 52%, #fff 80%, transparent),
+        radial-gradient(1.5px 1.5px at 78% 28%, #e0f2fe 80%, transparent),
+        radial-gradient(1px 1px at 86% 68%, #fff 80%, transparent),
+        radial-gradient(1.2px 1.2px at 34% 78%, #fde68a 80%, transparent),
+        radial-gradient(1.4px 1.4px at 66% 14%, #fff 80%, transparent),
+        radial-gradient(1px 1px at 19% 46%, #e2e8f0 80%, transparent),
+        radial-gradient(1.2px 1.2px at 91% 36%, #fff 80%, transparent);
+      opacity: 0.95;
+    }
+
+    .sky-moon {
+      position: absolute;
+      right: 22%;
+      top: 30%;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      box-shadow: -6px 1px 0 0 #f8fafc, 0 0 24px rgba(210, 232, 255, 0.45);
+      transform: rotate(-18deg);
+    }
+
+    .ceiling-shutter {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, #e7ecf3 0%, #d4dde8 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: -12px 0 32px rgba(2, 6, 23, 0.45);
+    }
+    .ceiling-shutter::before {
+      content: "ROOM CEILING · CLOSED";
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: rgba(28, 30, 33, 0.36);
+    }
+    body.sky-open .ceiling-shutter {
+      transform: translateX(100%);
+    }
+
+    .sky-window-badge {
+      position: absolute;
+      left: 14px;
+      bottom: 12px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.56);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 600;
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+
+    /* 4-Card Interactive Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 18px;
+    }
+    @media (max-width: 1120px) {
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hero { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      position: relative;
+      border-radius: 26px;
+      background: var(--glass);
+      border: 1.5px solid var(--border);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(20px);
+      padding: 18px 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      cursor: pointer;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 22px 52px rgba(15, 23, 42, 0.13);
+    }
+    .card.selected {
+      border-color: var(--blue);
+      box-shadow: 0 20px 50px rgba(37, 99, 235, 0.16);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-title {
+      font-size: 15.5px;
+      font-weight: 720;
+      letter-spacing: -0.015em;
+    }
+    .card-sub {
+      font-size: 12px;
+      color: var(--ink-2);
+      margin-top: 2px;
+    }
+
+    .rec-badge {
+      flex-shrink: 0;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 750;
+      letter-spacing: 0.04em;
+      background: var(--blue);
+      color: #fff;
+    }
+    .alt-badge {
+      flex-shrink: 0;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      background: rgba(28, 30, 33, 0.07);
+      color: var(--ink-2);
+    }
+
+    /* Interactive 3D-like Switch Stage */
+    .switch-stage {
+      position: relative;
+      height: 248px;
+      border-radius: 20px;
+      background: radial-gradient(circle at 50% 35%, #222a3a 0%, #101521 72%, #0a0d16 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -16px 32px rgba(0, 0, 0, 0.45);
+    }
+    .stage-hint {
+      position: absolute;
+      bottom: 10px;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: rgba(255, 255, 255, 0.56);
+      pointer-events: none;
+    }
+
+    /* =======================================================================
+       CONCEPT A: CELESTIAL BRASS & CRYSTAL TOGGLE SWITCH (RECOMMENDED)
+       ======================================================================= */
+    .toggle-plate {
+      position: relative;
+      width: 118px;
+      height: 174px;
+      border-radius: 28px;
+      background:
+        linear-gradient(145deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 100%);
+      border: 1.5px solid rgba(255, 240, 200, 0.34);
+      box-shadow:
+        0 18px 34px rgba(0, 0, 0, 0.55),
+        inset 0 1px 1px rgba(255, 255, 255, 0.35),
+        inset 0 -8px 20px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 0 15px;
+      backdrop-filter: blur(12px);
+    }
+    .toggle-brass-bezel {
+      position: absolute;
+      inset: 5px;
+      border-radius: 23px;
+      border: 1px solid rgba(232, 198, 122, 0.45);
+      pointer-events: none;
+    }
+    .toggle-label {
+      font-size: 9.5px;
+      font-weight: 750;
+      letter-spacing: 0.18em;
+      color: rgba(242, 224, 178, 0.82);
+      z-index: 2;
+    }
+    .toggle-jewel {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #64748b, #1e293b);
+      border: 1.2px solid #d4af57;
+      box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35);
+      transition: all 0.35s ease;
+    }
+    body.sky-open .toggle-jewel {
+      background: radial-gradient(circle at 35% 30%, #eafff7, #10b981 55%, #047857);
+      box-shadow: 0 0 14px rgba(34, 211, 166, 0.95), 0 0 28px rgba(34, 211, 166, 0.45);
+    }
+    .toggle-socket {
+      position: relative;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 38% 32%, #f4da93 0%, #c6963d 48%, #6d4c14 100%);
+      box-shadow:
+        0 6px 16px rgba(0, 0, 0, 0.65),
+        inset 0 2px 3px rgba(255, 248, 220, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .toggle-recess {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #0b0f19 40%, #261d0d 100%);
+      box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.9);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .toggle-bat-wrap {
+      position: absolute;
+      width: 22px;
+      height: 70px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform: translateY(18px) scaleY(0.92);
+    }
+    body.sky-open .toggle-bat-wrap {
+      transform: translateY(-20px) scaleY(1.04);
+    }
+    .toggle-bat {
+      width: 18px;
+      height: 58px;
+      border-radius: 10px 10px 7px 7px;
+      background: linear-gradient(90deg, #8c6320 0%, #f5dc95 36%, #fff5d6 50%, #c8973d 74%, #6a4a12 100%);
+      box-shadow:
+        0 10px 18px rgba(0, 0, 0, 0.62),
+        inset 0 2px 4px rgba(255, 255, 255, 0.65);
+      position: relative;
+    }
+    .toggle-bat::after {
+      content: "";
+      position: absolute;
+      left: 2px; right: 2px; top: 10px; height: 14px;
+      background: repeating-linear-gradient(180deg, rgba(80, 52, 12, 0.45) 0 1.5px, transparent 1.5px 4px);
+      border-radius: 3px;
+    }
+
+    /* =======================================================================
+       CONCEPT B: ILLUMINATED BRASS & CRYSTAL DOME PUSH-BUTTON
+       ======================================================================= */
+    .dome-housing {
+      position: relative;
+      width: 128px;
+      height: 128px;
+      border-radius: 50%;
+      background: conic-gradient(from 40deg, #b88934, #f5dc96, #8f651d, #e7c572, #785315, #b88934);
+      padding: 9px;
+      box-shadow: 0 18px 34px rgba(0, 0, 0, 0.6), inset 0 2px 3px rgba(255, 250, 230, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dome-well {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: #0c101b;
+      padding: 8px;
+      box-shadow: inset 0 6px 14px rgba(0, 0, 0, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dome-cap {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 36% 28%, #f8fafc 0%, #cbd5e1 55%, #64748b 100%);
+      box-shadow:
+        0 8px 16px rgba(0, 0, 0, 0.65),
+        inset 0 3px 6px rgba(255, 255, 255, 0.9);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.4s ease, box-shadow 0.4s ease;
+    }
+    body.sky-open .dome-cap {
+      transform: scale(0.93);
+      background: radial-gradient(circle at 38% 30%, #ffffff 0%, #a7f3d0 38%, #10b981 78%, #065f46 100%);
+      box-shadow:
+        0 2px 6px rgba(0, 0, 0, 0.75),
+        0 0 28px rgba(16, 185, 129, 0.75),
+        inset 0 3px 8px rgba(255, 255, 255, 0.95);
+    }
+    .dome-icon {
+      font-size: 24px;
+      line-height: 1;
+      color: #1e293b;
+      transition: color 0.3s ease;
+    }
+    body.sky-open .dome-icon { color: #022c22; }
+    .dome-txt {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: rgba(15, 23, 42, 0.72);
+    }
+
+    /* =======================================================================
+       CONCEPT C: VINTAGE BRASS SKYLIGHT PULL-CHAIN & STAR FINIAL
+       ======================================================================= */
+    .pull-mount {
+      position: relative;
+      height: 196px;
+      width: 120px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .pull-rosette {
+      width: 62px;
+      height: 20px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #755115, #f5dc96 45%, #c5953c 75%, #664510);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.55);
+      z-index: 2;
+    }
+    .pull-cord-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform-origin: top center;
+      transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .pull-cord-group.pulled {
+      transform: translateY(22px);
+    }
+    .pull-chain {
+      width: 5px;
+      height: 86px;
+      background: repeating-linear-gradient(180deg, #f3d78d 0 4px, #855c18 4px 7px);
+      border-radius: 3px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+    }
+    .pull-star {
+      width: 56px;
+      height: 56px;
+      margin-top: -4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.6));
+      transition: filter 0.35s ease, transform 0.35s ease;
+    }
+    body.sky-open .pull-star {
+      filter: drop-shadow(0 0 18px rgba(251, 191, 36, 0.9)) drop-shadow(0 0 32px rgba(52, 211, 153, 0.55));
+      transform: scale(1.06);
+    }
+
+    /* =======================================================================
+       CONCEPT D: PRECISION KNURLED BRASS ROTARY APERTURE DIAL
+       ======================================================================= */
+    .dial-wrap {
+      position: relative;
+      width: 146px;
+      height: 146px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dial-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 2px dashed rgba(240, 212, 145, 0.32);
+    }
+    .dial-arc {
+      position: absolute;
+      inset: 3px;
+      border-radius: 50%;
+      border: 3px solid transparent;
+      border-top-color: #34d399;
+      border-right-color: #fbbf24;
+      transform: rotate(-45deg);
+      opacity: 0.16;
+      transition: opacity 0.35s ease;
+    }
+    body.sky-open .dial-arc {
+      opacity: 1;
+      filter: drop-shadow(0 0 10px rgba(52, 211, 153, 0.75));
+    }
+    .dial-knob {
+      width: 102px;
+      height: 102px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 35% 30%, #f6df9e 0%, #c6963d 52%, #6d4b13 100%);
+      border: 4px dotted rgba(255, 245, 214, 0.55);
+      box-shadow: 0 14px 28px rgba(0, 0, 0, 0.65), inset 0 2px 5px rgba(255, 255, 255, 0.65);
+      position: relative;
+      transition: transform 0.5s cubic-bezier(0.34, 1.4, 0.64, 1);
+      transform: rotate(-55deg);
+    }
+    body.sky-open .dial-knob {
+      transform: rotate(55deg);
+    }
+    .dial-knob::after {
+      content: "";
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 5px;
+      height: 22px;
+      border-radius: 3px;
+      background: #0f172a;
+      box-shadow: 0 0 6px rgba(255, 255, 255, 0.4);
+    }
+    body.sky-open .dial-knob::after {
+      background: #34d399;
+      box-shadow: 0 0 10px rgba(52, 211, 153, 0.95);
+    }
+
+    /* Card Specs & Pros/Cons */
+    .card-desc {
+      font-size: 12.6px;
+      line-height: 1.5;
+      color: var(--ink-2);
+    }
+    .meta-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: auto;
+    }
+    .meta-tag {
+      font-size: 10.8px;
+      font-weight: 620;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: rgba(28, 30, 33, 0.055);
+      color: var(--ink-2);
+      font-family: var(--mono);
+    }
+
+    /* Blender Implementation Spec Drawer */
+    .spec-panel {
+      border-radius: 26px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(20px);
+      padding: 22px 26px;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1fr;
+      gap: 22px;
+    }
+    @media (max-width: 960px) {
+      .spec-panel { grid-template-columns: 1fr; }
+    }
+    .spec-col h3 {
+      font-size: 13px;
+      font-weight: 740;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--blue);
+      margin-bottom: 10px;
+    }
+    .spec-col p, .spec-col li {
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--ink-2);
+    }
+    .spec-col ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .spec-col li strong { color: var(--ink); }
+    .spec-code {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      background: rgba(15, 23, 42, 0.06);
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: var(--ink);
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Top Hero + Live Skylight Response -->
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="dot"></span>PICO OS 6 Spatial Hardware Design · Blender PBR Spec</div>
+        <h1>Physical 3D Switch Concepts for Opening the Sky</h1>
+        <p>
+          Click or tap any physical switch below to test its tactile feel, spring animation, and sound.
+          Every switch directly controls the live roof skylight on the right—pick your favorite and I will sculpt it in Blender as a modular glTF 2.0 <span class="spec-code">.glb</span> for PICO Space Pro.
+        </p>
+        <div class="hero-controls">
+          <div class="pill-status">
+            <span class="led"></span>
+            <span id="sky-state-text">Roof Ceiling Closed</span>
+          </div>
+          <button class="audio-btn" id="btn-sound">🔊 Tactile Click Audio: ON</button>
+        </div>
+      </div>
+      <div class="sky-window-wrap">
+        <div class="sky-backdrop"></div>
+        <div class="sky-stars"></div>
+        <div class="sky-moon"></div>
+        <div class="ceiling-shutter"></div>
+        <div class="sky-window-badge" id="sky-badge">Click any switch below to open the 180 m night sky</div>
+      </div>
+    </section>
+
+    <!-- 4 Switch Archetypes -->
+    <section class="grid">
+      <!-- Concept A: Recommended -->
+      <article class="card selected" data-concept="toggle">
+        <div class="card-head">
+          <div>
+            <div class="card-title">A. Celestial Brass Toggle</div>
+            <div class="card-sub">Observatory flip-switch · Cloud Crystal plate</div>
+          </div>
+          <span class="rec-badge">★ Recommended</span>
+        </div>
+        <div class="switch-stage" data-action="flip">
+          <div class="toggle-plate">
+            <div class="toggle-brass-bezel"></div>
+            <span class="toggle-label">SKY</span>
+            <div class="toggle-jewel"></div>
+            <div class="toggle-socket">
+              <div class="toggle-recess">
+                <div class="toggle-bat-wrap">
+                  <div class="toggle-bat"></div>
+                </div>
+              </div>
+            </div>
+            <span class="toggle-label">ROOF</span>
+          </div>
+          <span class="stage-hint">CLICK TO FLIP UP / DOWN</span>
+        </div>
+        <p class="card-desc">
+          Weighted machined champagne-brass bat lever mounted in a frosted glass &amp; brass bezel. Unmistakable physical state (UP = Open Sky + emerald jewel glow, DOWN = Closed).
+        </p>
+        <div class="meta-row">
+          <span class="meta-tag">12×18 cm</span>
+          <span class="meta-tag">2 GLBs · ~2.4k tris</span>
+          <span class="meta-tag">±28° spring throw</span>
+        </div>
+      </article>
+
+      <!-- Concept B: Dome Push Button -->
+      <article class="card" data-concept="dome">
+        <div class="card-head">
+          <div>
+            <div class="card-title">B. Observatory Dome Button</div>
+            <div class="card-sub">Backlit opal crystal · heavy brass collar</div>
+          </div>
+          <span class="alt-badge">Easiest Tap</span>
+        </div>
+        <div class="switch-stage" data-action="press">
+          <div class="dome-housing">
+            <div class="dome-well">
+              <div class="dome-cap">
+                <span class="dome-icon">✦</span>
+                <span class="dome-txt" id="dome-label">OPEN</span>
+              </div>
+            </div>
+          </div>
+          <span class="stage-hint">CLICK TO PRESS IN / RELEASE</span>
+        </div>
+        <p class="card-desc">
+          Recessed luxury shutter-style push dome that depresses 8 mm with a crisp click and shifts from cool frosted opal to warm aurora-emerald glow when active.
+        </p>
+        <div class="meta-row">
+          <span class="meta-tag">13 cm Ø</span>
+          <span class="meta-tag">2 GLBs · ~2.1k tris</span>
+          <span class="meta-tag">8 mm travel</span>
+        </div>
+      </article>
+
+      <!-- Concept C: Pull Chain -->
+      <article class="card" data-concept="pull">
+        <div class="card-head">
+          <div>
+            <div class="card-title">C. Brass Star Pull-Chain</div>
+            <div class="card-sub">Hanging tassel · faceted gold star finial</div>
+          </div>
+          <span class="alt-badge">Most Magical</span>
+        </div>
+        <div class="switch-stage" data-action="pull">
+          <div class="pull-mount">
+            <div class="pull-rosette"></div>
+            <div class="pull-cord-group" id="pull-cord">
+              <div class="pull-chain"></div>
+              <div class="pull-star">
+                <svg viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="starGold" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#fff5d1"/>
+                      <stop offset="45%" stop-color="#e5b953"/>
+                      <stop offset="100%" stop-color="#8a6016"/>
+                    </linearGradient>
+                  </defs>
+                  <polygon points="32,4 39,23 59,23 43,35 49,55 32,43 15,55 21,35 5,23 25,23"
+                           fill="url(#starGold)" stroke="#fff7dc" stroke-width="1.5"/>
+                </svg>
+              </div>
+            </div>
+          </div>
+          <span class="stage-hint">CLICK TO PULL STAR TASSEL</span>
+        </div>
+        <p class="card-desc">
+          A vintage brass ceiling pull-chain terminating in a faceted golden Christmas star. Pulling down triggers a crisp brass ratchet click and slides the sky open.
+        </p>
+        <div class="meta-row">
+          <span class="meta-tag">24 cm drop</span>
+          <span class="meta-tag">2 GLBs · ~2.8k tris</span>
+          <span class="meta-tag">Pendulum sway</span>
+        </div>
+      </article>
+
+      <!-- Concept D: Rotary Dial -->
+      <article class="card" data-concept="dial">
+        <div class="card-head">
+          <div>
+            <div class="card-title">D. Knurled Aperture Dial</div>
+            <div class="card-sub">Machined brass dimmer · glowing arc</div>
+          </div>
+          <span class="alt-badge">Precision</span>
+        </div>
+        <div class="switch-stage" data-action="turn">
+          <div class="dial-wrap">
+            <div class="dial-ring"></div>
+            <div class="dial-arc"></div>
+            <div class="dial-knob"></div>
+          </div>
+          <span class="stage-hint">CLICK TO ROTATE DIAL</span>
+        </div>
+        <p class="card-desc">
+          Heavy knurled observatory knob with a luminous emerald-gold aperture arc. Clean tactile rotation between Closed and Open (or continuous skylight dimmer).
+        </p>
+        <div class="meta-row">
+          <span class="meta-tag">14 cm Ø</span>
+          <span class="meta-tag">2 GLBs · ~2.6k tris</span>
+          <span class="meta-tag">110° detent arc</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- Dynamic Blender & PICO Spatial SDK Spec Panel -->
+    <section class="spec-panel" id="spec-panel">
+      <div class="spec-col">
+        <h3 id="spec-title">Selected: A. Celestial Brass Toggle (Recommended)</h3>
+        <p id="spec-why">
+          Best overall choice for PICO OS 6 Mixed Reality: immediate zero-learning-curve affordance, unmistakable UP/DOWN physical state even from across the room, and jewelry-grade machined brass + Cloud Crystal materials that look extraordinary next to real room walls.
+        </p>
+      </div>
+      <div class="spec-col">
+        <h3>Blender Asset &amp; PBR Breakdown</h3>
+        <ul id="spec-blender">
+          <li><strong>Modular GLBs:</strong> <span class="spec-code">sky_switch_base.glb</span> + <span class="spec-code">sky_switch_lever.glb</span></li>
+          <li><strong>Materials:</strong> Brushed champagne brass (<span class="spec-code">M=0.94, R=0.22</span>), beveled frosted crystal plate, emissive emerald-gold status jewel (<span class="spec-code">strength=2.2</span>).</li>
+          <li><strong>Placement:</strong> Floats comfortably at waist/chest reach (<span class="spec-code">~0.85 m</span> ahead-right), facing user cleanly.</li>
+        </ul>
+      </div>
+      <div class="spec-col">
+        <h3>PICO Spatial SDK Interaction</h3>
+        <ul id="spec-sdk">
+          <li><strong>Input:</strong> Single tap / pinch / direct finger poke on <span class="spec-code">InteractableComponent</span> — zero accidental hand swipes!</li>
+          <li><strong>Animation:</strong> Critically-damped spring throw (<span class="spec-code">-28° ↔ +28°</span>) with micro-overshoot + mechanical click-chime SFX.</li>
+          <li><strong>State sync:</strong> Controls <span class="spec-code">engine.setTargetCeilingOpen(0f / 1f)</span> directly.</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      let skyOpen = false;
+      let soundOn = true;
+      let audioCtx = null;
+
+      const SPECS = {
+        toggle: {
+          title: "Selected: A. Celestial Brass Toggle (Recommended ★)",
+          why: "Best overall choice for PICO OS 6 Mixed Reality: immediate zero-learning-curve affordance, unmistakable UP/DOWN physical state even from across the room, and jewelry-grade machined brass + Cloud Crystal materials that look extraordinary in MR passthrough.",
+          blender: [
+            "<strong>Modular GLBs:</strong> <span class='spec-code'>sky_switch_base.glb</span> + <span class='spec-code'>sky_switch_lever.glb</span>",
+            "<strong>Materials:</strong> Brushed champagne brass (<span class='spec-code'>M=0.94, R=0.22</span>), beveled frosted crystal plate, emissive emerald-gold status jewel (<span class='spec-code'>strength=2.2</span>).",
+            "<strong>Scale:</strong> <span class='spec-code'>12 × 18 × 4.5 cm</span> — chunky, tactile, effortless to eye-target or tap."
+          ],
+          sdk: [
+            "<strong>Input:</strong> Single tap / pinch / poke on <span class='spec-code'>InteractableComponent</span> — zero accidental hand swipes.",
+            "<strong>Animation:</strong> Smooth spring-overshoot lever throw (<span class='spec-code'>-28° ↔ +28°</span>) + crisp mechanical click SFX.",
+            "<strong>State sync:</strong> Directly drives <span class='spec-code'>onOpenSky()</span> / <span class='spec-code'>onCloseSky()</span>."
+          ]
+        },
+        dome: {
+          title: "Selected: B. Observatory Dome Push-Button",
+          why: "Cleanest single-axis push affordance (like a luxury Leica shutter or observatory dome release). Ideal if you prefer a compact circular jewel rather than a vertical wall switch.",
+          blender: [
+            "<strong>Modular GLBs:</strong> <span class='spec-code'>sky_button_collar.glb</span> + <span class='spec-code'>sky_button_cap.glb</span>",
+            "<strong>Materials:</strong> Turned gold-brass knurled collar (<span class='spec-code'>M=0.95, R=0.20</span>) + translucent backlit opal crystal cap.",
+            "<strong>Scale:</strong> <span class='spec-code'>13 cm diameter × 4.2 cm</span> depth."
+          ],
+          sdk: [
+            "<strong>Input:</strong> Single tap or direct hand poke depresses cap <span class='spec-code'>8 mm</span> along local <span class='spec-code'>-Z</span>.",
+            "<strong>Feedback:</strong> Two-stage shutter click + cap emissive shift (cool frost ↔ aurora emerald).",
+            "<strong>State sync:</strong> Directly toggles <span class='spec-code'>onOpenSky()</span> / <span class='spec-code'>onCloseSky()</span>."
+          ]
+        },
+        pull: {
+          title: "Selected: C. Vintage Brass Star Pull-Chain",
+          why: "Most poetic Christmas ritual object—pulling a gleaming brass star finial to slide open the roof sky feels pure fairytale. Best paired with an overhead brass rosette.",
+          blender: [
+            "<strong>Modular GLBs:</strong> <span class='spec-code'>sky_pull_rosette.glb</span> + <span class='spec-code'>sky_pull_star_chain.glb</span>",
+            "<strong>Materials:</strong> Polished gold star (<span class='spec-code'>M=0.96, R=0.18</span>), beaded brass chain, warm emissive star core.",
+            "<strong>Scale:</strong> <span class='spec-code'>24 cm</span> total drop with <span class='spec-code'>6.5 cm</span> faceted star finial."
+          ],
+          sdk: [
+            "<strong>Input:</strong> Tap or pinch-pull downward <span class='spec-code'>3.5 cm</span> triggers spring return + gentle damped pendulum sway.",
+            "<strong>Feedback:</strong> Vintage brass pull-chain ratchet click + soft celestial chime.",
+            "<strong>State sync:</strong> Star emissive halo illuminates whenever sky is open."
+          ]
+        },
+        dial: {
+          title: "Selected: D. Precision Knurled Brass Aperture Dial",
+          why: "Feels like a high-end astronomical instrument or hi-fi amplifier knob. Great if you want an industrial-luxury look or future stepped Peek / Open aperture control.",
+          blender: [
+            "<strong>Modular GLBs:</strong> <span class='spec-code'>sky_dial_base.glb</span> + <span class='spec-code'>sky_dial_knob.glb</span>",
+            "<strong>Materials:</strong> Diamond-knurled brushed brass (<span class='spec-code'>M=0.94, R=0.24</span>) + obsidian base + luminous arc indicator.",
+            "<strong>Scale:</strong> <span class='spec-code'>14 cm diameter × 4.0 cm</span> depth."
+          ],
+          sdk: [
+            "<strong>Input:</strong> Single tap snaps cleanly across <span class='spec-code'>110°</span> detent arc (Closed ↔ Open).",
+            "<strong>Feedback:</strong> Heavy rotary detent click + emerald-gold indicator light.",
+            "<strong>State sync:</strong> Drives <span class='spec-code'>onOpenSky()</span> / <span class='spec-code'>onCloseSky()</span>."
+          ]
+        }
+      };
+
+      function playSwitchSound(kind, opening) {
+        if (!soundOn) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const t = audioCtx.currentTime;
+
+        // Mechanical transient click
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = kind === "pull" ? "triangle" : "square";
+        const baseF = kind === "toggle" ? (opening ? 520 : 380)
+                    : kind === "dome"   ? (opening ? 340 : 260)
+                    : kind === "pull"   ? (opening ? 880 : 640)
+                    : (opening ? 440 : 320);
+        osc.frequency.setValueAtTime(baseF, t);
+        osc.frequency.exponentialRampToValueAtTime(95, t + 0.045);
+        gain.gain.setValueAtTime(0.16, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.06);
+
+        // Subtle second detent snap + celestial shimmer when opening
+        const osc2 = audioCtx.createOscillator();
+        const gain2 = audioCtx.createGain();
+        osc2.type = "sine";
+        osc2.frequency.setValueAtTime(opening ? 1046.5 : 587.3, t + 0.035);
+        gain2.gain.setValueAtTime(0.06, t + 0.035);
+        gain2.gain.exponentialRampToValueAtTime(0.0008, t + (opening ? 0.36 : 0.16));
+        osc2.connect(gain2);
+        gain2.connect(audioCtx.destination);
+        osc2.start(t + 0.035);
+        osc2.stop(t + 0.38);
+      }
+
+      function updateSpec(conceptKey) {
+        const s = SPECS[conceptKey];
+        if (!s) return;
+        document.querySelectorAll(".card").forEach((c) => {
+          c.classList.toggle("selected", c.dataset.concept === conceptKey);
+        });
+        document.getElementById("spec-title").textContent = s.title;
+        document.getElementById("spec-why").textContent = s.why;
+        document.getElementById("spec-blender").innerHTML = s.blender.map((x) => `<li>${x}</li>`).join("");
+        document.getElementById("spec-sdk").innerHTML = s.sdk.map((x) => `<li>${x}</li>`).join("");
+      }
+
+      function toggleSky(kind) {
+        skyOpen = !skyOpen;
+        document.body.classList.toggle("sky-open", skyOpen);
+        document.getElementById("sky-state-text").textContent = skyOpen ? "180 m Night Sky Open" : "Roof Ceiling Closed";
+        document.getElementById("sky-badge").textContent = skyOpen
+          ? "✦ Sky Open · 180 m stars, 120 m aurora & 96 m clouds"
+          : "Roof Closed · Click any switch to open the night sky";
+        document.getElementById("dome-label").textContent = skyOpen ? "OPEN" : "CLOSE";
+        playSwitchSound(kind, skyOpen);
+
+        if (kind === "pull") {
+          const cord = document.getElementById("pull-cord");
+          cord.classList.add("pulled");
+          setTimeout(() => cord.classList.remove("pulled"), 260);
+        }
+      }
+
+      document.querySelectorAll(".card").forEach((card) => {
+        card.addEventListener("click", (e) => {
+          const concept = card.dataset.concept;
+          updateSpec(concept);
+          if (e.target.closest(".switch-stage")) {
+            toggleSky(concept);
+          }
+        });
+      });
+
+      const btnSound = document.getElementById("btn-sound");
+      btnSound.addEventListener("click", () => {
+        soundOn = !soundOn;
+        btnSound.textContent = soundOn ? "🔊 Tactile Click Audio: ON" : "🔇 Tactile Click Audio: OFF";
+      });
+    })();
+  </script>
+</body>
+</html>

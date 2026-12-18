@@ -29,7 +29,8 @@ enum class SpatialAssetId(
     HERO_TREE_BASE("hero_tree_base.glb", defaultPivotAtBase = true, nominalHeightMeters = 1.900f),
     HERO_TREE_FOLIAGE("hero_tree_foliage.glb", defaultPivotAtBase = true, nominalHeightMeters = 1.912f),
     HERO_TREE_DECOR("hero_tree_decor.glb", defaultPivotAtBase = true, nominalHeightMeters = 1.808f),
-    HERO_TREE_STAR("hero_tree_star.glb", defaultPivotAtBase = false, nominalHeightMeters = 0.225f);
+    HERO_TREE_STAR("hero_tree_star.glb", defaultPivotAtBase = false, nominalHeightMeters = 0.225f),
+    CHRISTMAS_BALLOON("christmas_balloon.glb", defaultPivotAtBase = false, nominalHeightMeters = 0.630f);
 
     /** Path relative to `app/src/main/assets/`. */
     val assetRelativePath: String

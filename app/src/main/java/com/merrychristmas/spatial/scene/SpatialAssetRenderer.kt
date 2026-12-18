@@ -201,6 +201,14 @@ class GlbSpatialAssetRenderer(
                 },
                 0f
             )
+
+            SpatialAssetId.CHRISTMAS_BALLOON -> Triple(
+                MeshResource.createSphere(radius = 0.11f),
+                PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
+                    setBaseColor(Color4(0.86f, 0.14f, 0.18f, 1f))
+                },
+                0f
+            )
         }
 
         meshEntity.components.set(ModelComponent(mesh, material))

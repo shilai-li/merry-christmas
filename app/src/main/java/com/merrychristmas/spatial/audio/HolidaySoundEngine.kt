@@ -109,6 +109,7 @@ class HolidaySoundEngine(
         val soundId = soundIds[cue] ?: return
         if (!loadedSoundIds.contains(soundId)) return
         val volume = when (cue) {
+            RitualAudioCue.BALLOON_POP -> 0.94f
             RitualAudioCue.TOPPER_FINALE -> 0.85f
             RitualAudioCue.STAR_LANDED,
             RitualAudioCue.TREE_PLACED -> 0.78f
@@ -118,6 +119,25 @@ class HolidaySoundEngine(
         }
         runCatching {
             soundPool.play(soundId, volume, volume, ONE_SHOT_PRIORITY, 0, 1.0f)
+        }
+    }
+
+    /**
+     * Plays the realistic latex balloon pop with subtle per-balloon pitch variation so rapid
+     * sequential pops sound organic. The final balloon pops slightly fuller and louder.
+     */
+    fun playBalloonPop(popIndex: Int, isFinal: Boolean = false) {
+        if (!enabled || released) return
+        val soundId = soundIds[RitualAudioCue.BALLOON_POP] ?: return
+        if (!loadedSoundIds.contains(soundId)) return
+        val rate = if (isFinal) {
+            0.91f
+        } else {
+            BALLOON_POP_RATES[Math.floorMod(popIndex, BALLOON_POP_RATES.size)]
+        }
+        val volume = if (isFinal) 1.0f else 0.92f
+        runCatching {
+            soundPool.play(soundId, volume, volume, STONE_THUD_PRIORITY, 0, rate)
         }
     }
 
@@ -322,6 +342,10 @@ class HolidaySoundEngine(
             stoneCueSoundIds[StoneCeilingCue.CEILING_CLOSED] = id
         }
 
+        loadBundledAsset(ASSET_BALLOON_POP)?.let { id ->
+            soundIds[RitualAudioCue.BALLOON_POP] = id
+        }
+
         // 2. Keep festive celesta / bell ritual chimes intact for Act 2 & Act 3
         val chimeDir = File(context.cacheDir, CHIME_CACHE_DIR_NAME).apply { mkdirs() }
         val cueSpecs = mapOf(
@@ -430,6 +454,9 @@ class HolidaySoundEngine(
         const val ASSET_STONE_GATE_SLIDE_LOOP = "audio/stone_gate_slide_loop.wav"
         const val ASSET_STONE_GATE_START = "audio/stone_gate_start.wav"
         const val ASSET_STONE_GATE_SETTLE = "audio/stone_gate_settle.wav"
+        const val ASSET_BALLOON_POP = "audio/balloon_pop.wav"
+
+        private val BALLOON_POP_RATES = floatArrayOf(0.95f, 1.04f, 0.98f, 1.07f, 0.93f)
 
         const val STONE_SAMPLE_RATE = 44100
         const val STONE_CHANNEL_COUNT = 2

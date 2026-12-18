@@ -35,7 +35,8 @@ class SpatialAssetCatalogTest {
             "hero_tree_base.glb",
             "hero_tree_foliage.glb",
             "hero_tree_decor.glb",
-            "hero_tree_star.glb"
+            "hero_tree_star.glb",
+            "christmas_balloon.glb"
         )
 
         val actualFileNames = SpatialAssetCatalog.allAssets.map { it.fileName }.toSet()

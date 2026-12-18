@@ -138,6 +138,31 @@ class HolidaySoundEngineTest {
     }
 
     @Test
+    fun balloonPopWav_existsParsesCleanlyHasCrispPopTransientAndDecaysCleanly() {
+        val file = resolveAssetFile(HolidaySoundEngine.ASSET_BALLOON_POP)
+        assertTrue("Expected balloon_pop.wav to exist: ${file.absolutePath}", file.isFile)
+        assertTrue("balloon_pop.wav must stay well under SoundPool 1 MB limit", file.length() < 250_000L)
+
+        val wav = parsePcm16Wav(file)
+        assertEquals(1, wav.audioFormat)
+        assertEquals(HolidaySoundEngine.STONE_SAMPLE_RATE, wav.sampleRate)
+        assertEquals(HolidaySoundEngine.STONE_CHANNEL_COUNT, wav.channels)
+        assertEquals(HolidaySoundEngine.STONE_BITS_PER_SAMPLE, wav.bitsPerSample)
+        assertTrue("Expected crisp pop duration (0.25..0.60 s), got ${wav.durationSeconds}s", wav.durationSeconds in 0.25..0.60)
+        assertZeroBoundarySamples(wav, "balloon_pop.wav")
+
+        val peak = peakNormalized(wav.interleavedPcm)
+        assertTrue("balloon_pop.wav must be punchy without clipping (peak=$peak)", peak in 0.65..0.95)
+        assertTrue(wav.interleavedPcm.none { it == Short.MAX_VALUE || it == Short.MIN_VALUE })
+
+        val mono = wav.monoDownmix()
+        val burstRms = rmsNormalized(mono, 0, (0.030 * wav.sampleRate).toInt())
+        val tailRms = rmsNormalized(mono, mono.size - (0.050 * wav.sampleRate).toInt(), mono.size)
+        assertTrue("Pop burst RMS ($burstRms) must far exceed tail ($tailRms)", burstRms > tailRms * 15.0)
+        assertTrue("Pop tail must decay smoothly near silence ($tailRms)", tailRms < 0.01)
+    }
+
+    @Test
     fun computeStoneSlideAudioParams_zeroWhenStationaryOrDisabled() {
         val disabled = HolidaySoundEngine.computeStoneSlideAudioParams(
             openProgress = 0.5f,
