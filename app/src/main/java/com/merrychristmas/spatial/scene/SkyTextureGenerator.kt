@@ -36,6 +36,7 @@ class SkyTextureGenerator(
 ) {
     private val trackedTextures = mutableListOf<TextureResource>()
     private val auroraCurtainCache = HashMap<SkyTheme, TextureResource>()
+    private val nightCloudCache = HashMap<SkyTheme, TextureResource>()
     private val skyDomeStore = SingleActiveSkyTextureStore<TextureResource>()
     private val skyDomeLoader = SkyDomeAssetLoader(
         assetManager = assetManager,
@@ -118,6 +119,17 @@ class SkyTextureGenerator(
         }
     }
 
+    /**
+     * Generates a seamless `512x512` azimuthal high-altitude wispy winter night cloud canopy
+     * (`ARGB_8888`, `BlendingMode.TRANSPARENT`) that drifts gently at `R = 96 m` below the aurora
+     * and stars, catching subtle silver moonlight while leaving clear openings for stars to shine.
+     */
+    fun getNightCloudCanopyTexture(theme: SkyTheme): TextureResource {
+        return nightCloudCache.getOrPut(theme) {
+            createNightCloudCanopyBitmap(theme).uploadAndRecycle()
+        }
+    }
+
     fun createLandingRippleTexture(): TextureResource {
         return createLandingRippleBitmap().uploadAndRecycle()
     }
@@ -162,6 +174,7 @@ class SkyTextureGenerator(
         trackedTextures.forEach { texture -> runCatching { texture.close() } }
         trackedTextures.clear()
         auroraCurtainCache.clear()
+        nightCloudCache.clear()
     }
 
     private fun Bitmap.uploadAndRecycle(): TextureResource {
@@ -325,6 +338,89 @@ class SkyTextureGenerator(
             }
         }
         bmp.setPixels(pixels, 0, width, 0, 0, width, height)
+        return bmp
+    }
+
+    /**
+     * Generates a `512x512` seamless upper-hemisphere azimuthal winter cirrus cloud canopy texture
+     * (`BlendingMode.TRANSPARENT`, `CLAMP_TO_EDGE`). Uses domain-warped trigonometric FBM in
+     * projected dome space so wispy high-altitude clouds drift organically across the stars with
+     * soft moonlight silver-lining scatter and exact `0` alpha near the horizon ring.
+     */
+    internal fun createNightCloudCanopyBitmap(theme: SkyTheme): Bitmap {
+        val size = NIGHT_CLOUD_TEX_SIZE
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val pixels = IntArray(size * size)
+        val half = (size - 1) * 0.5f
+        val invHalf = 1f / half
+
+        // Base tint & moonlight scatter color tuned per sky mood (never cartoonish or opaque)
+        val cloudPalette = when (theme) {
+            SkyTheme.NORDIC_EMERALD_AURORA -> floatArrayOf(0.24f, 0.36f, 0.48f, 0.62f, 0.78f, 0.88f, 0.30f)
+            SkyTheme.CHRISTMAS_STARLIGHT_VEIL -> floatArrayOf(0.32f, 0.28f, 0.42f, 0.80f, 0.72f, 0.66f, 0.28f)
+            SkyTheme.SILENT_MIDNIGHT_CLEAR -> floatArrayOf(0.22f, 0.30f, 0.46f, 0.68f, 0.78f, 0.94f, 0.22f)
+        }
+        val baseR = cloudPalette[0]
+        val baseG = cloudPalette[1]
+        val baseB = cloudPalette[2]
+        val moonR = cloudPalette[3]
+        val moonG = cloudPalette[4]
+        val moonB = cloudPalette[5]
+        val peakAlpha = cloudPalette[6]
+        val phase = theme.ordinal * 1.73f
+        // Moon azimuthal coordinates matching sky_hemisphere.glb (az=35 deg, el=42 deg)
+        val moonRFrac = (90f - 42f) / 90f
+        val moonAz = (35f * PI / 180.0).toFloat()
+        val moonNx = sin(moonAz) * moonRFrac
+        val moonNy = cos(moonAz) * moonRFrac
+
+        for (y in 2 until size - 2) {
+            val ny = (y - half) * invHalf
+            val ny2 = ny * ny
+            val rowOffset = y * size
+            for (x in 2 until size - 2) {
+                val nx = (x - half) * invHalf
+                val r2 = nx * nx + ny2
+                if (r2 >= 0.94f * 0.94f) continue
+                val r = sqrt(r2)
+
+                // Horizon & near-zenith-clear atmospheric envelope
+                val horizonFade = 1f - smoothstepUnit((r - 0.64f) / 0.29f)
+                if (horizonFade <= 0.002f) continue
+
+                // Stretched cirrus domain warp (wind-sheared winter cloud bands)
+                val wx = nx * 2.65f + ny * 1.15f
+                val wy = -nx * 0.95f + ny * 3.10f
+                val warpX = wx + 0.55f * sin(wy * 1.7f + phase) + 0.24f * cos(wx * 2.9f - phase)
+                val warpY = wy + 0.48f * cos(wx * 1.9f - phase * 0.6f) + 0.22f * sin(wy * 3.2f + phase)
+
+                val n1 = 0.5f + 0.5f * sin(warpX * 1.85f + phase) * cos(warpY * 1.45f - phase * 0.5f)
+                val n2 = 0.5f + 0.5f * sin(warpX * 3.9f - warpY * 2.4f + 1.2f)
+                val n3 = 0.5f + 0.5f * cos(warpX * 7.6f + warpY * 5.8f - 0.7f)
+                val n4 = 0.5f + 0.5f * sin(warpX * 13.5f - warpY * 9.2f + 2.1f)
+                val fbm = n1 * 0.48f + n2 * 0.28f + n3 * 0.16f + n4 * 0.08f
+
+                // Sparse wispy threshold so >65% of the sky stays crystal clear for 6K stars
+                val cloud = smoothstepUnit((fbm - 0.54f) / 0.34f)
+                if (cloud <= 0.002f) continue
+
+                val rawA = (cloud * cloud * horizonFade * peakAlpha).coerceIn(0f, 0.36f)
+                val a = (rawA * 255f + triangularDither(x, y, 131) * 0.8f + 0.5f).toInt().coerceIn(0, 255)
+                if (a == 0) continue
+
+                // Gentle silver-lining Mie forward scatter near the crescent Moon
+                val mdx = nx - moonNx
+                val mdy = ny - moonNy
+                val mDist = sqrt(mdx * mdx + mdy * mdy)
+                val moonScatter = exp(-mDist * mDist / (2f * 0.24f * 0.24f)) * (0.45f + 0.55f * n3)
+
+                val rc = ((baseR + (moonR - baseR) * moonScatter) * 255f).toInt().coerceIn(0, 255)
+                val gc = ((baseG + (moonG - baseG) * moonScatter) * 255f).toInt().coerceIn(0, 255)
+                val bc = ((baseB + (moonB - baseB) * moonScatter) * 255f).toInt().coerceIn(0, 255)
+                pixels[rowOffset + x] = Color.argb(a, rc, gc, bc)
+            }
+        }
+        bmp.setPixels(pixels, 0, size, 0, 0, size, size)
         return bmp
     }
 
@@ -534,6 +630,7 @@ class SkyTextureGenerator(
     companion object {
         const val AURORA_TEX_WIDTH: Int = 1024
         const val AURORA_TEX_HEIGHT: Int = 512
+        const val NIGHT_CLOUD_TEX_SIZE: Int = 512
         const val GLOW_ORB_TEX_SIZE: Int = 256
         const val EDGE_BLEND_TEX_WIDTH: Int = 512
         const val EDGE_BLEND_TEX_HEIGHT: Int = 256

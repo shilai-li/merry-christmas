@@ -135,10 +135,13 @@ class ChristmasSceneController(
         minFilter = SamplerMinFilter.LINEAR_MIPMAP_LINEAR
     }
 
-    // Act 1: Portal World, 6K Blender Sky Dome, 3D Curved Aurora Curtains, Constellations & Stars
+    // Act 1: Portal World, 180 m 6K Blender Sky Dome, 118-136 m 3D Aurora Curtains, 96 m Night Clouds & Stars
     private val skyWorldEntity = Entity().apply { setName("sky_portal_world") }
     private val skyDomePivot = Entity().apply { setName("winter_sky_dome_pivot") }
     private val skyDomeFallbackEntity = Entity().apply { setName("winter_sky_dome_fallback") }
+    private val nightCloudPivot = Entity().apply { setName("winter_night_cloud_pivot") }
+    private var nightCloudMaterial: UnlitMaterial? = null
+    private var nightCloudMounted: Boolean = false
     private val backgroundStarsRoot = Entity().apply { setName("winter_background_stars_root") }
     private val shootingStarsRoot = Entity().apply { setName("winter_shooting_stars_root") }
     private val shootingStarEntities = Array(ShootingStarCatalog.SHOOTING_STAR_COUNT) { idx ->
@@ -402,6 +405,12 @@ class ChristmasSceneController(
                         mountSkyDome(authoredSky)
                     }
                 }
+                launch {
+                    val authoredClouds = assetRenderer.loadAssetOrNull(SpatialAssetId.SKY_HEMISPHERE)
+                    if (authoredClouds != null) {
+                        mountNightCloudCanopy(authoredClouds)
+                    }
+                }
                 SpatialAssetCatalog.auroraCurtains.forEachIndexed { idx, assetId ->
                     launch {
                         val authoredCurtain = assetRenderer.loadAssetOrNull(assetId)
@@ -469,6 +478,28 @@ class ChristmasSceneController(
                 })
                 skyDomePivot.addChild(authoredSkyDome)
                 skyDomeFallbackEntity.enabled = false
+            }
+        }
+    }
+
+    private suspend fun mountNightCloudCanopy(authoredCloudDome: Entity) {
+        val callerJob = currentCoroutineContext()[Job]
+        withContext(NonCancellable + Dispatchers.Main.immediate) {
+            if (released || callerJob?.isCancelled == true || nightCloudMounted) {
+                runCatching { authoredCloudDome.destroy(true) }
+            } else {
+                nightCloudMounted = true
+                val mat = nightCloudMaterial
+                if (mat != null) {
+                    val boundCount = applyMaterialRecursively(authoredCloudDome, mat)
+                    Log.i(TAG, "Bound wispy night-cloud canopy to 96m dome (meshes=$boundCount)")
+                }
+                authoredCloudDome.components.set(TransformComponent().apply {
+                    setPosition(Vector3.ZERO)
+                    setScaleVector(Vector3(NIGHT_CLOUD_DOME_SCALE))
+                })
+                nightCloudPivot.addChild(authoredCloudDome)
+                nightCloudPivot.enabled = true
             }
         }
     }
@@ -567,10 +598,11 @@ class ChristmasSceneController(
             applySkyThemeMaterials(engine.skyTheme)
         }
 
-        // 2. Phase 1 — Full-Ceiling Left-to-Right Portal, Constellations & 4 Soft-Blur Boundary Veils
+        // 2. Phase 1 — Full-Ceiling Left-to-Right Portal, Infinite-Distance Sky & Soft Boundary Veils
         //    Keep ceiling interaction always enabled so users can swipe open/close anytime.
         val portalLayout = updateCeilingPortal(
             ceiling = ceiling,
+            headPos = headPos,
             open = open,
             time = time,
             constellationsVisible = engine.constellationsEnabled,
@@ -671,6 +703,8 @@ class ChristmasSceneController(
         snowflakeSlots.clear()
         fairyHaloSlots.clear()
         constellationStars.clear()
+        skyDomeMaterial = null
+        nightCloudMaterial = null
         constellationLineMaterial = null
         wallBlendMaterial = null
         ceilingFeatherMaterial = null
@@ -878,9 +912,8 @@ class ChristmasSceneController(
             setPosition(Vector3.ZERO)
         })
 
-        // Upper-hemisphere sky dome pivot inside the portal world (hosts sky_hemisphere.glb once
-        // loaded asynchronously, with an immediate procedural sphere fallback for frame 1).
-        val domeMesh = trackMesh(MeshResource.createSphere(radius = 12f))
+        // Upper-hemisphere infinite-distance sky dome pivot (R = 180 m, stereo vergence < 0.02 deg)
+        val domeMesh = trackMesh(MeshResource.createSphere(radius = 180f))
         val domeMat = trackMaterial(
             UnlitMaterial.create(BlendingMode.OPAQUE).apply {
                 setCullingMode(MaterialCullingMode.NONE)
@@ -899,6 +932,22 @@ class ChristmasSceneController(
         skyDomeFallbackEntity.components.set(TransformComponent())
         skyDomePivot.addChild(skyDomeFallbackEntity)
         skyWorldEntity.addChild(skyDomePivot)
+
+        // High-altitude drifting wispy winter night clouds canopy (R = 96 m, strictly inside aurora)
+        val cloudMat = trackMaterial(
+            UnlitMaterial.create(BlendingMode.TRANSPARENT).apply {
+                setCullingMode(MaterialCullingMode.NONE)
+                setDepthWrite(false)
+                setApplyToneMapping(false)
+                setBaseColor(Color4(1f, 1f, 1f, NIGHT_CLOUD_BASE_ALPHA))
+            }
+        )
+        nightCloudMaterial = cloudMat
+        nightCloudPivot.components.set(TransformComponent().apply {
+            setPosition(Vector3(0f, SKY_CENTER_Y_OFFSET, 0f))
+        })
+        nightCloudPivot.enabled = false
+        skyWorldEntity.addChild(nightCloudPivot)
 
         // ~120 pre-allocated pinpoint 3D background stars (R = 10.6 m) for crisp 4K/eye depth parallax
         setupBackgroundStars()
@@ -1115,6 +1164,7 @@ class ChristmasSceneController(
     private fun setupBackgroundStars() {
         backgroundStarsRoot.components.set(TransformComponent().apply {
             setPosition(Vector3(0f, SKY_CENTER_Y_OFFSET, 0f))
+            setScaleVector(Vector3(SKY_WORLD_SCALE))
         })
         backgroundStarsRoot.enabled = false
 
@@ -1149,6 +1199,7 @@ class ChristmasSceneController(
     private fun setupShootingStars() {
         shootingStarsRoot.components.set(TransformComponent().apply {
             setPosition(Vector3(0f, SKY_CENTER_Y_OFFSET, 0f))
+            setScaleVector(Vector3(SKY_WORLD_SCALE))
         })
         shootingStarsRoot.enabled = false
 
@@ -1180,6 +1231,7 @@ class ChristmasSceneController(
     private fun setupConstellations() {
         constellationsRoot.components.set(TransformComponent().apply {
             setPosition(Vector3(0f, SKY_CENTER_Y_OFFSET, 0f))
+            setScaleVector(Vector3(SKY_WORLD_SCALE))
         })
         constellationsRoot.enabled = false
 
@@ -1562,6 +1614,11 @@ class ChristmasSceneController(
             lastAuroraAlpha[idx] = initialAuroraAlpha
         }
 
+        nightCloudMaterial?.let { cloudMat ->
+            bindClampedTexture(cloudMat, textureGen.getNightCloudCanopyTexture(theme))
+            cloudMat.setBaseColor(Color4(1f, 1f, 1f, NIGHT_CLOUD_BASE_ALPHA))
+        }
+
         val lineTint = ConstellationCatalog.lineColorForTheme(theme)
         constellationLineMaterial?.setBaseColor(lineTint.toColor4())
         lastConstellationLineTheme = theme
@@ -1699,6 +1756,7 @@ class ChristmasSceneController(
 
     private fun updateCeilingPortal(
         ceiling: CeilingPlacement,
+        headPos: Vec3,
         open: Float,
         time: Float,
         constellationsVisible: Boolean,
@@ -1774,46 +1832,94 @@ class ChristmasSceneController(
         portalComponent?.let { if (it.enable != portalActive) it.enable = portalActive }
         setEnabledIfChanged(ceilingPortalEntity, portalActive)
 
-        // Only animate the sky dome, background stars, shooting stars, constellations, aurora
-        // curtains, and portal while open (zero work & zero material churn when closed!)
+        // Only animate the sky dome, clouds, background stars, shooting stars, constellations,
+        // aurora curtains, and portal while open (zero work & zero material churn when closed!)
         val skyYaw = (time * SKY_SIDEREAL_YAW_DEG_PER_SEC) % 360f
+        val cloudYaw = (time * CLOUD_DRIFT_YAW_DEG_PER_SEC) % 360f
+        val showAurora = portalActive && skyTheme != SkyTheme.SILENT_MIDNIGHT_CLEAR
         setEnabledIfChanged(backgroundStarsRoot, portalActive)
         setEnabledIfChanged(shootingStarsRoot, portalActive)
+        setEnabledIfChanged(nightCloudPivot, portalActive && nightCloudMounted)
+
+        // Transform HMD head XZ into portalRoot-local coordinates so the 180 m sky dome & stars
+        // track the user's position 1:1 (exact 0.00 deg translational parallax = optical infinity!),
+        // while distant aurora (96%) and high-altitude clouds (90%) retain majestic atmospheric depth.
+        val yawRad = (layout.yawDegrees * PI / 180.0).toFloat()
+        val cosYaw = cos(yawRad)
+        val sinYaw = sin(yawRad)
+        val relX = headPos.x - pc.x
+        val relZ = headPos.z - pc.z
+        val headLocalX = (relX * cosYaw - relZ * sinYaw).takeIf { it.isFinite() } ?: 0f
+        val headLocalZ = (relX * sinYaw + relZ * cosYaw).takeIf { it.isFinite() } ?: 0f
+
         if (portalActive) {
-            skyDomePivot.components[TransformComponent::class.java]?.setEulerAngles(
-                EulerAngles(0f, skyYaw, 0f)
-            )
-            backgroundStarsRoot.components[TransformComponent::class.java]?.setEulerAngles(
-                EulerAngles(0f, skyYaw, 0f)
-            )
+            val infinityPos = Vector3(headLocalX, SKY_CENTER_Y_OFFSET, headLocalZ)
+            skyDomePivot.components[TransformComponent::class.java]?.apply {
+                setPosition(infinityPos)
+                setEulerAngles(EulerAngles(0f, skyYaw, 0f))
+            }
+            backgroundStarsRoot.components[TransformComponent::class.java]?.apply {
+                setPosition(infinityPos)
+                setEulerAngles(EulerAngles(0f, skyYaw, 0f))
+            }
+            shootingStarsRoot.components[TransformComponent::class.java]?.setPosition(infinityPos)
+            constellationsRoot.components[TransformComponent::class.java]?.setPosition(infinityPos)
+
+            if (nightCloudMounted) {
+                nightCloudPivot.components[TransformComponent::class.java]?.apply {
+                    setPosition(
+                        Vector3(
+                            headLocalX * CLOUD_PARALLAX_LOCK,
+                            SKY_CENTER_Y_OFFSET,
+                            headLocalZ * CLOUD_PARALLAX_LOCK
+                        )
+                    )
+                    setEulerAngles(EulerAngles(0f, cloudYaw, 0f))
+                }
+            }
 
             for (idx in 0 until 3) {
                 val themeMult = auroraBaseAlphaForTheme(skyTheme)
                 if (auroraUsingAuthored[idx]) {
-                    val swayYaw = sin(time * (0.11f + idx * 0.03f) + idx * 1.9f) * (2.8f + idx * 0.6f)
-                    val swayPitch = cos(time * (0.09f + idx * 0.025f) + idx * 2.3f) * 0.85f
-                    val floatY = SKY_CENTER_Y_OFFSET + sin(time * (0.14f + idx * 0.04f) + idx * 1.4f) * 0.10f
-                    auroraAuthoredPivots[idx].components[TransformComponent::class.java]?.apply {
-                        setPosition(Vector3(0f, floatY, 0f))
-                        setEulerAngles(EulerAngles(swayPitch, swayYaw, 0f))
+                    setEnabledIfChanged(auroraAuthoredPivots[idx], showAurora)
+                    setEnabledIfChanged(auroraFallbackEntities[idx], false)
+                    if (showAurora) {
+                        val swayYaw = sin(time * (0.08f + idx * 0.025f) + idx * 1.9f) * (2.4f + idx * 0.5f)
+                        val swayPitch = cos(time * (0.07f + idx * 0.02f) + idx * 2.3f) * 0.65f
+                        val floatY = SKY_CENTER_Y_OFFSET + sin(time * (0.11f + idx * 0.03f) + idx * 1.4f) * 1.2f
+                        auroraAuthoredPivots[idx].components[TransformComponent::class.java]?.apply {
+                            setPosition(
+                                Vector3(
+                                    headLocalX * AURORA_PARALLAX_LOCK,
+                                    floatY,
+                                    headLocalZ * AURORA_PARALLAX_LOCK
+                                )
+                            )
+                            setEulerAngles(EulerAngles(swayPitch, swayYaw, 0f))
+                        }
                     }
                 } else {
-                    val waveX = sin(time * (0.16f + idx * 0.05f) + idx * 1.7f) * 0.55f
-                    val basePos = when (idx) {
-                        0 -> Vector3(waveX, 4.2f, -3.4f)
-                        1 -> Vector3(-1.4f + waveX * 0.8f, 5.1f, -2.0f)
-                        else -> Vector3(1.6f - waveX * 0.7f, 5.8f, -4.4f)
+                    setEnabledIfChanged(auroraFallbackEntities[idx], showAurora)
+                    if (showAurora) {
+                        val waveX = sin(time * (0.16f + idx * 0.05f) + idx * 1.7f) * 0.55f
+                        val basePos = when (idx) {
+                            0 -> Vector3(headLocalX + waveX, 4.2f, headLocalZ - 3.4f)
+                            1 -> Vector3(headLocalX - 1.4f + waveX * 0.8f, 5.1f, headLocalZ - 2.0f)
+                            else -> Vector3(headLocalX + 1.6f - waveX * 0.7f, 5.8f, headLocalZ - 4.4f)
+                        }
+                        auroraFallbackEntities[idx].components[TransformComponent::class.java]?.setPosition(basePos)
                     }
-                    auroraFallbackEntities[idx].components[TransformComponent::class.java]?.setPosition(basePos)
                 }
 
-                val pulse = ((0.82f + 0.18f * sin(time * (0.48f + idx * 0.11f) + idx * 2.1f)) *
-                    themeMult * AURORA_CURTAIN_WEIGHTS[idx]).coerceIn(AURORA_MIN_ALPHA, 1f)
-                if (abs(pulse - lastAuroraAlpha[idx]) >= AURORA_ALPHA_EPSILON ||
-                    (pulse <= AURORA_MIN_ALPHA + 0.002f && lastAuroraAlpha[idx] > AURORA_MIN_ALPHA + 0.002f)
-                ) {
-                    auroraMaterials.getOrNull(idx)?.setBaseColor(Color4(1f, 1f, 1f, pulse))
-                    lastAuroraAlpha[idx] = pulse
+                if (showAurora) {
+                    val pulse = ((0.82f + 0.18f * sin(time * (0.42f + idx * 0.09f) + idx * 2.1f)) *
+                        themeMult * AURORA_CURTAIN_WEIGHTS[idx]).coerceIn(AURORA_MIN_ALPHA, 1f)
+                    if (abs(pulse - lastAuroraAlpha[idx]) >= AURORA_ALPHA_EPSILON ||
+                        (pulse <= AURORA_MIN_ALPHA + 0.002f && lastAuroraAlpha[idx] > AURORA_MIN_ALPHA + 0.002f)
+                    ) {
+                        auroraMaterials.getOrNull(idx)?.setBaseColor(Color4(1f, 1f, 1f, pulse))
+                        lastAuroraAlpha[idx] = pulse
+                    }
                 }
             }
 
@@ -2809,15 +2915,21 @@ class ChristmasSceneController(
         private const val FAIRY_HALO_ACTIVE_INTERVAL_SECONDS = 0.05f
         private const val GOLDEN_ANGLE_RAD = 2.3999632f
 
-        // Sky, aurora & edge-blend tuning (exact values from @sky-quality)
-        private const val SKY_SIDEREAL_YAW_DEG_PER_SEC = 0.35f
-        private const val AURORA_ALPHA_NORDIC = 0.90f
-        private const val AURORA_ALPHA_CHRISTMAS = 0.84f
-        private const val AURORA_ALPHA_MIDNIGHT = 0.16f
+        // Infinite-distance real sky, high-altitude aurora, clouds & edge-blend tuning
+        private const val SKY_WORLD_SCALE = 15.0f // 12m -> 180m optical infinity (vergence < 0.02 deg)
+        private const val NIGHT_CLOUD_DOME_SCALE = 96.0f / 180.0f // 96m wispy cirrus canopy inside aurora
+        private const val NIGHT_CLOUD_BASE_ALPHA = 0.88f
+        private const val AURORA_PARALLAX_LOCK = 0.96f
+        private const val CLOUD_PARALLAX_LOCK = 0.90f
+        private const val SKY_SIDEREAL_YAW_DEG_PER_SEC = 0.0f // Rock-steady real sky & Moon
+        private const val CLOUD_DRIFT_YAW_DEG_PER_SEC = 0.24f // Gentle real-world high-altitude cloud drift
+        private const val AURORA_ALPHA_NORDIC = 0.82f
+        private const val AURORA_ALPHA_CHRISTMAS = 0.76f
+        private const val AURORA_ALPHA_MIDNIGHT = 0.0f
         private const val AURORA_MIN_ALPHA = 0.04f
         private const val AURORA_ALPHA_EPSILON = 0.015f
         private val AURORA_CURTAIN_WEIGHTS = floatArrayOf(0.92f, 0.72f, 0.78f)
-        private const val EDGE_BLEND_MAX_ALPHA = 0.90f
+        private const val EDGE_BLEND_MAX_ALPHA = 0.60f
 
         private const val MIN_SCALE = 0.0005f
         private const val COLOR_EPSILON = 0.06f

@@ -6,12 +6,13 @@ aurora curtain ribbon meshes arching wide & high across the overhead sky dome:
   - app/src/main/assets/models/aurora_curtain_2.glb
   - app/src/main/assets/models/aurora_curtain_3.glb
 
-Depth separation:
-  - sky_hemisphere.glb: R = 12.0 m
-  - background stars:   R = 10.6 m
-  - shooting stars:     R = 10.2 m
-  - constellations:     R =  9.4 m
-  - aurora_curtain_1..3: R = 7.90..9.08 m (strictly inside constellations -> zero clipping!)
+Depth separation (true far-field real-sky scale, 15x original):
+  - sky_hemisphere.glb:  R = 180.0 m (perceptually optical infinity, vergence < 0.02 deg)
+  - background stars:    R = 159.0 m
+  - shooting stars:      R = 153.0 m
+  - constellations:      R = 141.0 m
+  - aurora_curtain_1..3: R = 118.5..136.2 m (high-altitude upper atmosphere!)
+  - drifting night clouds: R = 96.0 m (high-altitude cirrus wisps below aurora)
 
 UV convention:
   - Blender UV v_b = 0 -> bottom ionization rim (lower elevation)
@@ -40,7 +41,7 @@ CURTAIN_SPECS = [
         # Hero sweeping S-curtain across left -> forward overhead sky (frames left of Moon at az=35, el=42)
         "az_start_deg": -82.0,
         "az_end_deg": 28.0,
-        "shell_radius": 8.40,
+        "shell_radius": 126.0,
         "el_bot_base": 30.0,
         "el_bot_arch": 11.5,
         "el_s_amp": 6.0,
@@ -51,7 +52,7 @@ CURTAIN_SPECS = [
         "el_pleat_phase": 0.65,
         "el_pleat2_amp": 0.85,
         "el_pleat2_freq": 7.0,
-        "rad_pleat_amp": 0.34,
+        "rad_pleat_amp": 5.1,
         "el_span_deg": 25.0,
     },
     {
@@ -60,7 +61,7 @@ CURTAIN_SPECS = [
         # High sweeping deep-layer crown ribbon arching across left-rear -> near-zenith -> front-left
         "az_start_deg": -158.0,
         "az_end_deg": -6.0,
-        "shell_radius": 8.78,
+        "shell_radius": 131.7,
         "el_bot_base": 40.5,
         "el_bot_arch": 12.0,
         "el_s_amp": 5.2,
@@ -71,7 +72,7 @@ CURTAIN_SPECS = [
         "el_pleat_phase": 1.72,
         "el_pleat2_amp": 0.72,
         "el_pleat2_freq": 8.0,
-        "rad_pleat_amp": 0.26,
+        "rad_pleat_amp": 3.9,
         "el_span_deg": 23.5,
     },
     {
@@ -80,7 +81,7 @@ CURTAIN_SPECS = [
         # Flanking graceful ribbon across right-rear sky vault (cleanly frames right of Moon at az=35, el=42)
         "az_start_deg": 58.0,
         "az_end_deg": 198.0,
-        "shell_radius": 8.15,
+        "shell_radius": 122.25,
         "el_bot_base": 28.5,
         "el_bot_arch": 10.8,
         "el_s_amp": 6.4,
@@ -91,7 +92,7 @@ CURTAIN_SPECS = [
         "el_pleat_phase": 2.48,
         "el_pleat2_amp": 0.80,
         "el_pleat2_freq": 6.5,
-        "rad_pleat_amp": 0.28,
+        "rad_pleat_amp": 4.2,
         "el_span_deg": 25.0,
     },
 ]
@@ -216,17 +217,17 @@ def build_curtain_mesh(spec, collection, mat, n_u=92, n_v=10):
             )
             el_deg = min(84.5, el_bot_deg + height_deg * vg)
 
-            # Smooth 3D radial pleats for lush VR stereoscopic depth (strictly inside 7.90..9.08 m,
-            # well in front of the 9.4 m constellation sphere)
+            # Smooth 3D radial pleats for lush VR stereoscopic depth (strictly inside 118.5..136.2 m,
+            # well in front of the 141 m constellation sphere and 180 m sky dome)
             r = (
                 spec["shell_radius"]
                 + spec["rad_pleat_amp"] * math.sin(
                     u * spec["el_pleat_freq"] * 2.0 * math.pi + spec["el_pleat_phase"] + vg * 0.35
                 ) * end_env
-                + 0.10 * math.sin(u * 2.5 * math.pi + spec["el_s_phase"]) * end_env
-                + 0.18 * (vg - 0.5)
+                + 1.5 * math.sin(u * 2.5 * math.pi + spec["el_s_phase"]) * end_env
+                + 2.7 * (vg - 0.5)
             )
-            r = max(7.90, min(9.08, r))
+            r = max(118.5, min(136.2, r))
 
             az = math.radians(az_deg)
             el = math.radians(el_deg)
@@ -379,6 +380,7 @@ def render_preview(scene, curtain_objs, preview_path, sky_tex_path="", aurora_te
     cam_data.type = "PERSP"
     cam_data.lens = 14.0
     cam_data.sensor_width = 36.0
+    cam_data.clip_end = 1000.0
     cam_obj = bpy.data.objects.new("PreviewCam", cam_data)
     scene.collection.objects.link(cam_obj)
     cam_obj.location = (0.0, -0.3, 0.0)

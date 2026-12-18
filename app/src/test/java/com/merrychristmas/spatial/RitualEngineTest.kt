@@ -143,7 +143,7 @@ class RitualEngineTest {
     fun skyOnlyModeNeverEntersTreePlacementOrSpawnsTree() {
         val engine = RitualEngine(skyOnlyMode = true)
         assertTrue(engine.skyOnlyMode)
-        assertTrue(engine.constellationsEnabled)
+        assertFalse(engine.constellationsEnabled)
         assertEquals(RitualPhase.CEILING_OPENING, engine.phase)
         assertTrue(engine.snapshotUiState().introPromptVisible)
 
@@ -173,7 +173,7 @@ class RitualEngineTest {
 
         val snap = engine.snapshotUiState()
         assertTrue(snap.skyOnlyMode)
-        assertTrue(snap.constellationsEnabled)
+        assertFalse(snap.constellationsEnabled)
         assertFalse(snap.introPromptVisible)
         assertFalse(snap.treeShowcaseReady)
         assertEquals(RitualPhase.CEILING_OPENING, snap.phase)
@@ -520,6 +520,9 @@ class RitualEngineTest {
     @Test
     fun toggleFlagsAndDiscretePanelFilterBehaveCleanly() {
         val engine = RitualEngine()
+        assertFalse(engine.snapshotUiState().constellationsEnabled)
+
+        engine.setConstellationsEnabled(true)
         assertTrue(engine.snapshotUiState().constellationsEnabled)
 
         engine.setConstellationsEnabled(false)

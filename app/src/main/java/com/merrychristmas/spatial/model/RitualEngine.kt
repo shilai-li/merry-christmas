@@ -141,7 +141,7 @@ class RitualEngine(
         private set
 
     @Volatile
-    var constellationsEnabled: Boolean = true
+    var constellationsEnabled: Boolean = false
         private set
 
     @Volatile

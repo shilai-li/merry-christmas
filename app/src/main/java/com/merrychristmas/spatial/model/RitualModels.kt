@@ -315,7 +315,7 @@ data class RitualUiState(
     val treeDistanceMeters: Float = kotlin.math.abs(FloorPlacement.DEFAULT_TREE_DISTANCE_Z_METERS),
     val treePlaced: Boolean = false,
     val treeShowcaseReady: Boolean = false,
-    val constellationsEnabled: Boolean = true,
+    val constellationsEnabled: Boolean = false,
     val snowEnabled: Boolean = true,
     val audioEnabled: Boolean = true,
     val hudHidden: Boolean = false,

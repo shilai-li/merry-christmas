@@ -141,77 +141,67 @@ THEME_CONFIGS = {
     "nordic": {
         "out_name": "sky_nordic_6k.webp",
         "seed": 20261201,
-        "field_stars": 13200,
-        "mw_stars_raw": 48000,   # ~10k kept after upper-hemi + dust occlusion -> ~23.3k total
-        "hero_stars": 118,
-        "jewel_stars": 14,
-        "star_gain": 1.18,
+        "field_stars": 16000,
+        "mw_stars_raw": 52000,   # ~11.5k kept after upper-hemi + dust occlusion -> ~27.5k crisp pinpoint stars
+        "hero_stars": 115,
+        "jewel_stars": 12,
+        "star_gain": 1.15,
         "warm_bias": 0.0,
-        "mw_gran_gain": 0.48,
-        "velvet_floor": np.array([0.00014, 0.00038, 0.00140], dtype=np.float32),
-        "ambient_zenith": np.array([0.00048, 0.00125, 0.00440], dtype=np.float32),
-        "ambient_horizon": np.array([0.00620, 0.02050, 0.03900], dtype=np.float32),
-        "aurora_ribbons": NORDIC_AURORA_RIBBONS,
-        "aurora_palette": {
-            "fringe": np.array([0.82, 0.14, 0.48], dtype=np.float32),  # 427.8/670 nm N2 edge pinch
-            "low": np.array([0.07, 1.00, 0.52], dtype=np.float32),     # 557.7 nm vivid emerald-mint
-            "mid": np.array([0.05, 0.74, 0.72], dtype=np.float32),     # luminous arctic teal
-            "high": np.array([0.38, 0.11, 0.68], dtype=np.float32),    # 630 nm soft violet crown
-        },
+        "mw_gran_gain": 0.44,
+        "velvet_floor": np.array([0.00010, 0.00028, 0.00105], dtype=np.float32),
+        "ambient_zenith": np.array([0.00038, 0.00105, 0.00380], dtype=np.float32),
+        "ambient_horizon": np.array([0.00540, 0.01750, 0.03400], dtype=np.float32),
+        "aurora_ribbons": [],    # Zero static baked aurora — living 3D aurora curtains float at 118-136 m!
+        "aurora_palette": None,
         "moon_tint": np.array([0.95, 0.98, 1.00], dtype=np.float32),
         "earthshine_tint": np.array([0.0072, 0.0112, 0.0195], dtype=np.float32),
-        "halo22_strength": 0.014,
+        "halo22_strength": 0.0045,
         "halo22_tint": np.array([0.74, 0.88, 1.00], dtype=np.float32),
-        "exposure": 1.12,
+        "exposure": 1.10,
         "contrast": 1.04,
     },
     "christmas": {
         "out_name": "sky_christmas_6k.webp",
         "seed": 20261225,
-        "field_stars": 14000,
-        "mw_stars_raw": 46000,   # ~11.5k kept -> ~25.6k total
-        "hero_stars": 124,
-        "jewel_stars": 14,
-        "star_gain": 1.24,
-        "warm_bias": 0.30,
-        "mw_gran_gain": 0.56,
-        "velvet_floor": np.array([0.00024, 0.00022, 0.00145], dtype=np.float32),
-        "ambient_zenith": np.array([0.00095, 0.00080, 0.00520], dtype=np.float32),
-        "ambient_horizon": np.array([0.01950, 0.01080, 0.02850], dtype=np.float32),
-        "aurora_ribbons": CHRISTMAS_AURORA_RIBBONS,
-        "aurora_palette": {
-            "fringe": np.array([0.98, 0.28, 0.52], dtype=np.float32),
-            "low": np.array([0.14, 0.98, 0.58], dtype=np.float32),     # luminous emerald-mint rim
-            "mid": np.array([0.96, 0.42, 0.56], dtype=np.float32),     # warm rose-magenta veil
-            "high": np.array([0.58, 0.18, 0.66], dtype=np.float32),    # amber-violet / amethyst crown
-        },
-        "moon_tint": np.array([1.00, 0.93, 0.80], dtype=np.float32),
-        "earthshine_tint": np.array([0.0092, 0.0080, 0.0140], dtype=np.float32),
-        "halo22_strength": 0.012,
+        "field_stars": 16500,
+        "mw_stars_raw": 50000,   # ~12k kept -> ~28.5k crisp stars
+        "hero_stars": 120,
+        "jewel_stars": 12,
+        "star_gain": 1.20,
+        "warm_bias": 0.24,
+        "mw_gran_gain": 0.50,
+        "velvet_floor": np.array([0.00018, 0.00018, 0.00118], dtype=np.float32),
+        "ambient_zenith": np.array([0.00072, 0.00064, 0.00420], dtype=np.float32),
+        "ambient_horizon": np.array([0.01550, 0.00920, 0.02350], dtype=np.float32),
+        "aurora_ribbons": [],    # Zero static baked aurora — living 3D aurora curtains float at 118-136 m!
+        "aurora_palette": None,
+        "moon_tint": np.array([1.00, 0.94, 0.82], dtype=np.float32),
+        "earthshine_tint": np.array([0.0086, 0.0076, 0.0132], dtype=np.float32),
+        "halo22_strength": 0.0040,
         "halo22_tint": np.array([1.00, 0.92, 0.82], dtype=np.float32),
-        "exposure": 1.10,
+        "exposure": 1.08,
         "contrast": 1.04,
     },
     "midnight": {
         "out_name": "sky_midnight_6k.webp",
         "seed": 20261231,
-        "field_stars": 16200,
-        "mw_stars_raw": 44000,   # ~13.0k kept -> ~29.3k total (richest stargazer density!)
-        "hero_stars": 135,
-        "jewel_stars": 16,
-        "star_gain": 1.30,
+        "field_stars": 18500,
+        "mw_stars_raw": 52000,   # ~14k kept -> ~32.5k richest crystal-clear dark-sky starfield
+        "hero_stars": 132,
+        "jewel_stars": 14,
+        "star_gain": 1.25,
         "warm_bias": -0.02,
-        "mw_gran_gain": 0.66,
-        "velvet_floor": np.array([0.00012, 0.00032, 0.00125], dtype=np.float32),
-        "ambient_zenith": np.array([0.00030, 0.00072, 0.00310], dtype=np.float32),
-        "ambient_horizon": np.array([0.00580, 0.01550, 0.03900], dtype=np.float32),
+        "mw_gran_gain": 0.58,
+        "velvet_floor": np.array([0.00009, 0.00024, 0.00100], dtype=np.float32),
+        "ambient_zenith": np.array([0.00026, 0.00062, 0.00280], dtype=np.float32),
+        "ambient_horizon": np.array([0.00500, 0.01350, 0.03400], dtype=np.float32),
         "aurora_ribbons": [],    # Pure crystal-clear high-altitude stargazer mode!
         "aurora_palette": None,
         "moon_tint": np.array([0.96, 0.98, 1.00], dtype=np.float32),
-        "earthshine_tint": np.array([0.0066, 0.0102, 0.0182], dtype=np.float32),
-        "halo22_strength": 0.010,
+        "earthshine_tint": np.array([0.0064, 0.0098, 0.0175], dtype=np.float32),
+        "halo22_strength": 0.0035,
         "halo22_tint": np.array([0.78, 0.88, 1.00], dtype=np.float32),
-        "exposure": 1.13,
+        "exposure": 1.12,
         "contrast": 1.05,
     },
 }

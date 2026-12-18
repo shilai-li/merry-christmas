@@ -182,12 +182,14 @@ def configure_cycles_device(scene, device_pref="GPU"):
 
 def build_sky_dome_mesh(sky_collection):
     """
-    Creates the ultra-smooth upper-hemisphere sky dome mesh (radius=12.0 m, skirt down to z=-1.2 m
-    in Blender Z-up -> y=-1.2 m in glTF Y-up) with INWARD-facing normals and exact Equidistant
+    Creates the ultra-smooth upper-hemisphere sky dome mesh (radius=180.0 m, skirt down to z=-18.0 m
+    in Blender Z-up -> y=-18.0 m in glTF Y-up) with INWARD-facing normals and exact Equidistant
     Azimuthal UV mapping matching our 180 deg FISHEYE_EQUIDISTANT camera.
+    At R=180 m, binocular vergence (<0.02 deg) is perceptually indistinguishable from optical
+    infinity while staying cleanly inside PICO Spatial SDK's far clip plane.
     Uses 96 azimuth x 36 elevation rings (+ skirt) to eliminate any horizon faceting or UV chord drift.
     """
-    radius = 12.0
+    radius = 180.0
     n_az = 96
     n_el = 36
     el_degs = [-5.73917] + [90.0 * (i / float(n_el)) for i in range(n_el)]  # 0..87.5 deg
