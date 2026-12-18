@@ -4,7 +4,6 @@ import android.content.res.AssetManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
@@ -12,10 +11,13 @@ import com.merrychristmas.spatial.model.RgbColor
 import com.merrychristmas.spatial.model.SkyTheme
 import com.pico.spatial.core.ecs.resource.TextureResource
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -284,144 +286,45 @@ class SkyTextureGenerator(
     }
 
     /**
-     * Generates a crisp, lush high-resolution (`1024x512`) vertical-ray aurora curtain texture
+     * Generates a high-resolution (`1024x512`, `ARGB_8888`) per-pixel aurora curtain texture
      * tailored for Blender's curved 3D aurora ribbon UVs (`U` along ribbon arc, `V` altitude):
-     * - Bright glowing emerald/cyan (or theme-matched) lower ionization rim (`y ~ 72%..86%`)
-     * - Smooth upward vertical magnetic-field striations transitioning into ethereal violet/rose
-     *   upper oxygen-emission filaments
-     * - Zero hard edges on all 4 borders (smooth horizontal end taper + soft bottom/top fade).
+     * - `y = height - 1` (`v_gltf = 1.0`) is the bottom edge; `y = 0` (`v_gltf = 0.0`) is the top.
+     * - Crisp, organically scalloped lower ionization rim (`v ~ 0.72..0.89`) with faint nitrogen
+     *   rose-magenta pinch on the brightest folded peaks.
+     * - Fine, continuous Gaussian-profiled vertical magnetic-field-line striations (zero hard
+     *   rectangle seams) softening gracefully as they rise into the upper oxygen-emission crown.
+     * - Exact `0.0` alpha (`RGBA = 0,0,0,0`) across a 2-pixel guard on all 4 borders so
+     *   `CLAMP_TO_EDGE` bilinear/trilinear filtering never leaks a polygon edge.
      */
     internal fun createAuroraCurtainBitmap(theme: SkyTheme): Bitmap {
         val width = AURORA_TEX_WIDTH
         val height = AURORA_TEX_HEIGHT
         val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val pixels = IntArray(width * height)
+        val cols = AuroraCurtainProfile.buildColumns(width, theme)
+        val palette = AuroraCurtainProfile.paletteForTheme(theme)
+        val invHm1 = 1f / (height - 1).toFloat()
 
-        val lowerRimColor: RgbColor
-        val midCurtainColor: RgbColor
-        val upperCrownColor: RgbColor
-        val masterIntensity: Float
-        when (theme) {
-            SkyTheme.NORDIC_EMERALD_AURORA -> {
-                lowerRimColor = RgbColor(0.18f, 1.00f, 0.72f)
-                midCurtainColor = RgbColor(0.16f, 0.86f, 0.88f)
-                upperCrownColor = RgbColor(0.56f, 0.30f, 0.98f)
-                masterIntensity = 1.00f
-            }
-
-            SkyTheme.CHRISTMAS_STARLIGHT_VEIL -> {
-                lowerRimColor = RgbColor(0.28f, 0.96f, 0.68f)
-                midCurtainColor = RgbColor(0.96f, 0.62f, 0.72f)
-                upperCrownColor = RgbColor(0.86f, 0.28f, 0.56f)
-                masterIntensity = 0.94f
-            }
-
-            SkyTheme.SILENT_MIDNIGHT_CLEAR -> {
-                lowerRimColor = RgbColor(0.36f, 0.78f, 1.00f)
-                midCurtainColor = RgbColor(0.54f, 0.74f, 0.98f)
-                upperCrownColor = RgbColor(0.70f, 0.64f, 0.96f)
-                masterIntensity = 0.44f
+        for (y in 2 until height - 2) {
+            val v = y * invHm1
+            val borderV = AuroraCurtainProfile.verticalBorderFade(v)
+            if (borderV <= 0f) continue
+            val rowOffset = y * width
+            for (x in 2 until width - 2) {
+                val packed = AuroraCurtainProfile.samplePackedArgb(
+                    x = x,
+                    y = y,
+                    v = v,
+                    borderV = borderV,
+                    cols = cols,
+                    palette = palette
+                )
+                if (packed != 0) {
+                    pixels[rowOffset + x] = packed
+                }
             }
         }
-
-        val phaseSeed = theme.ordinal * 1.9f
-
-        // Layer 1: Soft continuous atmospheric curtain glow (eliminates gaps between fine rays)
-        val softColumns = 72
-        for (i in 0 until softColumns) {
-            val u = (i + 0.5f) / softColumns
-            val edgeFade = sin(u * PI.toFloat()).coerceIn(0f, 1f).pow(1.65f)
-            val fold = 0.55f + 0.45f * sin(u * 4.5f * PI.toFloat() + phaseSeed) *
-                cos(u * 2.1f * PI.toFloat() - phaseSeed * 0.5f)
-            val x = u * width
-            val colW = (width.toFloat() / softColumns) * 2.4f
-            val topY = height * (0.06f + 0.14f * (0.5f + 0.5f * cos(u * 5.2f * PI.toFloat() + phaseSeed)))
-            val bottomY = height * (0.93f - 0.03f * sin(u * 3.0f * PI.toFloat()))
-            val peakA = (62f * edgeFade * fold * masterIntensity).toInt().coerceIn(0, 96)
-            if (peakA < 2) continue
-
-            paint.shader = LinearGradient(
-                x, topY, x, bottomY,
-                intArrayOf(
-                    Color.TRANSPARENT,
-                    upperCrownColor.toAndroidColor((peakA * 0.46f).toInt()),
-                    midCurtainColor.toAndroidColor((peakA * 0.78f).toInt()),
-                    lowerRimColor.toAndroidColor(peakA),
-                    lowerRimColor.toAndroidColor((peakA * 0.35f).toInt()),
-                    Color.TRANSPARENT
-                ),
-                floatArrayOf(0.00f, 0.24f, 0.54f, 0.78f, 0.90f, 1.00f),
-                Shader.TileMode.CLAMP
-            )
-            canvas.drawRect(x - colW * 0.5f, topY, x + colW * 0.5f, bottomY, paint)
-        }
-
-        // Layer 2: Crisp fine vertical magnetic-field striations with luminous lower rim
-        val rayCount = 156
-        val rng = Random(20261224 + theme.ordinal * 97)
-        for (i in 0 until rayCount) {
-            val u = ((i + 0.15f + rng.nextFloat() * 0.70f) / rayCount).coerceIn(0.015f, 0.985f)
-            val edgeFade = sin(u * PI.toFloat()).coerceIn(0f, 1f).pow(1.85f)
-            val clusterWave = 0.38f + 0.62f * (0.5f + 0.5f * sin(u * 7.0f * PI.toFloat() + phaseSeed))
-            val fineWave = 0.42f + 0.58f * (0.5f + 0.5f * sin(u * 23.0f * PI.toFloat() + i * 0.37f))
-            val x = u * width
-            val rayW = (width / 170f) * (0.65f + rng.nextFloat() * 1.45f)
-
-            // Vary top height smoothly across curtains so rays taper organically into deep space
-            val rayHeightFrac = 0.58f + 0.32f * clusterWave * (0.6f + 0.4f * rng.nextFloat())
-            val bottomY = height * (0.91f - 0.04f * sin(u * 6.0f * PI.toFloat() + phaseSeed))
-            val topY = (bottomY - height * rayHeightFrac).coerceAtLeast(height * 0.03f)
-
-            val peakA = (138f * edgeFade * clusterWave * fineWave * masterIntensity)
-                .toInt()
-                .coerceIn(0, 165)
-            if (peakA < 3) continue
-
-            paint.shader = LinearGradient(
-                x, topY, x, bottomY,
-                intArrayOf(
-                    Color.TRANSPARENT,
-                    upperCrownColor.toAndroidColor((peakA * 0.42f).toInt()),
-                    midCurtainColor.toAndroidColor((peakA * 0.74f).toInt()),
-                    lowerRimColor.toAndroidColor(peakA),
-                    lowerRimColor.toAndroidColor((peakA * 0.92f).toInt()),
-                    Color.TRANSPARENT
-                ),
-                floatArrayOf(0.00f, 0.22f, 0.56f, 0.79f, 0.88f, 1.00f),
-                Shader.TileMode.CLAMP
-            )
-            canvas.drawRect(x - rayW * 0.5f, topY, x + rayW * 0.5f, bottomY, paint)
-        }
-
-        // Layer 3: Subtle bright ionization ribbon along the curved lower edge (zero hard edges)
-        val rimSegments = 64
-        for (i in 0 until rimSegments) {
-            val u = (i + 0.5f) / rimSegments
-            val edgeFade = sin(u * PI.toFloat()).coerceIn(0f, 1f).pow(2.0f)
-            val ripple = 0.5f + 0.5f * sin(u * 9.0f * PI.toFloat() + phaseSeed * 1.3f)
-            val x = u * width
-            val segW = (width.toFloat() / rimSegments) * 1.8f
-            val centerY = height * (0.81f - 0.035f * sin(u * 6.0f * PI.toFloat() + phaseSeed))
-            val halfH = height * (0.075f + 0.03f * ripple)
-            val rimAlpha = (95f * edgeFade * (0.55f + 0.45f * ripple) * masterIntensity)
-                .toInt()
-                .coerceIn(0, 128)
-            if (rimAlpha < 2) continue
-
-            paint.shader = LinearGradient(
-                x, centerY - halfH, x, centerY + halfH,
-                intArrayOf(
-                    Color.TRANSPARENT,
-                    lowerRimColor.toAndroidColor(rimAlpha),
-                    Color.TRANSPARENT
-                ),
-                floatArrayOf(0f, 0.52f, 1f),
-                Shader.TileMode.CLAMP
-            )
-            canvas.drawRect(x - segW * 0.5f, centerY - halfH, x + segW * 0.5f, centerY + halfH, paint)
-        }
-
+        bmp.setPixels(pixels, 0, width, 0, 0, width, height)
         return bmp
     }
 
@@ -469,8 +372,11 @@ class SkyTextureGenerator(
             if (vAlpha <= 0f) {
                 continue
             }
-            for (x in 0 until width) {
-                val a = (vAlpha * uTaper[x] * 255f + 0.5f).toInt().coerceIn(0, 255)
+            for (x in 1 until width - 1) {
+                val raw = vAlpha * uTaper[x]
+                if (raw <= 0f) continue
+                val dither = triangularDither(x, y, 17) * 0.75f
+                val a = (raw * 255f + dither + 0.5f).toInt().coerceIn(0, 255)
                 pixels[rowOffset + x] = if (a == 0) 0 else Color.argb(a, r, g, b)
             }
         }
@@ -499,8 +405,11 @@ class SkyTextureGenerator(
             if (vAlpha <= 0f) {
                 continue
             }
-            for (x in 0 until width) {
-                val a = (vAlpha * uTaper[x] * 255f + 0.5f).toInt().coerceIn(0, 255)
+            for (x in 1 until width - 1) {
+                val raw = vAlpha * uTaper[x]
+                if (raw <= 0f) continue
+                val dither = triangularDither(x, y, 17) * 0.75f
+                val a = (raw * 255f + dither + 0.5f).toInt().coerceIn(0, 255)
                 pixels[rowOffset + x] = if (a == 0) 0 else Color.argb(a, r, g, b)
             }
         }
@@ -567,24 +476,39 @@ class SkyTextureGenerator(
     }
 
     private fun createGlowOrbBitmap(): Bitmap {
-        val size = 128
+        val size = GLOW_ORB_TEX_SIZE
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bmp)
-        val c = size * 0.5f
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(
-                c, c, c,
-                intArrayOf(
-                    Color.argb(255, 255, 255, 255),
-                    Color.argb(190, 255, 245, 215),
-                    Color.argb(65, 255, 230, 175),
-                    Color.TRANSPARENT
-                ),
-                floatArrayOf(0f, 0.32f, 0.65f, 1f),
-                Shader.TileMode.CLAMP
-            )
+        val pixels = IntArray(size * size)
+        val half = (size - 1) * 0.5f
+        val invHalf = 1f / half
+
+        for (y in 0 until size) {
+            val dy = (y - half) * invHalf
+            val dy2 = dy * dy
+            val rowOffset = y * size
+            for (x in 0 until size) {
+                val dx = (x - half) * invHalf
+                val r2 = dx * dx + dy2
+                if (r2 >= 0.96f * 0.96f) continue
+                val r = sqrt(r2)
+                // Smooth Airy-disc radial bloom (tight core + soft exponential aureole + cubic zero window)
+                val core = exp(-r2 / (2f * 0.115f * 0.115f))
+                val inner = 0.56f * exp(-r / 0.21f)
+                val outer = 0.16f * exp(-r / 0.44f)
+                val win = 1f - smoothstepUnit((r - 0.68f) / 0.28f)
+                val raw = ((core + inner + outer) / 1.48f * win).coerceIn(0f, 1f)
+                if (raw <= 0f) continue
+                val a = (raw * 255f + triangularDither(x, y, 53) * 0.75f + 0.5f).toInt().coerceIn(0, 255)
+                if (a == 0) continue
+                // Subtle warm-ivory outer tint while keeping core pure neutral white for spectral tinting
+                val warm = smoothstepUnit(r / 0.75f)
+                val rc = 255
+                val gc = (255f - warm * 10f).toInt().coerceIn(0, 255)
+                val bc = (255f - warm * 24f).toInt().coerceIn(0, 255)
+                pixels[rowOffset + x] = Color.argb(a, rc, gc, bc)
+            }
         }
-        canvas.drawCircle(c, c, c, paint)
+        bmp.setPixels(pixels, 0, size, 0, 0, size, size)
         return bmp
     }
 
@@ -610,8 +534,266 @@ class SkyTextureGenerator(
     companion object {
         const val AURORA_TEX_WIDTH: Int = 1024
         const val AURORA_TEX_HEIGHT: Int = 512
+        const val GLOW_ORB_TEX_SIZE: Int = 256
         const val EDGE_BLEND_TEX_WIDTH: Int = 512
         const val EDGE_BLEND_TEX_HEIGHT: Int = 256
+    }
+}
+
+private fun smoothstepUnit(x: Float): Float {
+    val c = x.coerceIn(0f, 1f)
+    return c * c * (3f - 2f * c)
+}
+
+/** Deterministic triangular-PDF noise in `[-1f, +1f]` for anti-banding 8-bit quantization. */
+internal fun triangularDither(x: Int, y: Int, salt: Int): Float {
+    var h1 = (x * 374761393) xor (y * 668265263) xor (salt * 1442695041)
+    h1 = (h1 xor (h1 ushr 13)) * 1274126177
+    val u1 = ((h1 xor (h1 ushr 16)) and 0xFFFF) * (1f / 65535f)
+    var h2 = (x * 2654435761L.toInt()) xor (y * 2246822519L.toInt()) xor (salt * 3266489917L.toInt())
+    h2 = (h2 xor (h2 ushr 13)) * 1274126177
+    val u2 = ((h2 xor (h2 ushr 16)) and 0xFFFF) * (1f / 65535f)
+    return u1 + u2 - 1f
+}
+
+/** Theme palette and master intensity for the `1024x512` procedural 3D aurora curtain texture. */
+data class AuroraPalette(
+    val fringeColor: RgbColor,
+    val lowerRimColor: RgbColor,
+    val midCurtainColor: RgbColor,
+    val upperCrownColor: RgbColor,
+    val masterIntensity: Float
+)
+
+/** Precomputed 1D horizontal profiles across the aurora curtain texture width. */
+class AuroraColumnArrays(
+    val edgeU: FloatArray,
+    val scallopV: FloatArray,
+    val sheetFold: FloatArray,
+    val raySharp: FloatArray,
+    val raySoft: FloatArray,
+    val raySpan: FloatArray
+)
+
+/**
+ * Pure-Kotlin generator for the `1024x512` vertical-ray aurora curtain texture (shared by
+ * [SkyTextureGenerator] and JVM unit tests). Uses Gaussian-profiled vertical magnetic-field-line
+ * striations so adjacent rays blend seamlessly with zero hard vertical edges, and fades smoothly
+ * to exact `0f` alpha along all 4 texture borders.
+ */
+object AuroraCurtainProfile {
+    const val RAY_COUNT: Int = 180
+
+    fun paletteForTheme(theme: SkyTheme): AuroraPalette = when (theme) {
+        SkyTheme.NORDIC_EMERALD_AURORA -> AuroraPalette(
+            fringeColor = RgbColor(0.92f, 0.28f, 0.58f),
+            lowerRimColor = RgbColor(0.14f, 1.00f, 0.64f),
+            midCurtainColor = RgbColor(0.10f, 0.84f, 0.86f),
+            upperCrownColor = RgbColor(0.56f, 0.22f, 0.90f),
+            masterIntensity = 0.96f
+        )
+
+        SkyTheme.CHRISTMAS_STARLIGHT_VEIL -> AuroraPalette(
+            fringeColor = RgbColor(0.98f, 0.36f, 0.58f),
+            lowerRimColor = RgbColor(0.24f, 0.98f, 0.68f),
+            midCurtainColor = RgbColor(0.98f, 0.56f, 0.70f),
+            upperCrownColor = RgbColor(0.76f, 0.24f, 0.62f),
+            masterIntensity = 0.90f
+        )
+
+        SkyTheme.SILENT_MIDNIGHT_CLEAR -> AuroraPalette(
+            fringeColor = RgbColor(0.50f, 0.72f, 1.00f),
+            lowerRimColor = RgbColor(0.42f, 0.74f, 1.00f),
+            midCurtainColor = RgbColor(0.56f, 0.76f, 0.98f),
+            upperCrownColor = RgbColor(0.68f, 0.66f, 0.96f),
+            masterIntensity = 0.14f
+        )
+    }
+
+    fun horizontalEdgeFade(u: Float): Float {
+        val c = u.coerceIn(0f, 1f)
+        if (c <= 0.002f || c >= 0.998f) return 0f
+        val sineEnv = sin(c * PI.toFloat()).coerceIn(0f, 1f).pow(1.65f)
+        val guard = smoothstepUnit((c - 0.002f) / 0.048f) * smoothstepUnit((0.998f - c) / 0.048f)
+        return sineEnv * guard
+    }
+
+    fun verticalBorderFade(v: Float): Float {
+        val c = v.coerceIn(0f, 1f)
+        if (c <= 0.004f || c >= 0.996f) return 0f
+        val topGuard = smoothstepUnit((c - 0.004f) / 0.070f)
+        val botGuard = smoothstepUnit((0.996f - c) / 0.055f)
+        return topGuard * botGuard
+    }
+
+    fun buildColumns(width: Int, theme: SkyTheme): AuroraColumnArrays {
+        val edgeU = FloatArray(width)
+        val scallopV = FloatArray(width)
+        val sheetFold = FloatArray(width)
+        val raySharp = FloatArray(width)
+        val raySoft = FloatArray(width)
+        val rayHeightNum = FloatArray(width)
+        val rayHeightDen = FloatArray(width)
+
+        val phase = theme.ordinal * 2.05f
+        val piF = PI.toFloat()
+        val invWm1 = 1f / (width - 1).coerceAtLeast(1).toFloat()
+
+        for (x in 0 until width) {
+            val u = x * invWm1
+            edgeU[x] = if (x <= 1 || x >= width - 2) 0f else horizontalEdgeFade(u)
+            scallopV[x] = (
+                0.810f -
+                    0.048f * sin(u * 4.0f * piF + phase) -
+                    0.022f * cos(u * 9.0f * piF - phase * 0.7f) -
+                    0.010f * sin(u * 17.0f * piF + phase * 1.4f)
+                ).coerceIn(0.71f, 0.89f)
+            sheetFold[x] = 0.36f + 0.64f * (
+                0.5f + 0.5f * sin(u * 5.0f * piF + phase) * cos(u * 2.3f * piF - phase * 0.4f)
+                )
+        }
+
+        // Accumulate smooth Gaussian-profiled vertical magnetic-field-line striations
+        // (mix of jittered stratified + free random centers eliminates any periodic picket-fence rhythm)
+        val rng = Random(20261224 + theme.ordinal * 131)
+        for (i in 0 until RAY_COUNT) {
+            val rawU = if (i % 3 == 0) {
+                0.03f + rng.nextFloat() * 0.94f
+            } else {
+                (i + rng.nextFloat() * 0.98f) / RAY_COUNT
+            }
+            val centerU = rawU.coerceIn(0.025f, 0.975f)
+            val cluster = 0.24f + 0.76f * (0.5f + 0.5f * sin(centerU * 6.5f * piF + phase + 0.4f))
+            val subCluster = 0.30f + 0.70f * (0.5f + 0.5f * cos(centerU * 17.0f * piF - phase * 0.8f))
+            val amp = (0.18f + 0.98f * rng.nextFloat().pow(1.25f)) * cluster * subCluster
+            val sigmaSharp = 0.0012f + 0.0044f * rng.nextFloat().pow(1.6f)
+            val sigmaSoft = sigmaSharp * 2.85f
+            val localHeight = (0.58f + 0.24f * cluster * (0.50f + 0.50f * rng.nextFloat())).coerceIn(0.50f, 0.84f)
+
+            val cx = centerU * (width - 1)
+            val radPx = ceil(sigmaSoft * 3.8f * width).toInt()
+            val x0 = floor(cx - radPx).toInt().coerceAtLeast(2)
+            val x1 = ceil(cx + radPx).toInt().coerceAtMost(width - 3)
+            val inv2s2 = 0.5f / (sigmaSharp * sigmaSharp)
+            val inv2f2 = 0.5f / (sigmaSoft * sigmaSoft)
+            for (x in x0..x1) {
+                val du = x * invWm1 - centerU
+                val du2 = du * du
+                val ws = exp(-du2 * inv2s2)
+                val wf = exp(-du2 * inv2f2)
+                raySharp[x] += amp * ws
+                raySoft[x] += amp * wf
+                val hw = amp * wf
+                rayHeightNum[x] += hw * localHeight
+                rayHeightDen[x] += hw
+            }
+        }
+
+        // Normalize striation arrays smoothly across the ribbon width
+        var maxSharp = 1e-4f
+        var maxSoft = 1e-4f
+        for (x in 0 until width) {
+            if (raySharp[x] > maxSharp) maxSharp = raySharp[x]
+            if (raySoft[x] > maxSoft) maxSoft = raySoft[x]
+        }
+        val raySpan = FloatArray(width)
+        for (x in 0 until width) {
+            raySharp[x] = (raySharp[x] / maxSharp).pow(1.12f)
+            raySoft[x] = (raySoft[x] / maxSoft).pow(0.95f)
+            val baseSpan = if (rayHeightDen[x] > 1e-5f) rayHeightNum[x] / rayHeightDen[x] else 0.62f
+            raySpan[x] = baseSpan.coerceIn(0.46f, 0.80f)
+        }
+
+        return AuroraColumnArrays(
+            edgeU = edgeU,
+            scallopV = scallopV,
+            sheetFold = sheetFold,
+            raySharp = raySharp,
+            raySoft = raySoft,
+            raySpan = raySpan
+        )
+    }
+
+    /** Evaluates raw normalized alpha in `[0f, 1f]` at normalized `(u, v)` without Android Color. */
+    fun sampleAlpha(u: Float, v: Float, cols: AuroraColumnArrays, palette: AuroraPalette): Float {
+        val width = cols.edgeU.size
+        if (width < 5) return 0f
+        val uc = u.coerceIn(0f, 1f)
+        val vc = v.coerceIn(0f, 1f)
+        val borderV = verticalBorderFade(vc)
+        if (borderV <= 0f) return 0f
+        val x = (uc * (width - 1)).toInt().coerceIn(0, width - 1)
+        val eu = cols.edgeU[x]
+        if (eu <= 0f) return 0f
+        val density = evaluateVerticalDensity(x, vc, cols)
+        if (density <= 0f) return 0f
+        val combined = density * eu * borderV * palette.masterIntensity
+        return (1f - exp(-1.55f * combined)).coerceIn(0f, 0.92f)
+    }
+
+    internal fun samplePackedArgb(
+        x: Int,
+        y: Int,
+        v: Float,
+        borderV: Float,
+        cols: AuroraColumnArrays,
+        palette: AuroraPalette
+    ): Int {
+        val eu = cols.edgeU[x]
+        if (eu <= 0f) return 0
+        val density = evaluateVerticalDensity(x, v, cols)
+        if (density <= 1e-5f) return 0
+        val rawAlpha = (1f - exp(-1.55f * density * eu * borderV * palette.masterIntensity)).coerceIn(0f, 0.92f)
+        val a = (rawAlpha * 255f + triangularDither(x, y, 89) * 0.85f + 0.5f).toInt().coerceIn(0, 255)
+        if (a == 0) return 0
+
+        val dv = v - cols.scallopV[x]
+        val alt = if (dv < 0f) (-dv / cols.raySpan[x]).coerceIn(0f, 1f) else 0f
+        val fLm = smoothstepUnit((alt - 0.06f) / 0.38f)
+        val fMh = smoothstepUnit((alt - 0.40f) / 0.50f)
+
+        var r = palette.lowerRimColor.r + (palette.midCurtainColor.r - palette.lowerRimColor.r) * fLm
+        var g = palette.lowerRimColor.g + (palette.midCurtainColor.g - palette.lowerRimColor.g) * fLm
+        var b = palette.lowerRimColor.b + (palette.midCurtainColor.b - palette.lowerRimColor.b) * fLm
+
+        r += (palette.upperCrownColor.r - r) * fMh
+        g += (palette.upperCrownColor.g - g) * fMh
+        b += (palette.upperCrownColor.b - b) * fMh
+
+        // Subtle nitrogen rose-magenta pinch along the crispest folded lower rim edge
+        val fringeBell = exp(-((dv - 0.008f) / 0.017f).let { it * it })
+        val fringeW = (fringeBell * smoothstepUnit((cols.raySharp[x] - 0.35f) / 0.55f) * 0.46f).coerceIn(0f, 0.46f)
+        r += (palette.fringeColor.r - r) * fringeW
+        g += (palette.fringeColor.g - g) * fringeW
+        b += (palette.fringeColor.b - b) * fringeW
+
+        val ri = (r * 255f + 0.5f).toInt().coerceIn(0, 255)
+        val gi = (g * 255f + 0.5f).toInt().coerceIn(0, 255)
+        val bi = (b * 255f + 0.5f).toInt().coerceIn(0, 255)
+        return (a shl 24) or (ri shl 16) or (gi shl 8) or bi
+    }
+
+    private fun evaluateVerticalDensity(x: Int, v: Float, cols: AuroraColumnArrays): Float {
+        val dv = v - cols.scallopV[x]
+        val sharp = cols.raySharp[x]
+        val soft = cols.raySoft[x]
+        val fold = cols.sheetFold[x]
+
+        if (dv >= 0f) {
+            if (dv > 0.11f) return 0f
+            val below = exp(-(dv / 0.025f).let { it * it })
+            val baseRim = 0.62f * exp(-(-0.036f / 0.030f).let { it * it }) * (0.45f + 0.55f * sharp)
+            val baseVal = 0.34f * fold + 0.72f * sharp + baseRim
+            return baseVal * below
+        }
+
+        val alt = -dv / cols.raySpan[x]
+        if (alt >= 1.0f) return 0f
+        val sheet = exp(-alt * 2.40f) * (1f - smoothstepUnit((alt - 0.54f) / 0.46f))
+        val rayBlend = sharp + (soft - sharp) * smoothstepUnit((alt - 0.08f) / 0.66f)
+        val rays = rayBlend * exp(-alt * 1.85f) * (1f - smoothstepUnit((alt - 0.30f) / 0.70f))
+        val rim = 0.62f * exp(-((alt - 0.036f) / 0.030f).let { it * it }) * (0.45f + 0.55f * sharp)
+        return 0.34f * fold * sheet + 0.72f * rays + rim
     }
 }
 
@@ -696,8 +878,8 @@ object EdgeBlendProfile {
      */
     fun ceilingFeatherColorAt(v: Float): RgbColor {
         val t = v.coerceIn(0f, 1f)
-        val twilightHaze = RgbColor(0.56f, 0.72f, 0.90f)
-        val deepSkyIndigo = RgbColor(0.26f, 0.36f, 0.62f)
+        val twilightHaze = RgbColor(0.42f, 0.58f, 0.78f)
+        val deepSkyIndigo = RgbColor(0.14f, 0.22f, 0.42f)
         return if (t < 0.35f) {
             val k = smoothstep01(t / 0.35f)
             lerpRgb(JUNCTION_SEAM_COLOR, twilightHaze, k)
@@ -712,9 +894,9 @@ object EdgeBlendProfile {
      * RGB values match identically at `y = 0` with zero visual seam.
      */
     fun junctionTintForTheme(theme: SkyTheme): RgbColor = when (theme) {
-        SkyTheme.NORDIC_EMERALD_AURORA -> RgbColor(0.32f, 0.42f, 0.46f)
-        SkyTheme.CHRISTMAS_STARLIGHT_VEIL -> RgbColor(0.46f, 0.36f, 0.40f)
-        SkyTheme.SILENT_MIDNIGHT_CLEAR -> RgbColor(0.30f, 0.34f, 0.46f)
+        SkyTheme.NORDIC_EMERALD_AURORA -> RgbColor(0.22f, 0.32f, 0.38f)
+        SkyTheme.CHRISTMAS_STARLIGHT_VEIL -> RgbColor(0.34f, 0.26f, 0.32f)
+        SkyTheme.SILENT_MIDNIGHT_CLEAR -> RgbColor(0.20f, 0.25f, 0.38f)
     }
 
     /** Theme-harmonized wall-wash veil tint (unified with [ceilingFeatherTintForTheme] at `y = 0`). */

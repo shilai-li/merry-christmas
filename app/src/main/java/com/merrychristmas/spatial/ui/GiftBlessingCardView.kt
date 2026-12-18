@@ -1,21 +1,22 @@
 package com.merrychristmas.spatial.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.merrychristmas.spatial.model.RitualPhase
@@ -24,16 +25,16 @@ import com.pico.spatial.ui.design.PicoTheme
 import com.pico.spatial.ui.design.Text
 
 /**
- * Authored Compose panel dimensions for the tiny floating Cloud Crystal pill beneath mini Santa
- * during [RitualPhase.PUT_ON_SANTA_HAT].
+ * Authored Compose panel dimensions for the gentle closed-ceiling Cloud Crystal intro pill
+ * visible while `ceilingOpenProgress <= 0.02f`.
  * Scaled on the ECS entity via `LocalPhysicalLengthConverter` to [PHYSICAL_WIDTH_METERS].
  */
-object HatPromptMetrics {
-    val PanelWidthDp = 408.dp
-    val PanelHeightDp = 56.dp
-    val CornerRadiusDp = 28.dp
-    const val PHYSICAL_WIDTH_METERS: Float = 0.42f
-    const val PANEL_ID: String = "merry_christmas_hat_prompt"
+object IntroPromptMetrics {
+    val PanelWidthDp = 420.dp
+    val PanelHeightDp = 58.dp
+    val CornerRadiusDp = 29.dp
+    const val PHYSICAL_WIDTH_METERS: Float = 0.44f
+    const val PANEL_ID: String = "merry_christmas_intro_prompt"
 }
 
 /**
@@ -41,72 +42,92 @@ object HatPromptMetrics {
  * Scaled on the ECS entity via `LocalPhysicalLengthConverter` to [PHYSICAL_WIDTH_METERS].
  */
 object ReticlePromptMetrics {
-    val PanelWidthDp = 428.dp
-    val PanelHeightDp = 96.dp
+    val PanelWidthDp = 200.dp
+    val PanelHeightDp = 56.dp
     val CornerRadiusDp = 28.dp
-    const val PHYSICAL_WIDTH_METERS: Float = 0.48f
+    const val PHYSICAL_WIDTH_METERS: Float = 0.28f
     const val PANEL_ID: String = "merry_christmas_reticle_prompt"
 }
 
 /**
- * Authored Compose panel dimensions for the floating Cloud Crystal Santa blessing & PICO Space Pro
- * mystery gift reveal card.
+ * Authored Compose panel dimensions for the whisper-quiet Cloud Crystal showcase dock tucked
+ * low in front of the completed Christmas tree once `treeGrowthProgress >= 0.98f`.
  * Scaled on the ECS entity via `LocalPhysicalLengthConverter` to [PHYSICAL_WIDTH_METERS].
  */
-object GiftBlessingCardMetrics {
-    val PanelWidthDp = 420.dp
-    val PanelHeightDp = 148.dp
+object TreeShowcaseDockMetrics {
+    val PanelWidthDp = 396.dp
+    val PanelHeightDp = 56.dp
     val CornerRadiusDp = 28.dp
-    const val PHYSICAL_WIDTH_METERS: Float = 0.48f
-    const val PANEL_ID: String = "merry_christmas_gift_blessing_card"
+    const val PHYSICAL_WIDTH_METERS: Float = 0.42f
+    const val PANEL_ID: String = "merry_christmas_tree_showcase_dock"
 }
 
 /**
- * Compact diegetic Cloud Crystal hint pill floating neatly below mini Santa until the hat snaps on.
+ * Gentle closed-ceiling Cloud Crystal intro pill floating ahead of the user with a subtle swipe
+ * cue and an eye-focus-only `Open Sky` action.
  */
 @Composable
-fun HatPromptPanel() {
+fun IntroPromptPanel() {
     val state by ControlPanelStateHolder.uiState.collectAsState()
+    val callbacks = ControlPanelStateHolder.callbacks
     PicoTheme {
-        HatPromptView(visible = state.phase == RitualPhase.PUT_ON_SANTA_HAT && !state.santaHatSnapped)
+        IntroPromptView(
+            visible = state.introPromptVisible && !state.hudHidden,
+            callbacks = callbacks
+        )
     }
 }
 
 @Composable
-fun HatPromptView(
+fun IntroPromptView(
+    callbacks: RitualControlCallbacks?,
     visible: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     if (!visible) {
-        Box(modifier = modifier.fillMaxSize())
+        Box(modifier = modifier.fillMaxSize().background(Color.Transparent))
         return
     }
     CloudCrystalGlassSurface(
-        shape = RoundedCornerShape(HatPromptMetrics.CornerRadiusDp),
+        shape = RoundedCornerShape(IntroPromptMetrics.CornerRadiusDp),
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
         useHostMaterial = true
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+            modifier = Modifier.padding(start = 18.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            SparkleGlyph(tint = CloudCrystalTokens.PicoBlue, size = 15.dp)
+            SlideArrowsGlyph(tint = CloudCrystalTokens.InkSecondary, size = 14.dp)
             Text(
-                text = "Put the hat on Santa · 给圣诞老人戴上帽子",
-                color = CloudCrystalTokens.InkPrimary,
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.SemiBold,
+                text = "Slide ceiling left → right",
+                color = CloudCrystalTokens.InkSecondary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1
+            )
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(22.dp)
+                    .background(CloudCrystalTokens.InkHairline)
+            )
+            CloudCrystalActionButton(
+                label = "Open Sky",
+                active = true,
+                fontSize = 13.5.sp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                icon = { tint -> SparkleGlyph(tint = tint, size = 13.dp) },
+                onClick = { callbacks?.onOpenSky() }
             )
         }
     }
 }
 
 /**
- * Compact floating Cloud Crystal prompt anchored cleanly above the floor Tree Placement Reticle.
- * Users can tap anywhere on the glowing floor reticle OR tap the eye-focus-only `Plant Here` button.
+ * Compact floating Cloud Crystal prompt anchored cleanly near the floor Tree Placement Reticle.
+ * Users can tap anywhere on the glowing floor reticle OR tap the eye-focus-only `Plant Tree` button.
  */
 @Composable
 fun ReticlePromptPanel() {
@@ -114,7 +135,9 @@ fun ReticlePromptPanel() {
     val callbacks = ControlPanelStateHolder.callbacks
     PicoTheme {
         ReticlePromptView(
-            visible = state.phase == RitualPhase.CHOOSE_TREE_LOCATION,
+            visible = !state.skyOnlyMode &&
+                state.phase == RitualPhase.CHOOSE_TREE_LOCATION &&
+                !state.hudHidden,
             callbacks = callbacks
         )
     }
@@ -127,7 +150,7 @@ fun ReticlePromptView(
     modifier: Modifier = Modifier
 ) {
     if (!visible) {
-        Box(modifier = modifier.fillMaxSize())
+        Box(modifier = modifier.fillMaxSize().background(Color.Transparent))
         return
     }
     CloudCrystalGlassSurface(
@@ -136,183 +159,72 @@ fun ReticlePromptView(
         contentAlignment = Alignment.Center,
         useHostMaterial = true
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 18.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = "Tap to plant a Christmas tree · 点击地面种下圣诞树",
-                color = CloudCrystalTokens.InkPrimary,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center,
-                maxLines = 1
-            )
-            Box(modifier = Modifier.padding(top = 6.dp)) {
-                CloudCrystalActionButton(
-                    label = "Plant Here",
-                    active = true,
-                    fontSize = 14.sp,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 7.dp),
-                    icon = { tint -> TreeGlyph(tint = tint, size = 14.dp) },
-                    onClick = { callbacks?.onConfirmTreePlacement() }
-                )
-            }
-        }
+        CloudCrystalActionButton(
+            label = "Plant Tree",
+            active = true,
+            fontSize = 14.5.sp,
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            icon = { tint -> TreeGlyph(tint = tint, size = 15.dp) },
+            onClick = { callbacks?.onConfirmTreePlacement() }
+        )
     }
 }
 
 /**
- * Floating PICO OS 6.3 Cloud Crystal card displaying:
- * - Santa's warm bilingual blessing during [RitualPhase.SANTA_HOVER_TREE_GROW]
- * - The interactive `Open Mystery Gift` prompt during [RitualPhase.MYSTERY_GIFT_READY]
- * - The `PICO Space Pro · Merry Christmas!` reveal caption during [RitualPhase.GIFT_OPENED_PICO]
+ * Whisper-quiet single translucent Cloud Crystal dock tucked low in front of the completed tree
+ * with 3 crisp eye-focus-only actions: `Next Sky`, `Snow Flurry`, and `Replay`.
  */
 @Composable
-fun GiftBlessingCardPanel() {
+fun TreeShowcaseDockPanel() {
     val state by ControlPanelStateHolder.uiState.collectAsState()
     val callbacks = ControlPanelStateHolder.callbacks
     PicoTheme {
-        GiftBlessingCardView(state = state, callbacks = callbacks)
+        TreeShowcaseDockView(state = state, callbacks = callbacks)
     }
 }
 
 @Composable
-fun GiftBlessingCardView(
+fun TreeShowcaseDockView(
     state: RitualUiState,
     callbacks: RitualControlCallbacks?,
     modifier: Modifier = Modifier
 ) {
-    if (state.phase != RitualPhase.SANTA_HOVER_TREE_GROW &&
-        state.phase != RitualPhase.MYSTERY_GIFT_READY &&
-        state.phase != RitualPhase.GIFT_OPENED_PICO
-    ) {
-        Box(modifier = modifier.fillMaxSize())
+    if (state.skyOnlyMode || !state.treeShowcaseReady || state.hudHidden) {
+        Box(modifier = modifier.fillMaxSize().background(Color.Transparent))
         return
     }
-
     CloudCrystalGlassSurface(
-        shape = CloudCrystalTokens.DrawerCornerShape,
+        shape = RoundedCornerShape(TreeShowcaseDockMetrics.CornerRadiusDp),
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
         useHostMaterial = true
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 22.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            when (state.phase) {
-                RitualPhase.SANTA_HOVER_TREE_GROW -> {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        SparkleGlyph(tint = CloudCrystalTokens.PicoBlue, size = 18.dp)
-                        Text(
-                            text = "Ho Ho Ho! Merry Christmas!",
-                            color = CloudCrystalTokens.InkPrimary,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
-                        )
-                    }
-                    Box(modifier = Modifier.padding(top = 8.dp)) {
-                        Text(
-                            text = "圣诞快乐！愿星光与温暖常伴你和家人左右。",
-                            color = CloudCrystalTokens.InkSecondary,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            textAlign = TextAlign.Center,
-                            maxLines = 2
-                        )
-                    }
-                }
-
-                RitualPhase.MYSTERY_GIFT_READY -> {
-                    Text(
-                        text = "Ho Ho Ho! Merry Christmas!",
-                        color = CloudCrystalTokens.InkPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
-                    )
-                    Text(
-                        text = "圣诞快乐！愿星光与温暖常伴你和家人左右。",
-                        color = CloudCrystalTokens.InkSecondary,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        modifier = Modifier.padding(top = 3.dp, bottom = 10.dp)
-                    )
-                    CloudCrystalDivider(modifier = Modifier.fillMaxWidth())
-                    Box(modifier = Modifier.padding(top = 8.dp)) {
-                        CloudCrystalActionButton(
-                            label = "Open Mystery Gift",
-                            active = true,
-                            fontSize = 14.5.sp,
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                            icon = { tint -> GiftGlyph(tint = tint, size = 15.dp) },
-                            onClick = { callbacks?.onOpenMysteryGift() }
-                        )
-                    }
-                }
-
-                RitualPhase.GIFT_OPENED_PICO -> {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        SparkleGlyph(tint = CloudCrystalTokens.PicoBlue, size = 17.dp)
-                        Text(
-                            text = "PICO Space Pro · Merry Christmas!",
-                            color = CloudCrystalTokens.InkPrimary,
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
-                        )
-                    }
-                    Text(
-                        text = "Tap the headset to spin · 圣诞快乐！",
-                        color = CloudCrystalTokens.InkSecondary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        modifier = Modifier.padding(top = 3.dp, bottom = 10.dp)
-                    )
-                    CloudCrystalDivider(modifier = Modifier.fillMaxWidth())
-                    Row(
-                        modifier = Modifier.padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        CloudCrystalActionButton(
-                            label = "Move Tree",
-                            muted = true,
-                            fontSize = 12.sp,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            icon = { tint -> TargetReticleGlyph(tint = tint, size = 12.dp) },
-                            onClick = { callbacks?.onMoveTree() }
-                        )
-                        CloudCrystalActionButton(
-                            label = "Replay Story",
-                            active = true,
-                            fontSize = 12.sp,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            icon = { tint -> RefreshGlyph(tint = tint, size = 12.dp) },
-                            onClick = { callbacks?.onReplayRitual() }
-                        )
-                    }
-                }
-
-                else -> Unit
-            }
+            CloudCrystalActionButton(
+                label = "Next Sky",
+                fontSize = 13.sp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                icon = { tint -> SparkleGlyph(tint = tint, size = 13.dp) },
+                onClick = { callbacks?.onCycleSkyTheme() }
+            )
+            CloudCrystalActionButton(
+                label = "Snow Flurry",
+                fontSize = 13.sp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                icon = { tint -> SnowflakeGlyph(tint = tint, size = 13.dp) },
+                onClick = { callbacks?.onTriggerSnowFlurry() }
+            )
+            CloudCrystalActionButton(
+                label = "Replay",
+                fontSize = 13.sp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                icon = { tint -> RefreshGlyph(tint = tint, size = 13.dp) },
+                onClick = { callbacks?.onReplayRitual() }
+            )
         }
     }
 }

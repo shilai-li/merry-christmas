@@ -3,18 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Merry Christmas MR — Act 1: Ceiling Swipe &amp; Winter Sky Design</title>
+  <title>Merry Christmas MR — Smooth Flow &amp; Cozy Snowfall Design Workbench</title>
   <style>
     :root {
-      --glass-bg: rgba(12, 16, 28, 0.62);
-      --glass-border: rgba(255, 255, 255, 0.14);
-      --glass-highlight: rgba(255, 240, 210, 0.16);
-      --text-primary: rgba(248, 250, 255, 0.95);
-      --text-secondary: rgba(205, 218, 238, 0.74);
-      --accent-gold: #f5d38c;
-      --accent-aurora: #63f0c8;
-      --accent-rose: #f38eb5;
-      --radius-lg: 20px;
+      /* PICO OS 6.3 Cloud Crystal translucent frosted glass palette */
+      --cc-glass: rgba(244, 248, 253, 0.76);
+      --cc-glass-strong: rgba(252, 253, 255, 0.90);
+      --cc-glass-tint: rgba(255, 255, 255, 0.44);
+      --cc-capsule-hover: rgba(255, 255, 255, 0.92);
+      --cc-border: rgba(255, 255, 255, 0.74);
+      --cc-divider: rgba(28, 30, 33, 0.09);
+      --cc-ink: #1C1E21;
+      --cc-ink-secondary: rgba(28, 30, 33, 0.70);
+      --cc-ink-muted: rgba(28, 30, 33, 0.50);
+      --cc-blue: #2563EB;
+      --cc-blue-bright: #3377FF;
+      --cc-blue-soft: rgba(37, 99, 235, 0.12);
+      --cc-teal: #0F9D8A;
+      --cc-teal-soft: rgba(15, 157, 138, 0.13);
+      --cc-amber: #C97A09;
+      --cc-amber-soft: rgba(217, 119, 6, 0.14);
+      --cc-rose: #D93848;
+      --cc-rose-soft: rgba(217, 56, 72, 0.14);
+      --cc-shadow: 0 14px 36px rgba(10, 18, 34, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+      --cc-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      --radius-xl: 24px;
+      --radius-lg: 18px;
       --radius-md: 12px;
       --radius-pill: 999px;
       --font-sans: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
@@ -34,9 +48,10 @@
       height: 100%;
       overflow: hidden;
       background: #070a12;
-      color: var(--text-primary);
+      color: var(--cc-ink);
       font-family: var(--font-sans);
       touch-action: none;
+      -webkit-font-smoothing: antialiased;
     }
 
     #stage {
@@ -65,25 +80,33 @@
       inset: 0;
       pointer-events: none;
       background: radial-gradient(
-        ellipse 82% 80% at 50% 50%,
-        rgba(0, 0, 0, 0) 58%,
-        rgba(3, 6, 14, 0.42) 100%
+        ellipse 84% 82% at 50% 50%,
+        rgba(0, 0, 0, 0) 60%,
+        rgba(3, 6, 14, 0.36) 100%
       );
     }
 
-    /* Top Header Pill */
+    /* Shared Cloud Crystal glass surface */
+    .cc-surface {
+      background: var(--cc-glass);
+      border: 1px solid var(--cc-border);
+      backdrop-filter: blur(26px) saturate(180%);
+      -webkit-backdrop-filter: blur(26px) saturate(180%);
+      box-shadow: var(--cc-shadow);
+    }
+
+    /* Top Header Bar */
     .top-bar {
       position: absolute;
-      top: 18px;
-      left: 20px;
-      right: 20px;
+      top: 14px;
+      left: 16px;
+      right: 16px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       pointer-events: none;
       z-index: 20;
-      transition: opacity 0.35s ease, transform 0.35s ease;
     }
 
     .top-bar > * {
@@ -93,109 +116,84 @@
     .brand-pill {
       display: flex;
       align-items: center;
-      gap: 12px;
-      padding: 10px 16px;
-      background: var(--glass-bg);
-      border: 1px solid var(--glass-border);
-      backdrop-filter: blur(18px) saturate(150%);
-      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      gap: 11px;
+      padding: 8px 15px 8px 12px;
       border-radius: var(--radius-pill);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.32);
     }
 
     .brand-dot {
       width: 10px;
       height: 10px;
       border-radius: 50%;
-      background: radial-gradient(circle at 30% 30%, #fff6d9, var(--accent-aurora));
-      box-shadow: 0 0 12px var(--accent-aurora);
-      animation: pulseDot 2.8s ease-in-out infinite;
+      background: radial-gradient(circle at 30% 30%, #93c5fd, var(--cc-blue));
+      box-shadow: 0 0 10px rgba(37, 99, 235, 0.55);
+      animation: pulseDot 3s ease-in-out infinite;
+      flex-shrink: 0;
     }
 
     @keyframes pulseDot {
       0%, 100% { transform: scale(1); opacity: 0.9; }
-      50% { transform: scale(1.25); opacity: 1; }
+      50% { transform: scale(1.22); opacity: 1; }
     }
 
     .brand-text {
       display: flex;
       flex-direction: column;
-      line-height: 1.15;
+      line-height: 1.18;
     }
 
     .brand-title {
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      color: var(--text-primary);
+      font-size: 12.5px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+      color: var(--cc-ink);
     }
 
     .brand-sub {
-      font-size: 11px;
-      color: var(--text-secondary);
-      letter-spacing: 0.01em;
+      font-size: 10.5px;
+      color: var(--cc-ink-secondary);
+      letter-spacing: 0.005em;
     }
 
     .top-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 4px;
+      padding: 4px 6px;
+      border-radius: var(--radius-pill);
     }
 
-    .pill-btn {
-      appearance: none;
-      border: 1px solid var(--glass-border);
-      background: var(--glass-bg);
-      color: var(--text-primary);
-      backdrop-filter: blur(18px) saturate(150%);
-      -webkit-backdrop-filter: blur(18px) saturate(150%);
-      border-radius: var(--radius-pill);
-      padding: 9px 14px;
-      font-size: 12px;
-      font-weight: 500;
-      font-family: inherit;
-      cursor: pointer;
+    .status-chip {
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.26);
-    }
-
-    .pill-btn:hover {
-      background: rgba(24, 32, 54, 0.78);
-      border-color: rgba(255, 255, 255, 0.26);
-    }
-
-    .pill-btn:active {
-      transform: scale(0.97);
-    }
-
-    .pill-btn.active {
-      border-color: rgba(99, 240, 200, 0.52);
-      background: rgba(22, 54, 58, 0.68);
-      color: #dffef5;
-    }
-
-    .status-badge {
-      padding: 8px 13px;
-      border-radius: var(--radius-pill);
-      background: var(--glass-bg);
-      border: 1px solid var(--glass-border);
-      backdrop-filter: blur(18px);
+      padding: 5px 10px;
       font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--accent-gold);
-      display: flex;
-      align-items: center;
-      gap: 8px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--cc-ink);
+      border-right: 1px solid var(--cc-divider);
+      white-space: nowrap;
+    }
+
+    .status-chip .muted {
+      color: var(--cc-ink-muted);
+      font-weight: 500;
+    }
+
+    .status-chip .good {
+      color: var(--cc-teal);
+    }
+
+    .status-chip .warn {
+      color: var(--cc-rose);
     }
 
     .status-bar-mini {
-      width: 54px;
+      width: 44px;
       height: 5px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.14);
+      background: rgba(28, 30, 33, 0.12);
       overflow: hidden;
     }
 
@@ -203,37 +201,78 @@
       height: 100%;
       width: 0%;
       border-radius: 999px;
-      background: linear-gradient(90deg, var(--accent-gold), var(--accent-aurora));
+      background: linear-gradient(90deg, var(--cc-blue-bright), var(--cc-teal));
       transition: width 0.08s linear;
     }
 
-    /* Right Design Panel (Compact PICO Planar-style HUD) */
+    /* Eye-focus-only clean glass button (capsule appears on hover) */
+    .cc-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--cc-ink);
+      border-radius: var(--radius-pill);
+      padding: 6px 11px;
+      font-size: 11.5px;
+      font-weight: 550;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease, transform 0.12s ease;
+      white-space: nowrap;
+    }
+
+    .cc-btn:hover {
+      background: var(--cc-capsule-hover);
+      box-shadow: var(--cc-shadow-sm);
+    }
+
+    .cc-btn:active {
+      transform: scale(0.97);
+    }
+
+    .cc-btn.active {
+      color: var(--cc-blue);
+      font-weight: 650;
+    }
+
+    .cc-btn.primary {
+      background: var(--cc-blue);
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.34);
+    }
+
+    .cc-btn.primary:hover {
+      background: #1d4ed8;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.44);
+    }
+
+    /* Right Design Panel (PICO OS 6.3 Cloud Crystal Planar Workbench) */
     .design-panel {
       position: absolute;
-      top: 68px;
-      right: 18px;
-      width: 292px;
-      max-height: calc(100vh - 134px);
+      top: 64px;
+      right: 16px;
+      width: 322px;
+      max-height: calc(100vh - 216px);
       overflow-y: auto;
-      background: var(--glass-bg);
-      border: 1px solid var(--glass-border);
-      backdrop-filter: blur(22px) saturate(160%);
-      -webkit-backdrop-filter: blur(22px) saturate(160%);
-      border-radius: var(--radius-lg);
-      padding: 13px 14px;
+      border-radius: var(--radius-xl);
+      padding: 12px 13px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.42);
+      gap: 9px;
       z-index: 20;
-      transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .design-panel::-webkit-scrollbar {
       width: 4px;
     }
     .design-panel::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.16);
+      background: rgba(28, 30, 33, 0.18);
       border-radius: 4px;
     }
 
@@ -249,157 +288,214 @@
       pointer-events: none;
     }
 
-    .section-label {
-      font-size: 10px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
-      color: var(--text-secondary);
-      margin-bottom: 6px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
     .section-block {
-      padding-bottom: 9px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--cc-divider);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
     .section-block:last-child {
       padding-bottom: 0;
       border-bottom: none;
     }
 
-    .action-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      margin-bottom: 10px;
-    }
-
-    .mini-btn {
-      appearance: none;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      background: rgba(255, 255, 255, 0.06);
-      color: var(--text-primary);
-      border-radius: 10px;
-      padding: 8px 6px;
-      font-size: 11.5px;
-      font-weight: 500;
-      font-family: inherit;
-      cursor: pointer;
-      transition: all 0.18s ease;
-    }
-
-    .mini-btn:hover {
-      background: rgba(255, 255, 255, 0.14);
-      border-color: rgba(255, 255, 255, 0.25);
-    }
-
-    .mini-btn.primary {
-      background: linear-gradient(135deg, rgba(245, 211, 140, 0.24), rgba(99, 240, 200, 0.22));
-      border-color: rgba(245, 211, 140, 0.45);
-      color: #fff9ec;
-    }
-
-    .mini-btn.active {
-      background: rgba(99, 240, 200, 0.2);
-      border-color: rgba(99, 240, 200, 0.55);
-      color: #dcfff5;
-    }
-
-    .theme-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 6px;
-    }
-
-    .theme-card {
-      appearance: none;
-      width: 100%;
-      text-align: left;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      background: rgba(255, 255, 255, 0.04);
-      border-radius: 11px;
-      padding: 8px 10px;
+    .section-label {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--cc-ink-muted);
       display: flex;
+      justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      cursor: pointer;
-      color: var(--text-primary);
+      gap: 6px;
+    }
+
+    .section-tag {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      text-transform: none;
+      color: var(--cc-blue);
+    }
+
+    .section-tag.good { color: var(--cc-teal); }
+    .section-tag.warn { color: var(--cc-rose); }
+
+    /* Segmented Pacing Mode Toggle */
+    .segment-track {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 14px;
+      background: rgba(28, 30, 33, 0.06);
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--cc-ink-secondary);
+      border-radius: 11px;
+      padding: 6px 6px;
+      font-size: 11px;
+      font-weight: 600;
       font-family: inherit;
-      transition: all 0.2s ease;
-    }
-
-    .theme-card:hover {
-      background: rgba(255, 255, 255, 0.1);
-    }
-
-    .theme-card.active {
-      border-color: rgba(99, 240, 200, 0.55);
-      background: rgba(99, 240, 200, 0.12);
-    }
-
-    .swatch {
-      width: 26px;
-      height: 26px;
-      border-radius: 8px;
-      flex-shrink: 0;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-    }
-
-    .swatch-nordic {
-      background: linear-gradient(135deg, #0b1838 0%, #2fd8a8 55%, #7c5cff 100%);
-    }
-    .swatch-christmas {
-      background: linear-gradient(135deg, #101633 0%, #37d49f 48%, #e45d8b 85%, #f8d483 100%);
-    }
-    .swatch-midnight {
-      background: linear-gradient(135deg, #060b1d 0%, #4d8dff 55%, #d6ecff 100%);
-    }
-
-    .theme-meta {
+      cursor: pointer;
+      line-height: 1.15;
+      transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      align-items: center;
+      gap: 1px;
     }
 
-    .theme-name {
-      font-size: 12px;
+    .seg-btn span.seg-sub {
+      font-size: 9.5px;
+      font-weight: 500;
+      color: var(--cc-ink-muted);
+    }
+
+    .seg-btn:hover:not(.active) {
+      background: rgba(255, 255, 255, 0.52);
+      color: var(--cc-ink);
+    }
+
+    .seg-btn.active {
+      background: var(--cc-capsule-hover);
+      color: var(--cc-blue);
+      box-shadow: var(--cc-shadow-sm);
+    }
+
+    .seg-btn.active.warn-mode {
+      color: var(--cc-rose);
+    }
+
+    .seg-btn.active span.seg-sub {
+      color: var(--cc-ink-secondary);
+    }
+
+    .pacing-note {
+      font-size: 10.5px;
+      line-height: 1.3;
+      color: var(--cc-ink-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .pacing-note strong {
+      color: var(--cc-ink);
       font-weight: 600;
     }
 
-    .theme-desc {
-      font-size: 10.5px;
-      color: var(--text-secondary);
+    /* Snow Density 4-Preset Row */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+    }
+
+    .preset-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.34);
+      color: var(--cc-ink-secondary);
+      border-radius: 11px;
+      padding: 5px 2px;
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .preset-btn:hover {
+      background: var(--cc-capsule-hover);
+      color: var(--cc-ink);
+      box-shadow: var(--cc-shadow-sm);
+    }
+
+    .preset-btn.active {
+      background: var(--cc-capsule-hover);
+      color: var(--cc-blue);
+      box-shadow: var(--cc-shadow-sm);
+    }
+
+    .preset-name {
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .preset-val {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cc-ink);
+    }
+
+    .preset-btn.active .preset-val {
+      color: var(--cc-blue);
+    }
+
+    .tier-legend {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 9.5px;
+      color: var(--cc-ink-muted);
+      padding-top: 1px;
+    }
+
+    .tier-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .tier-dot {
+      border-radius: 50%;
+      background: var(--cc-blue);
+      display: inline-block;
     }
 
     /* Sliders */
     .control-row {
       display: flex;
       flex-direction: column;
-      gap: 4px;
-      margin-bottom: 7px;
+      gap: 3px;
     }
-    .control-row:last-child {
-      margin-bottom: 0;
+
+    .control-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
     }
 
     .control-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 11.5px;
+      font-size: 10.5px;
     }
 
     .control-label {
-      color: var(--text-primary);
+      color: var(--cc-ink-secondary);
+      font-weight: 500;
     }
 
     .control-value {
       font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--accent-gold);
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--cc-ink);
     }
 
     input[type="range"] {
@@ -408,7 +504,7 @@
       width: 100%;
       height: 5px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.16);
+      background: rgba(28, 30, 33, 0.14);
       outline: none;
       cursor: pointer;
     }
@@ -416,12 +512,12 @@
     input[type="range"]::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 15px;
-      height: 15px;
+      width: 14px;
+      height: 14px;
       border-radius: 50%;
       background: #ffffff;
-      border: 2px solid var(--accent-aurora);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      border: 2px solid var(--cc-blue);
+      box-shadow: 0 1px 5px rgba(15, 23, 42, 0.28);
       transition: transform 0.12s ease;
     }
 
@@ -429,155 +525,465 @@
       transform: scale(1.16);
     }
 
-    .toggle-row {
+    /* Action & Sky Mood Grids */
+    .action-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+
+    .mini-btn {
+      appearance: none;
+      border: none;
+      background: rgba(255, 255, 255, 0.36);
+      color: var(--cc-ink);
+      border-radius: 10px;
+      padding: 6px 5px;
+      font-size: 11px;
+      font-weight: 550;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .mini-btn:hover {
+      background: var(--cc-capsule-hover);
+      box-shadow: var(--cc-shadow-sm);
+    }
+
+    .mini-btn.primary {
+      color: var(--cc-blue);
+      font-weight: 650;
+    }
+
+    .theme-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+
+    .theme-chip {
+      appearance: none;
+      border: none;
+      background: rgba(255, 255, 255, 0.32);
+      border-radius: 10px;
+      padding: 5px 6px;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      padding: 4px 0;
-      font-size: 12px;
+      gap: 6px;
       cursor: pointer;
+      color: var(--cc-ink-secondary);
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 600;
+      transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
     }
 
-    .switch {
-      position: relative;
-      width: 36px;
-      height: 20px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.18);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      transition: background 0.2s ease;
-      flex-shrink: 0;
+    .theme-chip:hover {
+      background: var(--cc-capsule-hover);
+      color: var(--cc-ink);
+      box-shadow: var(--cc-shadow-sm);
     }
 
-    .switch::after {
-      content: "";
-      position: absolute;
-      top: 2px;
-      left: 2px;
+    .theme-chip.active {
+      background: var(--cc-capsule-hover);
+      color: var(--cc-blue);
+      box-shadow: var(--cc-shadow-sm);
+    }
+
+    .swatch {
       width: 14px;
       height: 14px;
       border-radius: 50%;
-      background: #fff;
-      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
     }
 
-    .switch.on {
-      background: rgba(99, 240, 200, 0.45);
-      border-color: rgba(99, 240, 200, 0.7);
+    .swatch-nordic {
+      background: linear-gradient(135deg, #0b1838 0%, #2fd8a8 58%, #7c5cff 100%);
+    }
+    .swatch-christmas {
+      background: linear-gradient(135deg, #101633 0%, #37d49f 45%, #e45d8b 82%, #f8d483 100%);
+    }
+    .swatch-midnight {
+      background: linear-gradient(135deg, #060b1d 0%, #4d8dff 58%, #d6ecff 100%);
     }
 
-    .switch.on::after {
-      transform: translateX(16px);
+    /* Inline Toggle Chips */
+    .toggle-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
     }
 
-    .spec-box {
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 11px;
-      padding: 9px 11px;
-      font-family: var(--font-mono);
-      font-size: 10.5px;
-      line-height: 1.55;
-      color: var(--text-secondary);
-    }
-
-    .spec-box strong {
-      color: var(--accent-aurora);
-      font-weight: 500;
-    }
-
-    /* Bottom Interaction Dock */
-    .bottom-dock {
-      position: absolute;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%);
+    .toggle-chip {
       display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 14px;
-      background: var(--glass-bg);
-      border: 1px solid var(--glass-border);
-      backdrop-filter: blur(20px) saturate(150%);
-      -webkit-backdrop-filter: blur(20px) saturate(150%);
-      border-radius: var(--radius-pill);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
-      z-index: 20;
-      white-space: nowrap;
-      transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .dock-hint {
-      font-size: 12px;
-      color: var(--text-secondary);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding-right: 6px;
-      border-right: 1px solid rgba(255, 255, 255, 0.12);
-    }
-
-    .kbd {
-      display: inline-flex;
       align-items: center;
       justify-content: center;
-      padding: 2px 7px;
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      color: var(--text-primary);
+      gap: 4px;
+      padding: 5px 4px;
+      border-radius: 9px;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--cc-ink-muted);
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.24);
+      transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .toggle-chip:hover {
+      background: var(--cc-capsule-hover);
+      box-shadow: var(--cc-shadow-sm);
+    }
+
+    .toggle-chip.on {
+      color: var(--cc-blue);
+      background: rgba(255, 255, 255, 0.62);
+    }
+
+    .toggle-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(28, 30, 33, 0.24);
+    }
+
+    .toggle-chip.on .toggle-dot {
+      background: var(--cc-blue);
+    }
+
+    /* Collapsible Fine Room Tuning */
+    details.tune-details {
+      border-top: 1px solid var(--cc-divider);
+      padding-top: 5px;
+      margin-top: 1px;
+    }
+
+    details.tune-details summary {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--cc-ink-muted);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    details.tune-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.tune-details summary::after {
+      content: "▸";
+      font-size: 10px;
+      transition: transform 0.15s ease;
+    }
+
+    details.tune-details[open] summary::after {
+      transform: rotate(90deg);
+    }
+
+    .tune-body {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding-top: 6px;
+    }
+
+    /* 90 FPS Smoothness Plan Card */
+    .plan-card {
+      background: rgba(255, 255, 255, 0.46);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      border-radius: 14px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .plan-badge {
       font-family: var(--font-mono);
+      font-size: 8.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--cc-teal-soft);
+      color: var(--cc-teal);
+      letter-spacing: 0.04em;
+    }
+
+    .plan-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 10.2px;
+      line-height: 1.32;
+      color: var(--cc-ink-secondary);
+    }
+
+    .plan-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+
+    .plan-bullet {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      margin-top: 4px;
+      flex-shrink: 0;
+    }
+
+    .plan-list strong {
+      color: var(--cc-ink);
+      font-weight: 650;
+    }
+
+    .plan-list .delta {
+      color: var(--cc-teal);
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+    }
+
+    /* Bottom Interactive Gantt / Overlap Timeline Dock */
+    .bottom-dock {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(1140px, calc(100vw - 32px));
+      border-radius: var(--radius-xl);
+      padding: 9px 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      z-index: 20;
+      transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .dock-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .dock-transport {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .time-readout {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--cc-ink);
+      padding: 0 6px;
+      white-space: nowrap;
+    }
+
+    .beat-pill {
       font-size: 10.5px;
+      font-weight: 600;
+      color: var(--cc-blue);
+      background: var(--cc-blue-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      max-width: 260px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .beat-pill.dead {
+      color: var(--cc-rose);
+      background: var(--cc-rose-soft);
     }
 
     .cam-group {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 2px;
+      padding: 0 8px;
+      border-left: 1px solid var(--cc-divider);
+      border-right: 1px solid var(--cc-divider);
     }
 
-    .cam-btn {
-      appearance: none;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--text-secondary);
-      border-radius: var(--radius-pill);
-      padding: 6px 11px;
-      font-size: 11.5px;
-      font-weight: 500;
-      font-family: inherit;
+    .dock-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dock-hint {
+      font-size: 10.5px;
+      color: var(--cc-ink-muted);
+      white-space: nowrap;
+    }
+
+    /* Gantt Timeline Track */
+    .gantt-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .gantt-axis {
+      position: relative;
+      height: 12px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--cc-ink-muted);
+    }
+
+    .gantt-tick {
+      position: absolute;
+      top: 0;
+      transform: translateX(-50%);
+      white-space: nowrap;
+    }
+
+    .gantt-tick.first { transform: translateX(0); }
+    .gantt-tick.last { transform: translateX(-100%); }
+
+    .gantt-track {
+      position: relative;
+      height: 60px;
+      border-radius: 12px;
+      background: rgba(28, 30, 33, 0.055);
+      border: 1px solid rgba(28, 30, 33, 0.06);
       cursor: pointer;
-      transition: all 0.18s ease;
+      overflow: hidden;
     }
 
-    .cam-btn:hover {
-      color: var(--text-primary);
-      background: rgba(255, 255, 255, 0.08);
+    .gantt-gridline {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: rgba(28, 30, 33, 0.055);
+      pointer-events: none;
     }
 
-    .cam-btn.active {
-      color: #fff;
-      background: rgba(255, 255, 255, 0.14);
-      border-color: rgba(255, 255, 255, 0.22);
+    .gantt-overlap {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(37, 99, 235, 0.19),
+        rgba(37, 99, 235, 0.19) 4px,
+        rgba(15, 157, 138, 0.19) 4px,
+        rgba(15, 157, 138, 0.19) 8px
+      );
+      pointer-events: none;
     }
 
-    .gesture-cta {
-      appearance: none;
-      border: 1px solid rgba(245, 211, 140, 0.45);
-      background: linear-gradient(135deg, rgba(245, 211, 140, 0.22), rgba(99, 240, 200, 0.2));
-      color: #fff8e8;
-      border-radius: var(--radius-pill);
-      padding: 6px 14px;
-      font-size: 12px;
-      font-weight: 600;
-      font-family: inherit;
-      cursor: pointer;
-      transition: all 0.2s ease;
+    .gantt-gap {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(217, 56, 72, 0.14),
+        rgba(217, 56, 72, 0.14) 5px,
+        rgba(217, 56, 72, 0.04) 5px,
+        rgba(217, 56, 72, 0.04) 10px
+      );
+      border-left: 1px dashed rgba(217, 56, 72, 0.45);
+      border-right: 1px dashed rgba(217, 56, 72, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 8.5px;
+      font-weight: 700;
+      color: var(--cc-rose);
+      pointer-events: none;
+      overflow: hidden;
+      white-space: nowrap;
     }
 
-    .gesture-cta:hover {
-      border-color: rgba(99, 240, 200, 0.72);
-      box-shadow: 0 0 18px rgba(99, 240, 200, 0.28);
+    .gantt-bar {
+      position: absolute;
+      height: 19px;
+      border-radius: 7px;
+      padding: 0 7px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 9.5px;
+      font-weight: 650;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16);
+      pointer-events: none;
+      transition: opacity 0.12s ease, filter 0.12s ease;
+    }
+
+    .gantt-bar.compact {
+      padding: 0 3px;
+      justify-content: center;
+      font-size: 8.5px;
+    }
+
+    .gantt-bar.active {
+      filter: brightness(1.08);
+      box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.92), 0 3px 10px rgba(37, 99, 235, 0.34);
+    }
+
+    .gantt-snow-ribbon {
+      position: absolute;
+      bottom: 4px;
+      height: 5px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.12) 0%, rgba(14, 165, 233, 0.85) 36%, rgba(37, 99, 235, 0.78) 100%);
+      pointer-events: none;
+    }
+
+    .gantt-snow-label {
+      position: absolute;
+      bottom: 11px;
+      font-family: var(--font-mono);
+      font-size: 8px;
+      font-weight: 650;
+      color: #0369a1;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .gantt-playhead {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--cc-blue);
+      box-shadow: 0 0 8px rgba(37, 99, 235, 0.65);
+      pointer-events: none;
+      left: 0%;
+    }
+
+    .gantt-playhead::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid var(--cc-blue);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
     }
 
     #fallback-error {
@@ -593,15 +999,18 @@
       z-index: 100;
     }
 
+    @media (max-width: 1080px) {
+      .dock-hint { display: none; }
+      .beat-pill { max-width: 180px; }
+    }
+
     @media (max-width: 820px) {
       .design-panel {
-        width: 268px;
-        right: 12px;
-        top: 68px;
+        width: 280px;
+        right: 10px;
+        top: 62px;
       }
-      .dock-hint {
-        display: none;
-      }
+      .cam-group { display: none; }
     }
   </style>
 </head>
@@ -612,145 +1021,236 @@
     <div class="mr-vignette"></div>
 
     <div class="top-bar">
-      <div class="brand-pill">
+      <div class="brand-pill cc-surface">
         <div class="brand-dot"></div>
         <div class="brand-text">
-          <span class="brand-title">Merry Christmas MR · Act 1 Sky Design</span>
-          <span class="brand-sub">At Home → Swipe Ceiling Left → Right → Winter Aurora &amp; Constellations</span>
+          <span class="brand-title">Merry Christmas MR · Ceiling Sky, Snow &amp; Tree Workbench</span>
+          <span class="brand-sub">Clean Ceiling Swipe → 6K Aurora Sky &amp; Layered Snow → Hero Nordmann Fir Bloom</span>
         </div>
       </div>
 
-      <div class="top-actions">
-        <div class="status-badge" title="Ceiling skylight opening progress">
-          <span>SKY</span>
+      <div class="top-actions cc-surface">
+        <div class="status-chip" id="snow-badge" title="Active snowfall density &amp; PICO 90 FPS triangle budget">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
+            <line x1="12" y1="2" x2="12" y2="22"/><line x1="3.34" y1="7" x2="20.66" y2="17"/><line x1="20.66" y1="7" x2="3.34" y2="17"/>
+          </svg>
+          <span id="top-snow-count">180</span>
+          <span class="good" id="top-snow-tris">360 tris</span>
+        </div>
+        <div class="status-chip" title="Ceiling skylight opening progress">
+          <span class="muted">SKY</span>
           <div class="status-bar-mini"><div class="status-bar-fill" id="open-bar-fill"></div></div>
           <span id="open-pct">0%</span>
         </div>
-        <button class="pill-btn" id="btn-audio" title="Toggle spatial soundscape">
+        <button class="cc-btn" id="btn-audio" title="Toggle spatial soundscape">
           <span id="audio-icon">🔇</span><span>Audio</span>
         </button>
-        <button class="pill-btn" id="btn-hud" title="Hide/Show controls (H)">
+        <button class="cc-btn" id="btn-hud" title="Hide/Show controls (H)">
           <span>Hide UI</span>
         </button>
       </div>
     </div>
 
-    <aside class="design-panel" id="design-panel">
+    <aside class="design-panel cc-surface" id="design-panel">
+      <!-- 1. Pacing Mode -->
       <div class="section-block">
         <div class="section-label">
-          <span>1. Ceiling Swipe (Left → Right)</span>
-          <span id="panel-state-label" style="color: var(--accent-gold);">CLOSED</span>
+          <span>1. Ritual Pacing Mode</span>
+          <span class="section-tag good" id="pacing-tag">0.0 s pauses</span>
+        </div>
+        <div class="segment-track" role="tablist" aria-label="Pacing mode">
+          <button class="seg-btn active" id="mode-silky" data-mode="silky" role="tab" aria-selected="true">
+            <span>Silky Overlapping</span>
+            <span class="seg-sub">Shipped · 10.5 s</span>
+          </button>
+          <button class="seg-btn warn-mode" id="mode-current" data-mode="current" role="tab" aria-selected="false">
+            <span>Legacy (Hard Stops)</span>
+            <span class="seg-sub">Old · 12.6 s</span>
+          </button>
+        </div>
+        <div class="pacing-note" id="pacing-note">
+          <span><strong>smootherstep</strong> (6t⁵−15t⁴+10t³) + cross-fades</span>
+        </div>
+      </div>
+
+      <!-- 2. Lush 3-Tier Snowfall -->
+      <div class="section-block">
+        <div class="section-label">
+          <span>2. Snow Density (3-Tier)</span>
+          <span class="section-tag good" id="snow-tri-tag">360 tris · −97%</span>
+        </div>
+        <div class="preset-grid" id="snow-presets">
+          <button class="preset-btn" data-snow="36" title="Current app baseline: 36 × 372-tri GLB = 13,392 tris">
+            <span class="preset-name">Sparse</span>
+            <span class="preset-val">36</span>
+          </button>
+          <button class="preset-btn" data-snow="100" title="Gentle snowfall: 100 layered sprites">
+            <span class="preset-name">Gentle</span>
+            <span class="preset-val">100</span>
+          </button>
+          <button class="preset-btn active" data-snow="180" title="Recommended default: 180 × 2-tri billboards = 360 tris">
+            <span class="preset-name">Cozy ★</span>
+            <span class="preset-val">180</span>
+          </button>
+          <button class="preset-btn" data-snow="280" title="Wonderland snowfall: 280 layered sprites">
+            <span class="preset-name">Wonderland</span>
+            <span class="preset-val">280</span>
+          </button>
+        </div>
+        <div class="control-row">
+          <div class="control-header">
+            <span class="control-label">Flake Count</span>
+            <span class="control-value" id="val-snow">180 flakes</span>
+          </div>
+          <input type="range" id="slider-snow" min="0" max="320" step="2" value="180" />
+        </div>
+        <div class="control-pair">
+          <div class="control-row">
+            <div class="control-header">
+              <span class="control-label">Fall Speed</span>
+              <span class="control-value" id="val-speed">1.00×</span>
+            </div>
+            <input type="range" id="slider-speed" min="0.5" max="1.6" step="0.05" value="1.0" />
+          </div>
+          <div class="control-row">
+            <div class="control-header">
+              <span class="control-label">Room Warmth</span>
+              <span class="control-value" id="val-lamp">1.00×</span>
+            </div>
+            <input type="range" id="slider-lamp" min="0.25" max="1.6" step="0.05" value="1.0" />
+          </div>
+        </div>
+        <div class="tier-legend">
+          <span class="tier-item"><i class="tier-dot" style="width:7px;height:7px;opacity:0.45;"></i>15% Near Bokeh</span>
+          <span class="tier-item"><i class="tier-dot" style="width:5px;height:5px;opacity:0.85;"></i>45% Mid Crystal</span>
+          <span class="tier-item"><i class="tier-dot" style="width:3px;height:3px;opacity:0.55;"></i>40% Far Veil</span>
+        </div>
+      </div>
+
+      <!-- 3. Ceiling & Sky Controls -->
+      <div class="section-block">
+        <div class="section-label">
+          <span>3. Ceiling &amp; Sky</span>
+          <span class="section-tag" id="panel-state-label">CLOSED</span>
         </div>
         <div class="action-grid">
           <button class="mini-btn" id="btn-close">Close</button>
-          <button class="mini-btn" id="btn-half">Peek 45%</button>
+          <button class="mini-btn" id="btn-half">Peek 55%</button>
           <button class="mini-btn primary" id="btn-open">Slide Open</button>
         </div>
         <div class="control-row">
           <div class="control-header">
-            <span class="control-label">Manual Slide Progress</span>
+            <span class="control-label">Manual Slide (L → R)</span>
             <span class="control-value" id="val-open">0%</span>
           </div>
           <input type="range" id="slider-open" min="0" max="1" step="0.002" value="0" />
         </div>
-      </div>
-
-      <div class="section-block">
-        <div class="section-label"><span>2. Winter Sky Mood</span></div>
-        <div class="theme-grid" id="theme-grid">
-          <button class="theme-card active" data-theme="0">
-            <div class="swatch swatch-nordic"></div>
-            <div class="theme-meta">
-              <span class="theme-name">Nordic Emerald Aurora</span>
-              <span class="theme-desc">Emerald curtains, violet crown &amp; dense starfield</span>
-            </div>
+        <div class="theme-row" id="theme-grid">
+          <button class="theme-chip active" data-theme="0" title="Nordic Emerald Aurora">
+            <span class="swatch swatch-nordic"></span><span>Nordic</span>
           </button>
-          <button class="theme-card" data-theme="1">
-            <div class="swatch swatch-christmas"></div>
-            <div class="theme-meta">
-              <span class="theme-name">Christmas Starlight Veil</span>
-              <span class="theme-desc">Emerald-rose aurora ribbons &amp; warm gold stars</span>
-            </div>
+          <button class="theme-chip" data-theme="1" title="Christmas Starlight Veil">
+            <span class="swatch swatch-christmas"></span><span>Christmas</span>
           </button>
-          <button class="theme-card" data-theme="2">
-            <div class="swatch swatch-midnight"></div>
-            <div class="theme-meta">
-              <span class="theme-name">Silent Midnight Clear</span>
-              <span class="theme-desc">Deep sapphire zenith, silver moon &amp; crisp Milky Way</span>
-            </div>
+          <button class="theme-chip" data-theme="2" title="Silent Midnight Clear">
+            <span class="swatch swatch-midnight"></span><span>Midnight</span>
           </button>
         </div>
+        <div class="toggle-strip">
+          <div class="toggle-chip on" id="toggle-constellations" role="switch" aria-checked="true">
+            <span class="toggle-dot"></span><span>Stars</span>
+          </div>
+          <div class="toggle-chip on" id="toggle-snow" role="switch" aria-checked="true">
+            <span class="toggle-dot"></span><span>Snow</span>
+          </div>
+          <div class="toggle-chip" id="toggle-shafts" role="switch" aria-checked="false" title="Legacy vertical middle light shafts (disabled in app)">
+            <span class="toggle-dot"></span><span>Shafts</span>
+          </div>
+        </div>
+        <details class="tune-details">
+          <summary>Room &amp; Aurora Tuning</summary>
+          <div class="tune-body">
+            <div class="control-row">
+              <div class="control-header">
+                <span class="control-label">Ceiling Height (MR)</span>
+                <span class="control-value" id="val-height">2.75 m</span>
+              </div>
+              <input type="range" id="slider-height" min="2.35" max="3.35" step="0.05" value="2.75" />
+            </div>
+            <div class="control-pair">
+              <div class="control-row">
+                <div class="control-header">
+                  <span class="control-label">Rim Depth</span>
+                  <span class="control-value" id="val-slab">0.20 m</span>
+                </div>
+                <input type="range" id="slider-slab" min="0.06" max="0.40" step="0.02" value="0.20" />
+              </div>
+              <div class="control-row">
+                <div class="control-header">
+                  <span class="control-label">Aurora Glow</span>
+                  <span class="control-value" id="val-aurora">1.15×</span>
+                </div>
+                <input type="range" id="slider-aurora" min="0.2" max="1.8" step="0.05" value="1.15" />
+              </div>
+            </div>
+          </div>
+        </details>
       </div>
 
+      <!-- 4. Concrete 90 FPS Smoothness Plan Badge -->
       <div class="section-block">
-        <div class="section-label"><span>3. Room &amp; Full-Ceiling Spec</span></div>
-        <div class="control-row">
-          <div class="control-header">
-            <span class="control-label">Ceiling Height (MR Fallback)</span>
-            <span class="control-value" id="val-height">2.75 m</span>
+        <div class="plan-card" id="spec-readout">
+          <div class="section-label">
+            <span>PICO Space Pro · 90 FPS Plan</span>
+            <span class="plan-badge">KOTLIN SPEC</span>
           </div>
-          <input type="range" id="slider-height" min="2.35" max="3.35" step="0.05" value="2.75" />
-        </div>
-        <div class="control-row">
-          <div class="control-header">
-            <span class="control-label">Ceiling Rim Thickness</span>
-            <span class="control-value" id="val-slab">0.20 m</span>
-          </div>
-          <input type="range" id="slider-slab" min="0.06" max="0.40" step="0.02" value="0.20" />
-        </div>
-        <div class="control-row">
-          <div class="control-header">
-            <span class="control-label">Aurora Glow</span>
-            <span class="control-value" id="val-aurora">1.15×</span>
-          </div>
-          <input type="range" id="slider-aurora" min="0.2" max="1.8" step="0.05" value="1.15" />
-        </div>
-        <div class="control-row">
-          <div class="control-header">
-            <span class="control-label">Home Warmth (Lamp)</span>
-            <span class="control-value" id="val-lamp">1.00×</span>
-          </div>
-          <input type="range" id="slider-lamp" min="0.25" max="1.6" step="0.05" value="1.0" />
-        </div>
-      </div>
-
-      <div class="section-block">
-        <div class="section-label"><span>4. Sky &amp; Atmosphere</span></div>
-        <label class="toggle-row" id="toggle-constellations">
-          <span>Constellations (6 Winter)</span>
-          <span class="switch on" id="sw-constellations"></span>
-        </label>
-        <label class="toggle-row" id="toggle-shafts">
-          <span>Starlight Shafts into Room</span>
-          <span class="switch on" id="sw-shafts"></span>
-        </label>
-        <label class="toggle-row" id="toggle-snow">
-          <span>First Snow Through Opening</span>
-          <span class="switch on" id="sw-snow"></span>
-        </label>
-      </div>
-
-      <div class="section-block">
-        <div class="section-label"><span>PICO Space Pro Metric Spec</span></div>
-        <div class="spec-box" id="spec-readout">
-          Ceiling: <strong>headY + 1.20 m</strong> (2.75 m) · Rim 0.20 m<br />
-          Swipe: <strong>Left → Right</strong> (5.44 m) · <strong>4-Boundary Frame</strong><br />
-          Sky: <strong>Sky-Only</strong> · <strong>6 Winter Constellations</strong>
+          <ul class="plan-list">
+            <li>
+              <span class="plan-bullet" style="background: var(--cc-blue);"></span>
+              <span><strong>6K Sky Dome:</strong> <span style="font-family:var(--font-mono);font-size:9.2px;">6144×6144</span> WebP + 3 additive 3D aurora curtains (<strong>5,520 tris</strong>) + 6 constellations.</span>
+            </li>
+            <li>
+              <span class="plan-bullet" style="background: #15803d;"></span>
+              <span><strong>Hero Nordmann Fir:</strong> 4 modular GLBs (<strong>74,294 tris</strong>, 9.38 MB, opaque needles) + dual PointLights &amp; 18 halos.</span>
+            </li>
+            <li>
+              <span class="plan-bullet" style="background: var(--cc-teal);"></span>
+              <span><strong>Snowfall:</strong> 36 × 372-tri GLBs (13,392) → <strong>180 × 2-tri billboards (360 tris)</strong> <span class="delta">−97% · 5×</span></span>
+            </li>
+            <li>
+              <span class="plan-bullet" style="background: #7c3aed;"></span>
+              <span><strong>Zero-hitch flow:</strong> Stage 0 sky in parallel; Stage 1 hero tree staggered after sky settles (<span style="font-family:var(--font-mono);font-size:9.2px;">0.0 s</span> pauses).</span>
+            </li>
+          </ul>
         </div>
       </div>
     </aside>
 
-    <div class="bottom-dock">
-      <div class="dock-hint">
-        <span class="kbd">Swipe L → R</span><span>Open ceiling sky</span>
-        <span class="kbd">Drag Room</span><span>Look around</span>
+    <!-- Bottom Interactive 3-Phase Sky & Tree Overlap Timeline Dock -->
+    <div class="bottom-dock cc-surface">
+      <div class="dock-top">
+        <div class="dock-transport">
+          <button class="cc-btn primary" id="btn-play-flow">▶ Play Smooth Flow</button>
+          <button class="cc-btn" id="btn-replay-flow" title="Restart choreography from 0.0 s">↺ Replay</button>
+          <span class="time-readout" id="timeline-time">0.0 / 10.5 s</span>
+          <span class="beat-pill" id="timeline-beat">Ready · Slide Ceiling Left → Right</span>
+        </div>
+        <div class="cam-group">
+          <button class="cc-btn cam-btn active" data-cam="home">At Home</button>
+          <button class="cc-btn cam-btn" data-cam="lookup">Look Up</button>
+          <button class="cc-btn cam-btn" data-cam="zenith">Under Sky</button>
+        </div>
+        <div class="dock-right">
+          <span class="dock-hint">Swipe ceiling L→R · Click reticle / tree</span>
+          <button class="cc-btn active" id="btn-toggle-sky">✦ Open Sky</button>
+        </div>
       </div>
-      <div class="cam-group">
-        <button class="cam-btn active" data-cam="home">At Home</button>
-        <button class="cam-btn" data-cam="lookup">Look Up</button>
-        <button class="cam-btn" data-cam="zenith">Under Sky</button>
+      <div class="gantt-wrap">
+        <div class="gantt-axis" id="gantt-axis"></div>
+        <div class="gantt-track" id="gantt-track" title="Click or drag to scrub the 3-phase sky &amp; tree ritual timeline">
+          <div class="gantt-playhead" id="gantt-playhead"></div>
+        </div>
       </div>
-      <button class="gesture-cta" id="btn-toggle-sky">✦ Swipe Open Sky</button>
     </div>
 
     <div id="fallback-error">
@@ -768,6 +1268,10 @@
     // =========================================================================
     // 1. STATE & METRIC CONFIGURATION (matching PICO Spatial SDK real-world m)
     // =========================================================================
+    const LEGACY_GLB_TRIS_PER_FLAKE = 372;
+    const LEGACY_GLB_COUNT = 36;
+    const LEGACY_GLB_TOTAL_TRIS = LEGACY_GLB_COUNT * LEGACY_GLB_TRIS_PER_FLAKE; // 13,392
+
     const state = {
       open: 0.0,            // Current animated full-ceiling open [0..1]
       targetOpen: 0.0,      // Spring target [0..1]
@@ -781,11 +1285,33 @@
       auroraStrength: 1.15,
       lampStrength: 1.0,
       showConstellations: true,
-      showShafts: true,
+      showShafts: false,    // Disabled by default (user removed legacy middle vertical light shaft)
       showSnow: true,
+      // 3-tier layered snowfall (billboard sprites: 2 tris/flake)
+      snowCount: 180,       // New cozy default (180 x 2 = 360 tris, -97% vs 13,392 old GLB)
+      silkySnowCount: 180,  // Remembered when toggling to/from Current (Hard Stops)
+      snowSpeed: 1.0,       // 0.5x Ultra Slow -> 1.0x Dreamy Default -> 1.6x Gentle
+      snowSwell: 0.0,       // Smooth 0..1 reveal envelope starting at open = 12%
+      // 3-phase overlapping Sky & Tree choreography
+      pacingMode: "silky",  // "silky" | "current"
+      ritualTime: 0.0,
+      ritualPlaying: false,
+      ritualManualControl: false,
+      userCameraOverride: false,
+      scrubbingTimeline: false,
+      // Interactive hit regions & tree shimmer / snow flurry feedback
+      introChipRect: null,
+      reticleScreen: null,
+      treeScreenBounds: null,
+      treeTheme: 0,         // 0: Warm Gold, 1: Nordic Aurora, 2: Candy Rose
+      treeShimmer: 0.0,
+      flurryBoost: 0.0,
+      treeBurstFired: false,
+      starBurstFired: false,
       hudHidden: false,
       audioEnabled: false,
       hoveringSkylight: false,
+      hoveringInteractive: false,
       draggingMode: null,   // 'swipe' | 'look' | null
       swipePulse: 0.0,      // visual feedback pulse when breaking seal / swiping
       // Camera (Headset pose inside living room)
@@ -796,7 +1322,7 @@
       pitch: 0.24,
       targetPitch: 0.24,
       fovY: 72 * Math.PI / 180,
-      time: 0.0
+      time: 4.2             // Start in a rich sweeping aurora phase
     };
 
     const CAM_PRESETS = {
@@ -805,12 +1331,65 @@
       zenith: { pos: [0.0, 1.46, 0.40], yaw: 0.0,  pitch: 1.15 }
     };
 
-    // Optional URL query params for previewing states (?open=1&theme=0&cam=home)
+    // Math easing helpers
+    function clamp01(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+    function smoothstep(t) {
+      const x = clamp01(t);
+      return x * x * (3 - 2 * x);
+    }
+    function smoothstepRange(e0, e1, x) {
+      return smoothstep((x - e0) / (e1 - e0));
+    }
+    function smootherstep(t) {
+      const x = clamp01(t);
+      return x * x * x * (x * (x * 6 - 15) + 10);
+    }
+    function rangeProgress(t, start, end) {
+      return clamp01((t - start) / Math.max(end - start, 1e-5));
+    }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function springOut(t) {
+      const x = clamp01(t);
+      if (x <= 0 || x >= 1) return x;
+      return 1 - Math.pow(2, -9 * x) * Math.cos(x * Math.PI * 2.1);
+    }
+
+    // Optional URL query params (?open=1&snow=180&speed=1&mode=silky&t=0&theme=0&cam=home&shafts=0)
     const qs = new URLSearchParams(window.location.search);
+    if (qs.has("mode")) {
+      const m = qs.get("mode");
+      if (m === "current" || m === "silky") {
+        state.pacingMode = m;
+        if (m === "current" && !qs.has("snow")) state.snowCount = 36;
+      }
+    }
+    if (qs.has("snow")) {
+      const sv = Math.round(Math.max(0, Math.min(320, parseFloat(qs.get("snow")) || 0)));
+      state.snowCount = sv;
+      state.silkySnowCount = sv;
+    }
+    if (qs.has("speed")) {
+      state.snowSpeed = Math.max(0.5, Math.min(1.6, parseFloat(qs.get("speed")) || 1.0));
+    }
+    if (qs.has("shafts")) {
+      state.showShafts = qs.get("shafts") === "1" || qs.get("shafts") === "true";
+    }
     if (qs.has("open")) {
-      const v = Math.max(0, Math.min(1, parseFloat(qs.get("open")) || 0));
+      const v = clamp01(parseFloat(qs.get("open")) || 0);
       state.open = v;
       state.targetOpen = v;
+      if (v > 0.005) {
+        state.ritualManualControl = true;
+        // Place playhead cleanly inside the ceiling glide window matching v
+        state.ritualTime = 3.6 * v;
+      } else {
+        state.ritualTime = 0.0;
+      }
+    }
+    if (qs.has("t")) {
+      const tv = Math.max(0, Math.min(12.6, parseFloat(qs.get("t")) || 0));
+      state.ritualTime = tv;
+      state.ritualManualControl = false;
     }
     if (qs.has("theme")) {
       const t = parseInt(qs.get("theme"), 10);
@@ -822,6 +1401,11 @@
       state.targetCamPos = [...p.pos];
       state.yaw = state.targetYaw = p.yaw;
       state.pitch = state.targetPitch = p.pitch;
+      state.userCameraOverride = true;
+    }
+    if (qs.get("play") === "1") {
+      state.ritualPlaying = true;
+      state.ritualManualControl = false;
     }
 
     // =========================================================================
@@ -2296,16 +2880,255 @@
       ctx2d.restore();
     }
 
-    const MAX_SNOW = 140;
+    // =========================================================================
+    // 5B. 3-PHASE OVERLAPPING SKY, SNOW & HERO TREE CHOREOGRAPHY SCHEDULE
+    // =========================================================================
+    const TIMELINES = {
+      silky: {
+        duration: 10.5,
+        snowStart: 0.90, // corresponds to open = 12% on smootherstep(0.0..3.6)
+        beats: [
+          { id: "sky_glide", label: "1. Ceiling Sky Glide L→R", short: "1. Sky",     start: 0.0, end: 3.6,  lane: 0, color: "#2563eb" },
+          { id: "reticle",   label: "2. Floor Reticle",         short: "2. Reticle", start: 2.95, end: 5.0, lane: 1, color: "#0f9d8a" },
+          { id: "tree_grow", label: "3. Hero Nordmann Fir Bloom", short: "3. Tree",  start: 5.0, end: 10.5, lane: 0, color: "#15803d" }
+        ],
+        overlaps: [
+          { start: 2.95, end: 3.6 }
+        ],
+        gaps: []
+      },
+      current: {
+        duration: 12.6,
+        snowStart: 0.72,
+        beats: [
+          { id: "sky_glide", label: "1. Sky Open (Linear)",     short: "1. Sky",     start: 0.0, end: 3.6,  lane: 0, color: "#64748b" },
+          { id: "reticle",   label: "2. Reticle (Hard Pop)",    short: "2. Pop",     start: 5.1, end: 7.1,  lane: 1, color: "#64748b" },
+          { id: "tree_grow", label: "3. Tree Grow (Stepped)",   short: "3. Tree",    start: 7.1, end: 12.6, lane: 0, color: "#64748b" }
+        ],
+        overlaps: [],
+        gaps: [
+          { start: 3.6, end: 5.1, label: "1.5s dead wait" }
+        ]
+      }
+    };
+
+    function evaluateRitual(t, mode) {
+      if (mode === "silky") {
+        const skyOpen = smootherstep(rangeProgress(t, 0.0, 3.6));
+        const introPromptAlpha = 1 - smootherstep(rangeProgress(skyOpen, 0.0, 0.06));
+        // Overlaps final 18% of ceiling open (open >= 0.82 -> t >= 2.95); 0.0 s dead hold
+        const reticleIn = smootherstep(rangeProgress(t, 2.95, 3.75));
+        const reticleOut = 1 - smootherstep(rangeProgress(t, 4.85, 5.45));
+        const reticle = reticleIn * reticleOut;
+        // 5.5 s overlapping hero tree bloom (5.0 -> 10.5)
+        const tree = smootherstep(rangeProgress(t, 5.0, 10.5));
+        const showcaseDockAlpha = smootherstep(rangeProgress(tree, 0.94, 1.0));
+        return { skyOpen, introPromptAlpha, reticle, tree, showcaseDockAlpha, deadGap: null };
+      } else {
+        // Legacy linear ceiling slide + 1.5 s dead wait + abrupt pop-in reticle + stepped growth
+        const skyOpen = clamp01(rangeProgress(t, 0.0, 3.6));
+        const introPromptAlpha = skyOpen < 0.02 ? 1.0 : 0.0;
+        const reticle = (t >= 5.1 && t < 7.1) ? 1.0 : 0.0;
+        const rawTree = rangeProgress(t, 7.1, 12.6);
+        const tree = Math.min(1, Math.floor(rawTree * 8) / 8 + ((rawTree * 8) % 1) * 0.65 / 8);
+        const showcaseDockAlpha = rawTree >= 0.99 ? 1.0 : 0.0;
+        let deadGap = null;
+        for (const g of TIMELINES.current.gaps) {
+          if (t >= g.start && t < g.end) { deadGap = g; break; }
+        }
+        return { skyOpen, introPromptAlpha, reticle, tree, showcaseDockAlpha, deadGap };
+      }
+    }
+
+    // =========================================================================
+    // 5C. LUSH 3-TIER DEPTH-LAYERED 3D SNOWFALL (Pre-cached Billboard Sprites)
+    // =========================================================================
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return () => {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function makeOffscreen(size, drawFn) {
+      const c = document.createElement("canvas");
+      c.width = size;
+      c.height = size;
+      const g = c.getContext("2d");
+      drawFn(g, size);
+      return c;
+    }
+
+    // Tier 0: Near-camera dreamy soft optical bokeh flake (15%)
+    const spriteBokeh = makeOffscreen(96, (g, s) => {
+      const h = s * 0.5;
+      const grad = g.createRadialGradient(h, h, 0, h, h, h);
+      grad.addColorStop(0.00, "rgba(255, 255, 255, 0.72)");
+      grad.addColorStop(0.32, "rgba(242, 250, 255, 0.54)");
+      grad.addColorStop(0.60, "rgba(218, 240, 255, 0.30)");
+      grad.addColorStop(0.76, "rgba(205, 234, 255, 0.14)");
+      grad.addColorStop(1.00, "rgba(195, 230, 255, 0.00)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, s, s);
+    });
+
+    // Tier 1: Mid-room crisp shimmering 6-point crystal snowflake (45%)
+    const spriteCrystal = makeOffscreen(64, (g, s) => {
+      const h = s * 0.5;
+      const halo = g.createRadialGradient(h, h, 0, h, h, h);
+      halo.addColorStop(0.00, "rgba(255, 255, 255, 0.96)");
+      halo.addColorStop(0.24, "rgba(232, 247, 255, 0.56)");
+      halo.addColorStop(0.58, "rgba(196, 230, 255, 0.18)");
+      halo.addColorStop(1.00, "rgba(180, 224, 255, 0.00)");
+      g.fillStyle = halo;
+      g.fillRect(0, 0, s, s);
+
+      g.save();
+      g.translate(h, h);
+      g.strokeStyle = "rgba(255, 255, 255, 0.92)";
+      g.lineCap = "round";
+      for (let k = 0; k < 6; k++) {
+        g.save();
+        g.rotate((k * Math.PI) / 3);
+        g.lineWidth = 1.85;
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(0, -h * 0.68);
+        g.stroke();
+
+        // Delicate crystalline side branches
+        g.lineWidth = 1.25;
+        g.beginPath();
+        g.moveTo(0, -h * 0.38);
+        g.lineTo(-h * 0.18, -h * 0.54);
+        g.moveTo(0, -h * 0.38);
+        g.lineTo( h * 0.18, -h * 0.54);
+        g.stroke();
+        g.restore();
+      }
+      g.restore();
+
+      g.fillStyle = "rgba(255, 255, 255, 1.0)";
+      g.beginPath();
+      g.arc(h, h, 3.2, 0, Math.PI * 2);
+      g.fill();
+    });
+
+    // Tier 2: Far atmospheric snow veil speck (40%)
+    const spriteVeil = makeOffscreen(28, (g, s) => {
+      const h = s * 0.5;
+      const grad = g.createRadialGradient(h, h, 0, h, h, h);
+      grad.addColorStop(0.00, "rgba(255, 255, 255, 0.96)");
+      grad.addColorStop(0.35, "rgba(232, 245, 255, 0.58)");
+      grad.addColorStop(0.72, "rgba(202, 232, 255, 0.16)");
+      grad.addColorStop(1.00, "rgba(190, 226, 255, 0.00)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, s, s);
+    });
+
+    const MAX_SNOW = 360;
     const snowflakes = [];
+    const snowRng = mulberry32(20261225);
+
+    // Exact interleaved 15% near bokeh / 45% mid crystal / 40% far veil at ANY flake count
+    function assignSnowTier(i) {
+      const m = i % 20;
+      if (m === 2 || m === 9 || m === 16) return 0; // 3/20 = 15% near bokeh
+      if (m === 0 || m === 3 || m === 4 || m === 6 || m === 8 || m === 10 || m === 12 || m === 14 || m === 18) return 1; // 9/20 = 45% mid
+      return 2; // 8/20 = 40% far veil
+    }
+
+    function spawnSnowSlot(s, rng, openFrac, stratifyYFrac = -1) {
+      const halfW = state.skyW * 0.5;
+      const effOpen = Math.max(openFrac, 0.14);
+      const openRightX = -halfW + state.skyW * effOpen;
+      const pickVisibleX = (zVal, padL, padR) => {
+        const fovHalfX = Math.max(0.95, (2.30 - zVal) * 1.18);
+        const minX = Math.max(-halfW + padL, -fovHalfX);
+        const maxX = Math.min(openRightX - padR, fovHalfX);
+        if (maxX > minX + 0.14) return lerp(minX, maxX, rng());
+        return (-halfW + padL) + rng() * Math.max(0.18, (openRightX - padR) - (-halfW + padL));
+      };
+
+      if (s.tier === 0) {
+        // Near-camera soft bokeh (15% — larger dreamy radial glow)
+        s.z = lerp(-0.15, 1.72, rng());
+        s.x = pickVisibleX(s.z, 0.10, 0.06);
+        s.vy = -(0.12 + rng() * 0.08);       // 0.12-0.20 m/s
+        s.size = 24 + rng() * 24;            // dreamy bokeh diameter (px @ 1.2m)
+        s.baseAlpha = 0.40 + rng() * 0.26;
+      } else if (s.tier === 1) {
+        // Mid-room crisp shimmering 6-point crystal flakes (45%)
+        s.z = lerp(-2.35, 1.28, rng());
+        s.x = pickVisibleX(s.z, 0.08, 0.08);
+        s.vy = -(0.11 + rng() * 0.08);       // 0.11-0.19 m/s
+        s.size = 15 + rng() * 14;            // crisp crystal diameter
+        s.baseAlpha = 0.80 + rng() * 0.20;
+      } else {
+        // Far atmospheric snow veil specks (40%)
+        s.z = lerp(-2.68, 0.25, rng());
+        s.x = pickVisibleX(s.z, 0.06, 0.06);
+        s.vy = -(0.10 + rng() * 0.07);       // 0.10-0.17 m/s
+        s.size = 11 + rng() * 11;            // delicate distant speck
+        s.baseAlpha = 0.62 + rng() * 0.32;
+      }
+
+      if (stratifyYFrac >= 0) {
+        // Gently slope newly revealed leading edge slightly higher so snow feels like it is pouring in
+        const leadDist = openRightX - s.x;
+        const leadLift = (effOpen < 0.94) ? (1 - smoothstepRange(0.0, 0.95, leadDist)) * 0.85 : 0;
+        const yMin = 0.32 + leadLift;
+        const yMax = state.ceilingY - 0.04;
+        s.y = lerp(yMin, yMax, clamp01(stratifyYFrac));
+      } else {
+        s.y = state.ceilingY + 0.06 + rng() * 0.18;
+      }
+    }
+
     for (let i = 0; i < MAX_SNOW; i++) {
-      snowflakes.push({
-        x: 0, y: -1, z: 0,
-        vx: 0, vy: 0, vz: 0,
-        size: 1.5 + Math.random() * 2.8,
-        phase: Math.random() * Math.PI * 2,
-        alpha: 0
-      });
+      const tier = assignSnowTier(i);
+      const slot = {
+        idx: i,
+        tier,
+        x: 0, y: state.ceilingY + 0.1, z: 0,
+        vy: -0.14,
+        size: 14,
+        baseAlpha: 0.7,
+        phase: snowRng() * Math.PI * 2,
+        phase2: snowRng() * Math.PI * 2,
+        rot: snowRng() * Math.PI * 2,
+        rotSpeed: (snowRng() - 0.5) * (tier === 1 ? 0.58 : 0.18),
+        twinkleFreq: 1.4 + snowRng() * 2.2
+      };
+      // Pre-warm across full vertical room column with deterministic stratification
+      const stratY = ((i * 0.61803398875) % 1) * 0.92 + snowRng() * 0.08;
+      spawnSnowSlot(slot, snowRng, state.open > 0.08 ? state.open : 1.0, stratY);
+      snowflakes.push(slot);
+    }
+
+    function reseedSnowForOpen(openFrac) {
+      const r = mulberry32(20261225 + Math.round(openFrac * 100));
+      for (let i = 0; i < MAX_SNOW; i++) {
+        const stratY = ((i * 0.61803398875) % 1) * 0.92 + r() * 0.08;
+        spawnSnowSlot(snowflakes[i], r, openFrac, stratY);
+      }
+    }
+
+    // Sync initial ritual pose if ?t= was passed
+    if (qs.has("t")) {
+      const initR = evaluateRitual(state.ritualTime, state.pacingMode);
+      state.open = state.targetOpen = initR.skyOpen;
+      state.snowSwell = smootherstep(rangeProgress(state.open, 0.12, 0.82));
+      if (state.open > 0.12) reseedSnowForOpen(state.open);
+      if (!state.userCameraOverride && state.ritualTime > 5.0) {
+        const dip = smootherstep(rangeProgress(state.ritualTime, state.pacingMode === "silky" ? 5.2 : 8.2, state.pacingMode === "silky" ? 6.8 : 9.4));
+        state.pitch = state.targetPitch = lerp(CAM_PRESETS.home.pitch, 0.09, dip);
+      }
+    } else {
+      state.snowSwell = state.open > 0.12 ? smootherstep(rangeProgress(state.open, 0.12, 0.82)) : 0;
     }
 
     const sparks = [];
@@ -2325,12 +3148,415 @@
           vz: (Math.random() - 0.5) * 0.25,
           life: 1.0,
           decay: 0.9 + Math.random() * 0.9,
-          size: 1.5 + Math.random() * 2.5
+          size: 1.5 + Math.random() * 2.5,
+          color: "255, 238, 185"
         });
       }
     }
 
-    function updateAndDrawOverlay(dt, basis) {
+    function spawnWorldBurst(worldPos, count = 26, color = "255, 224, 130") {
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+        const elev = (Math.random() - 0.2) * Math.PI * 0.7;
+        const spd = 0.25 + Math.random() * 0.65;
+        sparks.push({
+          x: worldPos[0],
+          y: worldPos[1],
+          z: worldPos[2],
+          vx: Math.cos(a) * Math.cos(elev) * spd,
+          vy: Math.sin(elev) * spd + 0.18,
+          vz: Math.sin(a) * Math.cos(elev) * spd,
+          life: 1.0,
+          decay: 0.85 + Math.random() * 0.75,
+          size: 2.0 + Math.random() * 2.8,
+          color
+        });
+      }
+    }
+
+    // =========================================================================
+    // 5D. DIEGETIC 3D RITUAL CUES (NO WATCH MENU — Pure Spatial Choreography)
+    // =========================================================================
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+      const rr = Math.min(r, w * 0.5, h * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+
+    function drawCloudPromptChip(ctx, cx, cy, title, sub, alpha) {
+      if (alpha <= 0.02) return null;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = '650 11.5px "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif';
+      const w1 = ctx.measureText(title).width;
+      ctx.font = '500 9.8px "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif';
+      const w2 = sub ? ctx.measureText(sub).width : 0;
+      const pw = Math.max(w1, w2) + 28;
+      const ph = sub ? 40 : 28;
+      const x = cx - pw * 0.5;
+      const y = cy - ph * 0.5;
+
+      ctx.shadowColor = "rgba(8, 15, 30, 0.28)";
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 6;
+      ctx.fillStyle = "rgba(246, 250, 255, 0.88)";
+      drawRoundedRect(ctx, x, y, pw, ph, ph * 0.5);
+      ctx.fill();
+
+      ctx.shadowColor = "transparent";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.94)";
+      ctx.lineWidth = 1.0;
+      ctx.stroke();
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#1C1E21";
+      ctx.font = '650 11.5px "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.fillText(title, cx, sub ? cy - 7 : cy);
+
+      if (sub) {
+        ctx.fillStyle = "#2563EB";
+        ctx.font = '550 9.6px "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillText(sub, cx, cy + 8);
+      }
+      ctx.restore();
+      return { x, y, w: pw, h: ph };
+    }
+
+    const TREE_LIGHT_PALETTES = [
+      { name: "Warm Classic Gold",  primary: [255, 214, 128], secondary: [255, 162, 92],  halo: [255, 224, 146] },
+      { name: "Nordic Aurora Glow", primary: [96, 245, 198],  secondary: [148, 184, 255], halo: [120, 245, 212] },
+      { name: "Festive Candy-Rose", primary: [255, 132, 174], secondary: [255, 220, 148], halo: [255, 156, 192] }
+    ];
+
+    function drawTreeBloomCue(ctx, baseWorld, progress, basis) {
+      if (progress <= 0.01) return;
+      const baseP = projectPoint(baseWorld, basis);
+      const topP = projectPoint([baseWorld[0], baseWorld[1] + 2.073, baseWorld[2]], basis);
+      if (!baseP || !topP) return;
+      const fullH = Math.max(100, baseP.y - topP.y);
+      const cx = baseP.x;
+      const by = baseP.y;
+      const pal = TREE_LIGHT_PALETTES[state.treeTheme % TREE_LIGHT_PALETTES.length];
+      const shimmer = state.treeShimmer;
+
+      state.treeScreenBounds = {
+        x: cx - fullH * 0.38,
+        y: by - fullH * 1.04,
+        w: fullH * 0.76,
+        h: fullH * 1.12
+      };
+
+      ctx.save();
+      // Soft dual-light ambient aura (warm core + cool sky rim)
+      const [hr, hg, hb] = pal.halo;
+      const aura = ctx.createRadialGradient(cx, by - fullH * 0.48, 12, cx, by - fullH * 0.48, fullH * 0.74);
+      aura.addColorStop(0, `rgba(${hr}, ${hg}, ${hb}, ${(0.26 * progress + 0.14 * shimmer).toFixed(3)})`);
+      aura.addColorStop(0.5, `rgba(42, 195, 156, ${(0.14 * progress).toFixed(3)})`);
+      aura.addColorStop(1, "rgba(42, 195, 156, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(cx, by - fullH * 0.48, fullH * 0.74, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Beat 1: Contact shadow, quilted velvet tree skirt & wrapped gift boxes
+      const basePBeat = springOut(rangeProgress(progress, 0.0, 0.24));
+      if (basePBeat > 0.01) {
+        const skirtRx = fullH * 0.36 * basePBeat;
+        const skirtRy = fullH * 0.072 * basePBeat;
+        // Soft ground contact shadow
+        const sh = ctx.createRadialGradient(cx, by + 3, 4, cx, by + 3, skirtRx * 1.18);
+        sh.addColorStop(0, "rgba(6, 10, 18, 0.56)");
+        sh.addColorStop(0.75, "rgba(6, 10, 18, 0.22)");
+        sh.addColorStop(1, "rgba(6, 10, 18, 0)");
+        ctx.fillStyle = sh;
+        ctx.beginPath();
+        ctx.ellipse(cx, by + 3, skirtRx * 1.18, skirtRy * 1.25, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Quilted ivory velvet skirt with crimson & gold trim
+        ctx.fillStyle = "#7a0e1b";
+        ctx.beginPath();
+        ctx.ellipse(cx, by, skirtRx, skirtRy, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#d9b05b";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        ctx.fillStyle = "#d6dadf";
+        ctx.beginPath();
+        ctx.ellipse(cx, by - 1, skirtRx * 0.84, skirtRy * 0.80, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3 luxury wrapped gift boxes at base (crimson, forest green, hammered gold)
+        const gifts = [
+          { dx: -0.17, dy: 0.01, w: 0.11, h: 0.078, body: "#6e0f1c", rib: "#d4af54" },
+          { dx:  0.00, dy: 0.02, w: 0.10, h: 0.068, body: "#123d28", rib: "#d4af54" },
+          { dx:  0.16, dy: 0.00, w: 0.105, h: 0.082, body: "#a67c32", rib: "#8b1220" }
+        ];
+        gifts.forEach((g) => {
+          const gw = fullH * g.w * basePBeat;
+          const gh = fullH * g.h * basePBeat;
+          const gx = cx + fullH * g.dx * basePBeat - gw * 0.5;
+          const gy = by + fullH * g.dy - gh;
+          ctx.fillStyle = g.body;
+          drawRoundedRect(ctx, gx, gy, gw, gh, 2.5);
+          ctx.fill();
+          ctx.fillStyle = g.rib;
+          ctx.fillRect(gx + gw * 0.43, gy, gw * 0.14, gh);
+        });
+      }
+
+      // Beat 2: 11 feathery layered Nordmann fir bough tiers (fine bottlebrush tips + subtle rime frost)
+      const tiers = 11;
+      for (let i = 0; i < tiers; i++) {
+        const start = 0.08 + i * 0.048;
+        const tp = springOut(rangeProgress(progress, start, start + 0.28));
+        if (tp <= 0.01) continue;
+        const frac = i / (tiers - 1);
+        const tierBaseY = by - fullH * (0.11 + frac * 0.74);
+        const tierH = fullH * lerp(0.19, 0.095, frac) * tp;
+        const halfSpan = fullH * lerp(0.35, 0.045, Math.pow(frac, 0.92)) * tp;
+
+        // Deep inner spruce silhouette
+        const grad = ctx.createLinearGradient(cx - halfSpan, tierBaseY - tierH, cx + halfSpan, tierBaseY);
+        grad.addColorStop(0.0, "#1d5e3a");
+        grad.addColorStop(0.45, "#113d25");
+        grad.addColorStop(1.0, "#082114");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(cx, tierBaseY - tierH);
+        const plumes = 7;
+        for (let s = 1; s <= plumes; s++) {
+          const sf = s / plumes;
+          const px = cx + halfSpan * sf;
+          const py = tierBaseY - tierH * (1 - sf * 0.96) + (s % 2 === 0 ? 4.2 : -1.8) * tp;
+          ctx.lineTo(px, py);
+        }
+        ctx.quadraticCurveTo(cx, tierBaseY + fullH * 0.025 * tp, cx - halfSpan, tierBaseY);
+        for (let s = plumes - 1; s >= 1; s--) {
+          const sf = s / plumes;
+          const px = cx - halfSpan * sf;
+          const py = tierBaseY - tierH * (1 - sf * 0.96) + (s % 2 === 0 ? 4.2 : -1.8) * tp;
+          ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        // Delicate snowy frost dusting strictly along upper outer needle tips
+        if (i >= 2) {
+          ctx.strokeStyle = `rgba(218, 236, 245, ${(0.24 * tp).toFixed(2)})`;
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.moveTo(cx - halfSpan * 0.86, tierBaseY - tierH * 0.14);
+          ctx.quadraticCurveTo(cx, tierBaseY - tierH * 0.42, cx + halfSpan * 0.86, tierBaseY - tierH * 0.14);
+          ctx.stroke();
+        }
+      }
+
+      // Beat 3: Royal crimson velvet & champagne-gold ribbons, ornaments, and 44 warm fairy lights
+      const decorP = smootherstep(rangeProgress(progress, 0.42, 0.88));
+      if (decorP > 0.01) {
+        // Sweeping royal crimson velvet & champagne-gold ribbon garlands
+        ctx.save();
+        ctx.globalAlpha = decorP;
+        const ribbonSpecs = [
+          { col: "#6b0a18", edge: "#dfbc6c", phase: -0.45 },
+          { col: "#c9a554", edge: "#f5dc96", phase:  0.60 }
+        ];
+        ribbonSpecs.forEach((rb, ri) => {
+          ctx.beginPath();
+          const steps = 24;
+          for (let s = 0; s <= steps; s++) {
+            const u = s / steps;
+            const ry = by - fullH * lerp(0.84, 0.16, u);
+            const env = fullH * lerp(0.05, 0.30, u);
+            const rx = cx + Math.sin(u * 4.4 + rb.phase + ri * 1.4) * env;
+            if (s === 0) ctx.moveTo(rx, ry); else ctx.lineTo(rx, ry);
+          }
+          ctx.strokeStyle = rb.edge;
+          ctx.lineWidth = Math.max(2.6, fullH * 0.018);
+          ctx.lineCap = "round";
+          ctx.stroke();
+          ctx.strokeStyle = rb.col;
+          ctx.lineWidth = Math.max(1.5, fullH * 0.011);
+          ctx.stroke();
+        });
+
+        // Multi-finish glass baubles (crimson, brushed gold, frosted pearl, emerald, bronze)
+        const baubleColors = ["#991b1b", "#d4af37", "#e8eef5", "#15803d", "#b45309", "#d4af37"];
+        for (let b = 0; b < 22; b++) {
+          const bf = (b + 0.5) / 22;
+          const gate = clamp01((decorP - bf * 0.55) * 3.0);
+          if (gate <= 0.02) continue;
+          const oy = by - fullH * (0.16 + bf * 0.68);
+          const span = fullH * (1 - bf * 0.86) * 0.30;
+          const ox = cx + Math.sin(b * 2.3999) * span;
+          const rad = fullH * (0.018 + (1 - bf) * 0.008) * gate;
+          ctx.fillStyle = baubleColors[b % baubleColors.length];
+          ctx.beginPath();
+          ctx.arc(ox, oy, rad, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "rgba(255,255,255,0.58)";
+          ctx.beginPath();
+          ctx.arc(ox - rad * 0.32, oy - rad * 0.32, rad * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 44 warm twinkling fairy lights + shimmer wave
+        const [pr, pg, pb] = pal.primary;
+        const [sr, sg, sb] = pal.secondary;
+        const waveCenter = 1.0 - shimmer;
+        for (let k = 0; k < 44; k++) {
+          const kf = (k + 0.5) / 44;
+          const gate = clamp01((decorP - kf * 0.60) * 3.4);
+          if (gate <= 0.01) continue;
+          const ly = by - fullH * (0.14 + kf * 0.75);
+          const maxW = fullH * (1 - kf * 0.88) * 0.31;
+          const lx = cx + Math.sin(k * 2.39996 + 0.4) * maxW;
+          const tw = 0.72 + 0.28 * Math.sin(state.time * (2.2 + (k % 5) * 0.45) + k * 1.37);
+          const waveBoost = shimmer > 0.01 ? (1 - clamp01(Math.abs(kf - waveCenter) / 0.26)) * shimmer * 0.85 : 0;
+          const useSec = k % 3 === 1;
+          const r = useSec ? sr : pr, g = useSec ? sg : pg, b = useSec ? sb : pb;
+          const rad = (3.4 + (k % 3) * 1.2) * gate * tw * (1 + waveBoost);
+          const lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, rad * 2.5);
+          lg.addColorStop(0, `rgba(255, 255, 255, ${(0.96 * gate).toFixed(2)})`);
+          lg.addColorStop(0.36, `rgba(${r}, ${g}, ${b}, ${(0.84 * gate * tw).toFixed(2)})`);
+          lg.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+          ctx.fillStyle = lg;
+          ctx.beginPath();
+          ctx.arc(lx, ly, rad * 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Beat 4: Filigree golden star topper illuminates at crown pivot (y = 1.965 m)
+      const starP = springOut(rangeProgress(progress, 0.76, 1.0));
+      if (starP > 0.01) {
+        const sy = by - fullH * 0.96;
+        const sr = fullH * 0.13 * starP * (1 + 0.18 * shimmer);
+        const sg = ctx.createRadialGradient(cx, sy, 0, cx, sy, sr * 2.5);
+        sg.addColorStop(0, "rgba(255, 252, 234, 0.98)");
+        sg.addColorStop(0.32, `rgba(${hr}, ${hg}, ${hb}, 0.74)`);
+        sg.addColorStop(1, `rgba(${hr}, ${hg}, ${hb}, 0)`);
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(cx, sy, sr * 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp 8-point filigree golden star geometry
+        ctx.strokeStyle = "#f7d578";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(cx, sy, sr * 0.56, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(255, 248, 214, 0.96)";
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.moveTo(cx - sr * 1.05, sy); ctx.lineTo(cx + sr * 1.05, sy);
+        ctx.moveTo(cx, sy - sr * 1.25); ctx.lineTo(cx, sy + sr * 1.25);
+        ctx.moveTo(cx - sr * 0.65, sy - sr * 0.65); ctx.lineTo(cx + sr * 0.65, sy + sr * 0.65);
+        ctx.moveTo(cx - sr * 0.65, sy + sr * 0.65); ctx.lineTo(cx + sr * 0.65, sy - sr * 0.65);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawRitualCues(basis, ritual) {
+      state.introChipRect = null;
+      state.reticleScreen = null;
+      state.treeScreenBounds = null;
+
+      // Phase 1 Intro Pill: Clean closed-ceiling Cloud Crystal floating prompt (when open <= 0.02)
+      if (state.open <= 0.04 && !state.ritualPlaying && ritual.introPromptAlpha > 0.02) {
+        const ip = projectPoint([0.0, 1.62, 0.72], basis);
+        if (ip) {
+          state.introChipRect = drawCloudPromptChip(
+            ctx2d,
+            ip.x,
+            ip.y,
+            "Slide ceiling left → right · Open Sky",
+            "Swipe ceiling or click here to begin",
+            ritual.introPromptAlpha
+          );
+        }
+      }
+
+      // When user explicitly opened ceiling manually via ?open=0.55 or slider (without playing ritual), keep scene clean
+      if (state.ritualManualControl && !state.ritualPlaying && state.open > 0.06) {
+        return;
+      }
+
+      // Phase 2: Glowing floor Plant Tree Reticle (fades in smoothly at open >= 82%, 0.0 s dead hold)
+      if (ritual.reticle > 0.01) {
+        const rc = [-0.08, 0.04, -1.45];
+        const rings = [0.50, 0.34];
+        ctx2d.save();
+        ctx2d.globalAlpha = ritual.reticle;
+        rings.forEach((rad, ri) => {
+          const pts = [];
+          const segs = 36;
+          const rAnim = rad * (1 + (ri === 0 ? 0.035 * Math.sin(state.time * 2.8) : 0));
+          for (let i = 0; i <= segs; i++) {
+            const a = (i / segs) * Math.PI * 2;
+            const pr = projectPoint([rc[0] + Math.cos(a) * rAnim, rc[1], rc[2] + Math.sin(a) * rAnim], basis);
+            if (pr) pts.push(pr);
+          }
+          if (pts.length >= 6) {
+            ctx2d.beginPath();
+            ctx2d.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) ctx2d.lineTo(pts[i].x, pts[i].y);
+            ctx2d.strokeStyle = ri === 0 ? "rgba(255, 236, 179, 0.90)" : "rgba(165, 228, 255, 0.76)";
+            ctx2d.lineWidth = ri === 0 ? 2.4 : 1.5;
+            if (ri === 1) ctx2d.setLineDash([5, 5]); else ctx2d.setLineDash([]);
+            ctx2d.stroke();
+          }
+        });
+        const centerP = projectPoint(rc, basis);
+        if (centerP) {
+          state.reticleScreen = { x: centerP.x, y: centerP.y, radius: 74 };
+          drawCloudPromptChip(
+            ctx2d,
+            centerP.x,
+            centerP.y - 38,
+            "Plant Tree",
+            "Tap glowing floor reticle · overlaps ceiling glide",
+            ritual.reticle
+          );
+        }
+        ctx2d.restore();
+      }
+
+      // Phase 3: Hero Nordmann Fir Christmas Tree Bloom (5.5 s overlapping beats)
+      if (ritual.tree > 0.01) {
+        drawTreeBloomCue(ctx2d, [-0.08, 0.04, -1.45], ritual.tree, basis);
+      }
+
+      // Whisper-quiet Cloud Crystal showcase dock tucked low in front of completed tree
+      if (ritual.showcaseDockAlpha > 0.02) {
+        const dp = projectPoint([-0.08, 0.24, -0.58], basis);
+        if (dp) {
+          const activeTreeTheme = TREE_LIGHT_PALETTES[state.treeTheme % TREE_LIGHT_PALETTES.length].name;
+          drawCloudPromptChip(
+            ctx2d,
+            dp.x,
+            dp.y,
+            "Next Sky  ·  Snow Flurry  ·  Replay",
+            `Tap tree for ${activeTreeTheme} shimmer`,
+            ritual.showcaseDockAlpha
+          );
+        }
+      }
+    }
+
+    function updateAndDrawOverlay(dt, basis, ritual) {
       ctx2d.clearRect(0, 0, cssW, cssH);
 
       const halfW = state.skyW * 0.5;
@@ -2340,48 +3566,97 @@
       // 1. Draw 6 Winter Constellations strictly clipped inside the open ceiling portal
       drawConstellations(basis, halfW, openRightX, halfD);
 
-      // 2. Update & Draw 3D Falling Snowflakes spanning the open left-to-right region [-halfW, openRightX]
-      if (state.showSnow && state.open > 0.04) {
-        const openSpanX = Math.max(0.08, openRightX - (-halfW));
-        const marginX = Math.min(0.18, openSpanX * 0.12);
-        const activeCount = Math.floor(MAX_SNOW * Math.min(1, state.open * 1.15));
-        for (let i = 0; i < activeCount; i++) {
-          const s = snowflakes[i];
-          if (s.y < 0.04 || s.alpha <= 0.01) {
-            if (Math.random() < dt * 2.2) {
-              s.x = (-halfW + marginX) + Math.random() * Math.max(0.04, openSpanX - marginX * 2);
-              s.y = state.ceilingY + 0.05 + Math.random() * 0.15;
-              s.z = state.skyCenterZ + (Math.random() * 2 - 1) * halfD * 0.92;
-              s.vy = -(0.28 + Math.random() * 0.32);
-              s.vx = (Math.random() - 0.5) * 0.08;
-              s.vz = (Math.random() - 0.5) * 0.08;
-              s.alpha = 0.45 + Math.random() * 0.55;
-            }
-          } else {
-            s.x += (s.vx + Math.sin(state.time * 1.4 + s.phase) * 0.06) * dt;
-            s.z += (s.vz + Math.cos(state.time * 1.1 + s.phase) * 0.05) * dt;
-            s.y += s.vy * dt;
-            if (s.y < 0.35) s.alpha *= Math.max(0, 1 - dt * 3.5);
-          }
+      // 2. Smooth 0 -> 100% snow swell envelope starting at open = 12%
+      const targetSwell = (state.showSnow && state.open > 0.10)
+        ? smootherstep(rangeProgress(state.open, 0.12, 0.82))
+        : 0.0;
+      const swellRate = state.pacingMode === "current" ? 18.0 : 3.2;
+      state.snowSwell += (targetSwell - state.snowSwell) * (1 - Math.exp(-swellRate * dt));
 
-          if (s.y > 0.04 && s.alpha > 0.02) {
+      // 3. Update & Draw 3-Tier Depth-Layered 3D Snowfall (Far Veil -> Mid Crystal -> Near Bokeh)
+      if (state.snowSwell > 0.004 && state.snowCount > 0) {
+        const targetActiveF = state.snowCount * state.snowSwell;
+        const maxIdx = Math.min(MAX_SNOW, Math.ceil(targetActiveF) + 4);
+        const speed = state.snowSpeed * (1.0 + 0.65 * state.flurryBoost);
+        const t = state.time;
+
+        for (let i = 0; i < maxIdx; i++) {
+          const s = snowflakes[i];
+          // Dual-harmonic gentle horizontal breeze curl + slow dreamy vertical drift
+          const curlX = Math.sin(t * 0.55 + s.phase + s.y * 0.85) * 0.055
+                      + Math.cos(t * 1.18 + s.phase2 - s.z * 0.65) * 0.025;
+          const curlZ = Math.cos(t * 0.48 + s.phase2 + s.y * 0.72) * 0.048
+                      + Math.sin(t * 1.05 + s.phase + s.x * 0.58) * 0.022;
+          s.x += curlX * dt * speed;
+          s.z += curlZ * dt * speed;
+          s.y += s.vy * dt * speed;
+          s.rot += s.rotSpeed * dt * speed;
+
+          // Wrap seamlessly above ceiling where ceilFade === 0 (zero pop!)
+          if (s.y < 0.02 || s.x > openRightX + 0.35 || s.x < -halfW - 0.35 || Math.abs(s.z) > halfD + 0.35) {
+            spawnSnowSlot(s, Math.random, Math.max(state.open, 0.14), -1);
+          }
+        }
+
+        ctx2d.save();
+        const sprites = [spriteBokeh, spriteCrystal, spriteVeil];
+        // Draw Far (2) -> Mid (1) -> Near (0) for clean depth layering
+        for (let tier = 2; tier >= 0; tier--) {
+          // Crisp snow-white source-over on warm lamp-lit walls & dark sky; silky screen glow on large near bokeh
+          ctx2d.globalCompositeOperation = tier === 0 ? "screen" : "source-over";
+          const img = sprites[tier];
+          for (let i = 0; i < maxIdx; i++) {
+            const s = snowflakes[i];
+            if (s.tier !== tier) continue;
+
+            const flakeGate = state.pacingMode === "current"
+              ? (i < Math.floor(targetActiveF) ? 1.0 : 0.0)
+              : clamp01((targetActiveF - i) * 0.32);
+            if (flakeGate <= 0.005) continue;
+
+            // Soft fade-in at ceiling, soft melt-fade near floor, soft reveal along sliding right edge
+            const ceilFade = smoothstepRange(state.ceilingY + 0.10, state.ceilingY - 0.34, s.y);
+            const floorFade = smoothstepRange(0.06, 0.48, s.y);
+            const edgeFade = smoothstepRange(openRightX + 0.16, openRightX - 0.28, s.x);
+            let alpha = s.baseAlpha * flakeGate * ceilFade * floorFade * edgeFade;
+            if (alpha <= 0.01) continue;
+
+            if (tier === 1) {
+              alpha *= 0.76 + 0.24 * Math.sin(t * s.twinkleFreq + s.phase);
+            }
+
             const p = projectPoint([s.x, s.y, s.z], basis);
-            if (p && p.x > -20 && p.x < cssW + 20 && p.y > -20 && p.y < cssH + 20) {
-              const radius = Math.max(1.0, (s.size * 2.2) / Math.max(p.depth, 0.6));
-              const grad = ctx2d.createRadialGradient(p.x, p.y, 0, p.x, p.y, radius * 2.1);
-              grad.addColorStop(0, `rgba(245, 252, 255, ${s.alpha.toFixed(3)})`);
-              grad.addColorStop(0.5, `rgba(195, 232, 255, ${(s.alpha * 0.45).toFixed(3)})`);
-              grad.addColorStop(1, "rgba(180, 225, 255, 0)");
-              ctx2d.fillStyle = grad;
-              ctx2d.beginPath();
-              ctx2d.arc(p.x, p.y, radius * 2.1, 0, Math.PI * 2);
-              ctx2d.fill();
+            if (!p || p.x < -48 || p.x > cssW + 48 || p.y < -48 || p.y > cssH + 48) continue;
+
+            let diam;
+            if (tier === 0) {
+              diam = Math.max(18, Math.min(48, (s.size * 1.45) / Math.max(p.depth, 0.55)));
+            } else if (tier === 1) {
+              diam = Math.max(8.5, Math.min(24, (s.size * 2.15) / Math.max(p.depth, 0.75)));
+            } else {
+              diam = Math.max(3.6, Math.min(9.5, (s.size * 2.0) / Math.max(p.depth, 1.1)));
+            }
+
+            const half = diam * 0.5;
+            ctx2d.globalAlpha = Math.min(1, alpha);
+            if (tier === 1 && diam >= 10) {
+              ctx2d.save();
+              ctx2d.translate(p.x, p.y);
+              ctx2d.rotate(s.rot);
+              ctx2d.drawImage(img, -half, -half, diam, diam);
+              ctx2d.restore();
+            } else {
+              ctx2d.drawImage(img, p.x - half, p.y - half, diam, diam);
             }
           }
         }
+        ctx2d.restore();
       }
 
-      // 3. Update & Draw Leading-Edge Sparkles (only while opening/sliding)
+      // 4. Diegetic 3D Ritual Cues (Intro Pill, Floor Reticle, Hero Nordmann Fir Bloom & Showcase Dock)
+      drawRitualCues(basis, ritual);
+
+      // 5. Update & Draw Golden Sparkles (leading ceiling edge + tree bloom / shimmer bursts)
       for (let i = sparks.length - 1; i >= 0; i--) {
         const sp = sparks[i];
         sp.x += sp.vx * dt;
@@ -2395,27 +3670,43 @@
         }
         const p = projectPoint([sp.x, sp.y, sp.z], basis);
         if (p) {
-          const r = (sp.size * 2.4 * sp.life) / Math.max(p.depth, 0.8);
-          ctx2d.fillStyle = `rgba(255, 238, 185, ${(sp.life * 0.92).toFixed(3)})`;
+          const r = (sp.size * 2.4 * sp.life) / Math.max(p.depth, 0.65);
+          ctx2d.fillStyle = `rgba(${sp.color || "255, 238, 185"}, ${(sp.life * 0.94).toFixed(3)})`;
           ctx2d.beginPath();
-          ctx2d.arc(p.x, p.y, Math.max(0.8, r), 0, Math.PI * 2);
+          ctx2d.arc(p.x, p.y, Math.max(0.9, r), 0, Math.PI * 2);
           ctx2d.fill();
         }
       }
     }
 
     // =========================================================================
-    // 6. INTERACTION: LEFT -> RIGHT CEILING SWIPE + HEAD LOOK-AROUND
+    // 6. INTERACTION: CEILING SWIPE L->R + FLOOR RETICLE + TREE SHIMMER + LOOK
     // =========================================================================
     let pointerDown = false;
     let lastX = 0;
     let lastY = 0;
+    let downX = 0;
+    let downY = 0;
     let swipeStartOpen = 0;
     let swipeAccumX = 0;
     let lastTapTime = 0;
     const activeTouches = new Map();
     let pinchStartDist = 0;
     let pinchStartOpen = 0;
+
+    function hitTestRect(rect, x, y) {
+      return !!rect && x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
+    }
+
+    function hitTestReticle(x, y) {
+      return !!state.reticleScreen && Math.hypot(x - state.reticleScreen.x, y - state.reticleScreen.y) <= state.reticleScreen.radius;
+    }
+
+    function enterManualSkyControl() {
+      state.ritualPlaying = false;
+      state.ritualManualControl = true;
+      syncPlayButtonUI();
+    }
 
     function setSkyTarget(val, chimeIfThreshold = false) {
       const prev = state.targetOpen;
@@ -2439,22 +3730,51 @@
         pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
         pinchStartOpen = state.targetOpen;
         state.draggingMode = "swipe";
+        enterManualSkyControl();
         return;
       }
 
       pointerDown = true;
-      lastX = e.clientX;
-      lastY = e.clientY;
+      lastX = downX = e.clientX;
+      lastY = downY = e.clientY;
       swipeAccumX = 0;
       swipeStartOpen = state.targetOpen;
+
+      // 1. Check interactive diegetic cues (Intro pill -> Open Sky, Floor Reticle -> Plant Tree, Hero Tree -> Shimmer + Flurry)
+      if (hitTestRect(state.introChipRect, e.clientX, e.clientY)) {
+        replayRitual();
+        pointerDown = false;
+        return;
+      }
+      if (hitTestReticle(e.clientX, e.clientY)) {
+        state.ritualManualControl = false;
+        state.ritualTime = state.pacingMode === "silky" ? 5.0 : 7.1;
+        state.ritualPlaying = true;
+        spawnWorldBurst([-0.08, 0.14, -1.45], 26, "255, 232, 160");
+        playChime(1.18);
+        syncPlayButtonUI();
+        pointerDown = false;
+        return;
+      }
+      if (hitTestRect(state.treeScreenBounds, e.clientX, e.clientY)) {
+        state.treeTheme = (state.treeTheme + 1) % TREE_LIGHT_PALETTES.length;
+        state.treeShimmer = 1.0;
+        state.flurryBoost = 1.0;
+        spawnWorldBurst([-0.08, 1.25, -1.45], 28, "255, 234, 162");
+        playChime(1.26);
+        pointerDown = false;
+        return;
+      }
 
       const hit = raycastCeiling(e.clientX, e.clientY);
 
       // Double-click / double-tap on ceiling toggles open/closed
       const now = performance.now();
       if (hit && hit.inSkylight && now - lastTapTime < 310) {
+        enterManualSkyControl();
         const opening = state.targetOpen < 0.5;
         setSkyTarget(opening ? 1.0 : 0.0, true);
+        if (opening && state.open < 0.12) reseedSnowForOpen(0.85);
         state.swipePulse = 1.0;
         lastTapTime = 0;
         pointerDown = false;
@@ -2463,11 +3783,13 @@
       lastTapTime = now;
 
       if (hit && hit.inSkylight && !e.shiftKey) {
+        enterManualSkyControl();
         state.draggingMode = "swipe";
         state.swipePulse = 0.85;
         glCanvas.style.cursor = "grabbing";
       } else {
         state.draggingMode = "look";
+        state.userCameraOverride = true;
         glCanvas.style.cursor = "move";
       }
     });
@@ -2488,9 +3810,13 @@
       }
 
       if (!pointerDown) {
+        state.hoveringInteractive =
+          hitTestRect(state.introChipRect, e.clientX, e.clientY) ||
+          hitTestReticle(e.clientX, e.clientY) ||
+          hitTestRect(state.treeScreenBounds, e.clientX, e.clientY);
         const hit = raycastCeiling(e.clientX, e.clientY);
-        state.hoveringSkylight = !!(hit && hit.inSkylight);
-        glCanvas.style.cursor = state.hoveringSkylight ? "ew-resize" : "grab";
+        state.hoveringSkylight = !state.hoveringInteractive && !!(hit && hit.inSkylight);
+        glCanvas.style.cursor = state.hoveringInteractive ? "pointer" : state.hoveringSkylight ? "ew-resize" : "grab";
         return;
       }
 
@@ -2523,13 +3849,12 @@
       activeTouches.delete(e.pointerId);
       if (activeTouches.size < 2) {
         if (state.draggingMode === "swipe") {
-          // Gentle magnetic snap if very close to fully closed or fully open
           if (state.targetOpen > 0.88) state.targetOpen = 1.0;
           else if (state.targetOpen < 0.06) state.targetOpen = 0.0;
         }
         pointerDown = false;
         state.draggingMode = null;
-        glCanvas.style.cursor = state.hoveringSkylight ? "ew-resize" : "grab";
+        glCanvas.style.cursor = state.hoveringInteractive ? "pointer" : state.hoveringSkylight ? "ew-resize" : "grab";
       }
     }
 
@@ -2539,6 +3864,7 @@
     // Mouse wheel over ceiling slides skylight smoothly
     glCanvas.addEventListener("wheel", (e) => {
       e.preventDefault();
+      enterManualSkyControl();
       const delta = -Math.sign(e.deltaY) * 0.075;
       setSkyTarget(state.targetOpen + delta, true);
       state.swipePulse = 0.7;
@@ -2550,21 +3876,24 @@
         toggleHud();
       } else if (e.key === " ") {
         e.preventDefault();
-        setSkyTarget(state.targetOpen < 0.5 ? 1.0 : 0.0, true);
-        state.swipePulse = 1.0;
+        toggleRitualPlayback();
       } else if (e.key === "ArrowUp") {
+        state.userCameraOverride = true;
         state.targetPitch = Math.min(1.42, state.targetPitch + 0.12);
       } else if (e.key === "ArrowDown") {
+        state.userCameraOverride = true;
         state.targetPitch = Math.max(-0.48, state.targetPitch - 0.12);
       } else if (e.key === "ArrowLeft") {
+        state.userCameraOverride = true;
         state.targetYaw = Math.max(-1.45, state.targetYaw - 0.14);
       } else if (e.key === "ArrowRight") {
+        state.userCameraOverride = true;
         state.targetYaw = Math.min(1.45, state.targetYaw + 0.14);
       }
     });
 
     // =========================================================================
-    // 7. UI CONTROLS & LIVE SPEC READOUT
+    // 7. UI CONTROLS, GANTT TIMELINE & LIVE 90 FPS READOUT
     // =========================================================================
     const elOpenPct = document.getElementById("open-pct");
     const elOpenBar = document.getElementById("open-bar-fill");
@@ -2572,15 +3901,259 @@
     const elSliderOpen = document.getElementById("slider-open");
     const elValOpen = document.getElementById("val-open");
     const elToggleSkyBtn = document.getElementById("btn-toggle-sky");
-    const elSpec = document.getElementById("spec-readout");
 
-    function updateSpecBox() {
-      const relHead = (state.ceilingY - 1.55).toFixed(2);
-      const travel = state.skyW.toFixed(2);
-      elSpec.innerHTML =
-        `Ceiling: <strong>headY + ${relHead} m</strong> (${state.ceilingY.toFixed(2)} m) · Rim ${state.slabDepth.toFixed(2)} m<br />` +
-        `Swipe: <strong>Left → Right</strong> (${travel} m) · <strong>4-Boundary Frame</strong><br />` +
-        `Sky: <strong>Sky-Only</strong> · <strong>6 Winter Constellations</strong>`;
+    const elTopSnowCount = document.getElementById("top-snow-count");
+    const elTopSnowTris = document.getElementById("top-snow-tris");
+    const elSnowTriTag = document.getElementById("snow-tri-tag");
+    const elSliderSnow = document.getElementById("slider-snow");
+    const elValSnow = document.getElementById("val-snow");
+    const elPacingTag = document.getElementById("pacing-tag");
+    const elPacingNote = document.getElementById("pacing-note");
+
+    const elBtnPlay = document.getElementById("btn-play-flow");
+    const elBtnReplay = document.getElementById("btn-replay-flow");
+    const elTimelineTime = document.getElementById("timeline-time");
+    const elTimelineBeat = document.getElementById("timeline-beat");
+    const elGanttAxis = document.getElementById("gantt-axis");
+    const elGanttTrack = document.getElementById("gantt-track");
+    const elGanttPlayhead = document.getElementById("gantt-playhead");
+
+    let ganttBarEls = [];
+
+    function buildGanttTimeline() {
+      const tl = TIMELINES[state.pacingMode];
+      const dur = tl.duration;
+
+      // Clear previous children except playhead
+      elGanttAxis.innerHTML = "";
+      [...elGanttTrack.children].forEach((ch) => {
+        if (ch !== elGanttPlayhead) ch.remove();
+      });
+      ganttBarEls = [];
+
+      // Time axis ticks + crisp final duration (no duplicate at 100%)
+      const step = dur > 18 ? 3 : 2;
+      for (let s = 0; s < dur - step * 0.45; s += step) {
+        const pct = (s / dur) * 100;
+        const tick = document.createElement("span");
+        tick.className = "gantt-tick" + (s === 0 ? " first" : "");
+        tick.style.left = `${pct}%`;
+        tick.textContent = `${s}s`;
+        elGanttAxis.appendChild(tick);
+
+        if (s > 0) {
+          const glLine = document.createElement("div");
+          glLine.className = "gantt-gridline";
+          glLine.style.left = `${pct}%`;
+          elGanttTrack.insertBefore(glLine, elGanttPlayhead);
+        }
+      }
+      const lastTick = document.createElement("span");
+      lastTick.className = "gantt-tick last";
+      lastTick.style.left = "100%";
+      lastTick.textContent = `${dur.toFixed(1)}s`;
+      elGanttAxis.appendChild(lastTick);
+
+      // Overlap highlight bands (Silky mode)
+      tl.overlaps.forEach((ov) => {
+        const el = document.createElement("div");
+        el.className = "gantt-overlap";
+        el.style.left = `${(ov.start / dur) * 100}%`;
+        el.style.width = `${((ov.end - ov.start) / dur) * 100}%`;
+        elGanttTrack.insertBefore(el, elGanttPlayhead);
+      });
+
+      // Dead-pause hatched gap callouts (Current Hard Stops mode)
+      tl.gaps.forEach((gp) => {
+        const el = document.createElement("div");
+        el.className = "gantt-gap";
+        el.style.left = `${(gp.start / dur) * 100}%`;
+        el.style.width = `${((gp.end - gp.start) / dur) * 100}%`;
+        el.textContent = gp.label;
+        elGanttTrack.insertBefore(el, elGanttPlayhead);
+      });
+
+      // Snow swell continuous sub-ribbon starting at open = 12%
+      const snowRibbon = document.createElement("div");
+      snowRibbon.className = "gantt-snow-ribbon";
+      snowRibbon.style.left = `${(tl.snowStart / dur) * 100}%`;
+      snowRibbon.style.width = `${((dur - tl.snowStart) / dur) * 100}%`;
+      elGanttTrack.insertBefore(snowRibbon, elGanttPlayhead);
+
+      const snowLbl = document.createElement("span");
+      snowLbl.className = "gantt-snow-label";
+      snowLbl.style.left = `${(tl.snowStart / dur) * 100 + 0.4}%`;
+      snowLbl.textContent = state.pacingMode === "silky"
+        ? "✦ Snow swell 0→100% (@12%)"
+        : "✦ Sparse 36 GLB snow";
+      elGanttTrack.insertBefore(snowLbl, elGanttPlayhead);
+
+      // 6 beat bars on 2 staggered lanes
+      tl.beats.forEach((b) => {
+        const bar = document.createElement("div");
+        bar.className = "gantt-bar" + (b.compact ? " compact" : "");
+        bar.style.left = `${(b.start / dur) * 100}%`;
+        bar.style.width = `${Math.max(1.8, ((b.end - b.start) / dur) * 100)}%`;
+        bar.style.top = b.lane === 0 ? "5px" : "26px";
+        bar.style.background = b.color;
+        bar.title = `${b.label} (${b.start.toFixed(1)}–${b.end.toFixed(1)} s)`;
+        bar.textContent = b.compact ? b.short : `${b.label}`;
+        elGanttTrack.insertBefore(bar, elGanttPlayhead);
+        ganttBarEls.push({ beat: b, el: bar });
+      });
+    }
+
+    function syncSnowUI() {
+      const n = state.snowCount;
+      const isLegacyGlb = state.pacingMode === "current";
+      const tris = isLegacyGlb ? n * LEGACY_GLB_TRIS_PER_FLAKE : n * 2;
+      const savedPct = Math.round((1 - tris / LEGACY_GLB_TOTAL_TRIS) * 100);
+
+      elValSnow.textContent = `${n} flakes`;
+      elTopSnowCount.textContent = `${n}`;
+      if (document.activeElement !== elSliderSnow) {
+        elSliderSnow.value = String(n);
+      }
+
+      if (isLegacyGlb) {
+        elTopSnowTris.textContent = `${tris.toLocaleString()} tris (GLB)`;
+        elTopSnowTris.className = "warn";
+        elSnowTriTag.textContent = `${tris.toLocaleString()} tris · 372/flake`;
+        elSnowTriTag.className = "section-tag warn";
+      } else {
+        elTopSnowTris.textContent = `${tris.toLocaleString()} tris`;
+        elTopSnowTris.className = "good";
+        const deltaStr = savedPct >= 0 ? `−${savedPct}%` : `+${Math.abs(savedPct)}%`;
+        elSnowTriTag.textContent = `${tris.toLocaleString()} tris · ${deltaStr}`;
+        elSnowTriTag.className = "section-tag good";
+      }
+
+      document.querySelectorAll("#snow-presets .preset-btn").forEach((btn) => {
+        btn.classList.toggle("active", parseInt(btn.dataset.snow, 10) === n);
+      });
+    }
+
+    function syncPacingUI() {
+      const silky = state.pacingMode === "silky";
+      document.getElementById("mode-silky").classList.toggle("active", silky);
+      document.getElementById("mode-silky").setAttribute("aria-selected", String(silky));
+      document.getElementById("mode-current").classList.toggle("active", !silky);
+      document.getElementById("mode-current").setAttribute("aria-selected", String(!silky));
+
+      if (silky) {
+        elPacingTag.textContent = "0.0 s pauses";
+        elPacingTag.className = "section-tag good";
+        elPacingNote.innerHTML = "<span><strong>smootherstep</strong> (6t⁵−15t⁴+10t³) · zero dead holds</span>";
+      } else {
+        elPacingTag.textContent = "1.5 s dead wait";
+        elPacingTag.className = "section-tag warn";
+        elPacingNote.innerHTML = "<span><strong>Legacy:</strong> 1.5s hold · hard-pop reticle · 36 GLB snow</span>";
+      }
+      buildGanttTimeline();
+      syncSnowUI();
+      syncPlayButtonUI();
+    }
+
+    function syncPlayButtonUI() {
+      const silky = state.pacingMode === "silky";
+      if (state.ritualPlaying) {
+        elBtnPlay.textContent = "⏸ Pause";
+      } else if (state.ritualTime >= TIMELINES[state.pacingMode].duration - 0.05) {
+        elBtnPlay.textContent = "▶ Replay Flow";
+      } else {
+        elBtnPlay.textContent = silky ? "▶ Play Smooth Flow" : "▶ Play Current (Old)";
+      }
+    }
+
+    function setPacingMode(mode) {
+      if (state.pacingMode === mode) return;
+      const oldDur = TIMELINES[state.pacingMode].duration;
+      const newDur = TIMELINES[mode].duration;
+      const frac = clamp01(state.ritualTime / oldDur);
+
+      if (mode === "current") {
+        state.silkySnowCount = state.snowCount;
+        state.snowCount = 36;
+      } else {
+        state.snowCount = state.silkySnowCount || 180;
+      }
+
+      state.pacingMode = mode;
+      state.ritualTime = frac * newDur;
+      if (!state.ritualManualControl) {
+        const r = evaluateRitual(state.ritualTime, mode);
+        state.open = state.targetOpen = r.skyOpen;
+      }
+      syncPacingUI();
+    }
+
+    function toggleRitualPlayback() {
+      const dur = TIMELINES[state.pacingMode].duration;
+      if (state.ritualPlaying) {
+        state.ritualPlaying = false;
+      } else {
+        if (state.ritualManualControl || state.ritualTime >= dur - 0.05) {
+          state.ritualTime = 0.0;
+          state.open = state.targetOpen = 0.0;
+          state.snowSwell = 0.0;
+          state.treeBurstFired = false;
+          state.starBurstFired = false;
+          state.userCameraOverride = false;
+        }
+        state.ritualManualControl = false;
+        state.ritualPlaying = true;
+      }
+      syncPlayButtonUI();
+    }
+
+    function replayRitual() {
+      state.ritualTime = 0.0;
+      state.open = state.targetOpen = 0.0;
+      state.snowSwell = 0.0;
+      state.ritualManualControl = false;
+      state.ritualPlaying = true;
+      state.treeBurstFired = false;
+      state.starBurstFired = false;
+      state.userCameraOverride = false;
+      const home = CAM_PRESETS.home;
+      state.targetCamPos = [...home.pos];
+      state.targetYaw = home.yaw;
+      state.targetPitch = home.pitch;
+      syncPlayButtonUI();
+    }
+
+    function syncTimelineUI(ritual) {
+      const tl = TIMELINES[state.pacingMode];
+      const dur = tl.duration;
+      const pct = clamp01(state.ritualTime / dur) * 100;
+      elGanttPlayhead.style.left = `${pct}%`;
+      elTimelineTime.textContent = `${state.ritualTime.toFixed(1)} / ${dur.toFixed(1)} s`;
+
+      const activeLabels = [];
+      ganttBarEls.forEach(({ beat, el }) => {
+        const isActive = state.ritualTime >= beat.start && state.ritualTime <= beat.end + 0.02;
+        el.classList.toggle("active", isActive && (!state.ritualManualControl || state.open > 0.01));
+        if (isActive) activeLabels.push(beat.label);
+      });
+
+      if (ritual.deadGap && !state.ritualManualControl) {
+        elTimelineBeat.textContent = `⏸ Dead Pause (${ritual.deadGap.label})`;
+        elTimelineBeat.classList.add("dead");
+      } else {
+        elTimelineBeat.classList.remove("dead");
+        if (state.ritualManualControl && !state.ritualPlaying) {
+          const pctOpen = Math.round(state.open * 100);
+          elTimelineBeat.textContent = pctOpen >= 96
+            ? `Manual · Sky Open · ${state.snowCount} Flakes`
+            : `Manual · Ceiling ${pctOpen}% · Snow Swelling`;
+        } else if (!state.ritualPlaying && state.ritualTime < 0.05) {
+          elTimelineBeat.textContent = "Ready · Slide Ceiling Left → Right";
+        } else if (activeLabels.length > 0) {
+          elTimelineBeat.textContent = activeLabels.join(" + ");
+        } else {
+          elTimelineBeat.textContent = "Complete · Sky & Hero Tree Ready";
+        }
+      }
     }
 
     function syncOpenUI() {
@@ -2593,45 +4166,130 @@
       }
       if (pct <= 2) {
         elStateLabel.textContent = "CLOSED";
-        elStateLabel.style.color = "var(--accent-gold)";
-        elToggleSkyBtn.textContent = "✦ Swipe Open Sky";
+        elStateLabel.className = "section-tag";
+        elToggleSkyBtn.textContent = "✦ Open Sky";
       } else if (pct >= 96) {
         elStateLabel.textContent = "SKY OPEN";
-        elStateLabel.style.color = "var(--accent-aurora)";
-        elToggleSkyBtn.textContent = "✕ Slide Ceiling Closed";
+        elStateLabel.className = "section-tag good";
+        elToggleSkyBtn.textContent = "✕ Close Sky";
       } else {
         elStateLabel.textContent = "SLIDING";
-        elStateLabel.style.color = "#bfe7ff";
-        elToggleSkyBtn.textContent = state.targetOpen >= 0.5 ? "✕ Slide Ceiling Closed" : "✦ Swipe Open Sky";
+        elStateLabel.className = "section-tag";
+        elToggleSkyBtn.textContent = state.targetOpen >= 0.5 ? "✕ Close Sky" : "✦ Open Sky";
       }
     }
 
+    // Gantt track click/drag scrubbing
+    function scrubFromClientX(clientX) {
+      const rect = elGanttTrack.getBoundingClientRect();
+      const frac = clamp01((clientX - rect.left) / Math.max(rect.width, 1));
+      const dur = TIMELINES[state.pacingMode].duration;
+      const prevOpen = state.open;
+      state.ritualPlaying = false;
+      state.ritualManualControl = false;
+      state.ritualTime = frac * dur;
+      const r = evaluateRitual(state.ritualTime, state.pacingMode);
+      state.open = state.targetOpen = r.skyOpen;
+      state.openVel = 0;
+      const treeStartT = state.pacingMode === "silky" ? 5.0 : 7.1;
+      const starT = state.pacingMode === "silky" ? 9.4 : 11.4;
+      state.treeBurstFired = state.ritualTime >= treeStartT;
+      state.starBurstFired = state.ritualTime >= starT;
+      if (prevOpen <= 0.12 && state.open > 0.12) {
+        reseedSnowForOpen(state.open);
+      }
+      syncPlayButtonUI();
+    }
+
+    elGanttTrack.addEventListener("pointerdown", (e) => {
+      elGanttTrack.setPointerCapture(e.pointerId);
+      state.scrubbingTimeline = true;
+      scrubFromClientX(e.clientX);
+    });
+    elGanttTrack.addEventListener("pointermove", (e) => {
+      if (!state.scrubbingTimeline) return;
+      scrubFromClientX(e.clientX);
+    });
+    elGanttTrack.addEventListener("pointerup", () => { state.scrubbingTimeline = false; });
+    elGanttTrack.addEventListener("pointercancel", () => { state.scrubbingTimeline = false; });
+
+    // Pacing buttons
+    document.getElementById("mode-silky").addEventListener("click", () => setPacingMode("silky"));
+    document.getElementById("mode-current").addEventListener("click", () => setPacingMode("current"));
+
+    // Transport buttons
+    elBtnPlay.addEventListener("click", toggleRitualPlayback);
+    elBtnReplay.addEventListener("click", replayRitual);
+
+    // Snow preset buttons & slider
+    document.querySelectorAll("#snow-presets .preset-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const val = parseInt(btn.dataset.snow, 10);
+        state.snowCount = val;
+        if (state.pacingMode === "silky") state.silkySnowCount = val;
+        syncSnowUI();
+      });
+    });
+    elSliderSnow.addEventListener("input", () => {
+      state.snowCount = parseInt(elSliderSnow.value, 10);
+      if (state.pacingMode === "silky") state.silkySnowCount = state.snowCount;
+      syncSnowUI();
+    });
+
+    // Ceiling action buttons
     document.getElementById("btn-close").addEventListener("click", () => {
+      state.ritualPlaying = false;
+      state.ritualManualControl = false;
+      state.ritualTime = 0.0;
+      state.userCameraOverride = false;
+      state.targetPitch = CAM_PRESETS.home.pitch;
       setSkyTarget(0.0, true);
       state.swipePulse = 0.8;
+      syncPlayButtonUI();
     });
     document.getElementById("btn-half").addEventListener("click", () => {
-      setSkyTarget(0.45, true);
+      enterManualSkyControl();
+      if (state.open < 0.12) reseedSnowForOpen(0.55);
+      state.ritualTime = 3.6 * 0.55;
+      setSkyTarget(0.55, true);
       state.swipePulse = 0.9;
     });
     document.getElementById("btn-open").addEventListener("click", () => {
+      enterManualSkyControl();
+      if (state.open < 0.12) reseedSnowForOpen(1.0);
+      state.ritualTime = 3.6;
       setSkyTarget(1.0, true);
       state.swipePulse = 1.0;
     });
     elToggleSkyBtn.addEventListener("click", () => {
-      setSkyTarget(state.targetOpen < 0.5 ? 1.0 : 0.0, true);
+      const opening = state.targetOpen < 0.5;
+      if (opening) {
+        enterManualSkyControl();
+        if (state.open < 0.12) reseedSnowForOpen(1.0);
+        state.ritualTime = 3.6;
+      } else {
+        state.ritualPlaying = false;
+        state.ritualManualControl = false;
+        state.ritualTime = 0.0;
+      }
+      setSkyTarget(opening ? 1.0 : 0.0, true);
       state.swipePulse = 1.0;
+      syncPlayButtonUI();
     });
 
     elSliderOpen.addEventListener("input", (e) => {
-      setSkyTarget(parseFloat(e.target.value), false);
+      enterManualSkyControl();
+      const v = parseFloat(e.target.value);
+      if (state.open < 0.12 && v >= 0.12) reseedSnowForOpen(v);
+      state.ritualTime = 3.6 * v;
+      setSkyTarget(v, false);
       state.swipePulse = 0.5;
     });
 
-    // Theme selector
-    document.querySelectorAll(".theme-card").forEach((btn) => {
+    // Sky mood theme chips
+    document.querySelectorAll(".theme-chip").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".theme-card").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".theme-chip").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         state.skyTheme = parseInt(btn.dataset.theme, 10);
       });
@@ -2645,28 +4303,28 @@
         const v = parseFloat(sl.value);
         setter(v);
         vl.textContent = fmt(v);
-        updateSpecBox();
       });
     };
 
+    bindSlider("slider-speed",  "val-speed",  (v) => `${v.toFixed(2)}×`,  (v) => { state.snowSpeed = v; });
+    bindSlider("slider-lamp",   "val-lamp",   (v) => `${v.toFixed(2)}×`,  (v) => { state.lampStrength = v; });
     bindSlider("slider-height", "val-height", (v) => `${v.toFixed(2)} m`, (v) => { state.ceilingY = v; });
     bindSlider("slider-slab",   "val-slab",   (v) => `${v.toFixed(2)} m`, (v) => { state.slabDepth = v; });
     bindSlider("slider-aurora", "val-aurora", (v) => `${v.toFixed(2)}×`,  (v) => { state.auroraStrength = v; });
-    bindSlider("slider-lamp",   "val-lamp",   (v) => `${v.toFixed(2)}×`,  (v) => { state.lampStrength = v; });
 
-    // Toggles
-    const bindToggle = (rowId, swId, key) => {
-      const row = document.getElementById(rowId);
-      const sw = document.getElementById(swId);
-      row.addEventListener("click", (e) => {
+    // Inline toggle chips
+    const bindToggle = (id, key) => {
+      const el = document.getElementById(id);
+      el.addEventListener("click", (e) => {
         e.preventDefault();
         state[key] = !state[key];
-        sw.classList.toggle("on", state[key]);
+        el.classList.toggle("on", state[key]);
+        el.setAttribute("aria-checked", String(state[key]));
       });
     };
-    bindToggle("toggle-constellations", "sw-constellations", "showConstellations");
-    bindToggle("toggle-shafts",         "sw-shafts",         "showShafts");
-    bindToggle("toggle-snow",           "sw-snow",           "showSnow");
+    bindToggle("toggle-constellations", "showConstellations");
+    bindToggle("toggle-snow",           "showSnow");
+    bindToggle("toggle-shafts",         "showShafts");
 
     // Camera presets
     document.querySelectorAll(".cam-btn").forEach((btn) => {
@@ -2675,6 +4333,7 @@
         btn.classList.add("active");
         const p = CAM_PRESETS[btn.dataset.cam];
         if (!p) return;
+        state.userCameraOverride = (btn.dataset.cam !== "home");
         state.targetCamPos = [...p.pos];
         state.targetYaw = p.yaw;
         state.targetPitch = p.pitch;
@@ -2709,8 +4368,12 @@
     }
     btnHud.addEventListener("click", toggleHud);
 
-    // Sync initial theme & camera active button states if overridden via query params
-    document.querySelectorAll(".theme-card").forEach((b) => {
+    // Sync initial UI state (including any URL query param overrides)
+    document.getElementById("slider-speed").value = String(state.snowSpeed);
+    document.getElementById("val-speed").textContent = `${state.snowSpeed.toFixed(2)}×`;
+    document.getElementById("toggle-shafts").classList.toggle("on", state.showShafts);
+    document.getElementById("toggle-shafts").setAttribute("aria-checked", String(state.showShafts));
+    document.querySelectorAll(".theme-chip").forEach((b) => {
       b.classList.toggle("active", parseInt(b.dataset.theme, 10) === state.skyTheme);
     });
     if (qs.has("cam") && CAM_PRESETS[qs.get("cam")]) {
@@ -2718,6 +4381,7 @@
         b.classList.toggle("active", b.dataset.cam === qs.get("cam"));
       });
     }
+    syncPacingUI();
 
     // =========================================================================
     // 8. RESIZE & MAIN RENDER LOOP
@@ -2736,7 +4400,6 @@
 
     window.addEventListener("resize", handleResize);
     handleResize();
-    updateSpecBox();
 
     let lastTime = performance.now();
     let smoothHover = 0.0;
@@ -2746,17 +4409,65 @@
       lastTime = now;
       state.time += dt;
 
-      // Smooth critically-damped spring for ceiling sliding panels
+      // Decay interactive tree shimmer wave & snow flurry boost smoothly
+      state.treeShimmer = Math.max(0, state.treeShimmer - dt * 0.85);
+      state.flurryBoost = Math.max(0, state.flurryBoost - dt * 0.42);
+
+      // Advance 3-phase sky & tree choreography clock when playing
+      const tl = TIMELINES[state.pacingMode];
+      if (state.ritualPlaying) {
+        const prevT = state.ritualTime;
+        state.ritualTime = Math.min(tl.duration, state.ritualTime + dt);
+        const treeStartT = state.pacingMode === "silky" ? 5.0 : 7.1;
+        if (!state.treeBurstFired && prevT < treeStartT && state.ritualTime >= treeStartT) {
+          state.treeBurstFired = true;
+          spawnWorldBurst([-0.08, 0.12, -1.45], 26, "255, 224, 128");
+          playChime(1.16);
+        }
+        const starBurstT = state.pacingMode === "silky" ? 9.4 : 11.4;
+        if (!state.starBurstFired && prevT < starBurstT && state.ritualTime >= starBurstT) {
+          state.starBurstFired = true;
+          state.treeShimmer = 1.0;
+          spawnWorldBurst([-0.08, 1.98, -1.45], 34, "255, 236, 152");
+          playChime(1.36);
+        }
+        if (state.ritualTime >= tl.duration) {
+          state.ritualPlaying = false;
+          syncPlayButtonUI();
+        }
+      }
+
+      const ritual = evaluateRitual(state.ritualTime, state.pacingMode);
       const prevOpen = state.open;
-      const stiffness = state.draggingMode === "swipe" ? 65.0 : 28.0;
-      const damping = state.draggingMode === "swipe" ? 15.0 : 9.8;
-      const force = (state.targetOpen - state.open) * stiffness;
-      state.openVel += (force - state.openVel * damping) * dt;
-      state.open = Math.max(0.0, Math.min(1.0, state.open + state.openVel * dt));
+
+      if (!state.ritualManualControl && (state.ritualPlaying || state.scrubbingTimeline || qs.has("t"))) {
+        state.targetOpen = ritual.skyOpen;
+        state.open = ritual.skyOpen;
+        if (prevOpen < 0.12 && state.open >= 0.12) {
+          reseedSnowForOpen(0.35);
+        }
+        if (state.open > prevOpen + 0.002 && state.open < 0.99 && Math.random() < 0.25) {
+          spawnSeamSparks(2);
+        }
+      } else {
+        // Smooth critically-damped spring for direct swipe & manual slider control
+        const stiffness = state.draggingMode === "swipe" ? 65.0 : 28.0;
+        const damping = state.draggingMode === "swipe" ? 15.0 : 9.8;
+        const force = (state.targetOpen - state.open) * stiffness;
+        state.openVel += (force - state.openVel * damping) * dt;
+        state.open = Math.max(0.0, Math.min(1.0, state.open + state.openVel * dt));
+      }
+      // Subtle guided pitch during Phases 2-3 so floor reticle & hero tree stay cleanly framed
+      if (!state.ritualManualControl && !state.userCameraOverride) {
+        const dipStart = state.pacingMode === "silky" ? 2.7 : 4.8;
+        const dipEnd = state.pacingMode === "silky" ? 4.3 : 6.0;
+        const dip = smootherstep(rangeProgress(state.ritualTime, dipStart, dipEnd));
+        state.targetPitch = lerp(CAM_PRESETS.home.pitch, 0.11, dip);
+      }
       const openSpeed = (state.open - prevOpen) / Math.max(dt, 0.001);
 
       // Smooth camera interpolation
-      const camLerp = 1 - Math.exp(-7.5 * dt);
+      const camLerp = 1 - Math.exp(-6.5 * dt);
       state.yaw += (state.targetYaw - state.yaw) * camLerp;
       state.pitch += (state.targetPitch - state.pitch) * camLerp;
       for (let i = 0; i < 3; i++) {
@@ -2795,9 +4506,10 @@
 
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-      // Render synchronized 2D overlay (3D snowflakes, sparkles, ceiling gesture guide)
-      updateAndDrawOverlay(dt, basis);
+      // Render synchronized 2D overlay (constellations, 3-tier snow, diegetic ritual cues, sparkles)
+      updateAndDrawOverlay(dt, basis, ritual);
       syncOpenUI();
+      syncTimelineUI(ritual);
       updateAudio(dt, openSpeed);
 
       requestAnimationFrame(frame);

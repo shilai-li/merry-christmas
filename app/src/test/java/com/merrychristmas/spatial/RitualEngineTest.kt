@@ -5,25 +5,46 @@ import com.merrychristmas.spatial.model.RitualAct
 import com.merrychristmas.spatial.model.RitualAudioCue
 import com.merrychristmas.spatial.model.RitualEngine
 import com.merrychristmas.spatial.model.RitualPhase
-import com.merrychristmas.spatial.model.SantaHatState
+import com.merrychristmas.spatial.model.RitualUiState
 import com.merrychristmas.spatial.model.SkyTheme
 import com.merrychristmas.spatial.model.TreeGrowthBeat
 import com.merrychristmas.spatial.model.TreeTheme
-import com.merrychristmas.spatial.spatial.MINI_SANTA_BELOW_HEAD_METERS
-import com.merrychristmas.spatial.spatial.MINI_SANTA_DISTANCE_AHEAD_METERS
-import com.merrychristmas.spatial.spatial.MINI_SANTA_SCALE
-import com.merrychristmas.spatial.spatial.SANTA_HAT_REST_BELOW_HEAD_METERS
-import com.merrychristmas.spatial.spatial.SANTA_HAT_REST_CLOSER_OFFSET_METERS
-import com.merrychristmas.spatial.spatial.SANTA_HAT_REST_RIGHT_OFFSET_METERS
-import com.merrychristmas.spatial.spatial.Vec3
+import com.merrychristmas.spatial.ui.ControlPanelStateHolder
 import java.io.File
-import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RitualEngineTest {
+
+    @Test
+    fun startsInClosedCeilingOpeningWithNoAutoOpenAndIntroPromptVisible() {
+        val engine = RitualEngine()
+        assertFalse("Default engine enables full sky & tree ritual", engine.skyOnlyMode)
+        assertEquals(RitualPhase.CEILING_OPENING, engine.phase)
+        assertEquals(RitualAct.ACT1_CEILING_SKY, engine.act)
+        assertEquals(0f, engine.ceilingOpen, 0.0001f)
+        assertEquals(0f, engine.targetCeilingOpen, 0.0001f)
+        assertEquals(0f, engine.reticleRevealAlpha, 0.0001f)
+
+        val initialSnap = engine.snapshotUiState()
+        assertTrue(initialSnap.introPromptVisible)
+        assertFalse(initialSnap.treeShowcaseReady)
+
+        // Idling for 2 full seconds must NOT auto-open the ceiling
+        repeat(120) { engine.step(1f / 60f) }
+        assertEquals(0f, engine.ceilingOpen, 0.0001f)
+        assertEquals(0f, engine.targetCeilingOpen, 0.0001f)
+        assertEquals(RitualPhase.CEILING_OPENING, engine.phase)
+        assertTrue(engine.snapshotUiState().introPromptVisible)
+
+        // Opening past 0.02f hides the closed-ceiling intro pill
+        engine.setTargetCeilingOpen(1f)
+        repeat(45) { engine.step(1f / 60f) }
+        assertTrue(engine.ceilingOpen > RitualEngine.INTRO_PROMPT_MAX_OPEN)
+        assertFalse(engine.snapshotUiState().introPromptVisible)
+    }
 
     @Test
     fun ceilingSwipeClampsAndConvergesWithSpringPhysics() {
@@ -119,11 +140,12 @@ class RitualEngineTest {
     }
 
     @Test
-    fun skyOnlyModeNeverEntersTreePlacementOrSpawnsFinale() {
+    fun skyOnlyModeNeverEntersTreePlacementOrSpawnsTree() {
         val engine = RitualEngine(skyOnlyMode = true)
         assertTrue(engine.skyOnlyMode)
         assertTrue(engine.constellationsEnabled)
         assertEquals(RitualPhase.CEILING_OPENING, engine.phase)
+        assertTrue(engine.snapshotUiState().introPromptVisible)
 
         val emittedCues = mutableListOf<RitualAudioCue>()
         engine.setTargetCeilingOpen(1f)
@@ -135,8 +157,6 @@ class RitualEngineTest {
         assertEquals(RitualPhase.CEILING_OPENING, engine.phase)
         assertEquals(RitualAct.ACT1_CEILING_SKY, engine.act)
         assertEquals(0f, engine.heroTreeGrowthProgress, 0.0001f)
-        assertFalse(engine.evaluateSantaAnimation().visible)
-        assertFalse(engine.evaluateGiftReveal().giftVisible)
         assertEquals(0f, engine.evaluateHeroTreeGrowth().baseScale, 0.0001f)
         assertTrue(emittedCues.contains(RitualAudioCue.SEAL_BREAK))
         assertFalse(emittedCues.contains(RitualAudioCue.RETICLE_READY))
@@ -147,7 +167,6 @@ class RitualEngineTest {
         engine.replayTreeGrowth()
         engine.beginMoveTree()
         assertFalse(engine.confirmTreePlacement())
-        assertFalse(engine.openMysteryGift())
         repeat(60) { emittedCues.addAll(engine.step(1f / 60f)) }
         assertEquals(RitualPhase.CEILING_OPENING, engine.phase)
         assertEquals(0f, engine.treeGrowthProgress, 0.0001f)
@@ -155,133 +174,13 @@ class RitualEngineTest {
         val snap = engine.snapshotUiState()
         assertTrue(snap.skyOnlyMode)
         assertTrue(snap.constellationsEnabled)
+        assertFalse(snap.introPromptVisible)
+        assertFalse(snap.treeShowcaseReady)
         assertEquals(RitualPhase.CEILING_OPENING, snap.phase)
     }
 
     @Test
-    fun startsInPutOnSantaHatWithClosedCeilingLockedMiniSantaAndRestHat() {
-        val engine = RitualEngine()
-        assertEquals(RitualPhase.PUT_ON_SANTA_HAT, engine.phase)
-        assertEquals(RitualAct.ACT1_CEILING_SKY, engine.act)
-        assertEquals(0f, engine.ceilingOpen, 0.0001f)
-        assertEquals(0f, engine.targetCeilingOpen, 0.0001f)
-        assertEquals(SantaHatState.FLOATING_REST, engine.hatState)
-        assertTrue(engine.evaluateSantaAnimation().visible)
-        assertFalse(engine.evaluateSantaAnimation().blessingVisible)
-
-        // First valid HMD pose locks mini Santa once at ~0.90 m ahead, headY - 0.34 m
-        engine.updateHeadPose(0f, 1.55f, 0f, forwardX = 0f, forwardZ = -1f)
-        assertTrue(engine.miniSantaAnchorLocked)
-        val anchor = engine.getMiniSantaAnchorPosition()
-        assertEquals(0f, anchor.x, 0.001f)
-        assertEquals(1.55f - MINI_SANTA_BELOW_HEAD_METERS, anchor.y, 0.001f)
-        assertEquals(-MINI_SANTA_DISTANCE_AHEAD_METERS, anchor.z, 0.001f)
-
-        val hatRest = engine.getHatRestPosition()
-        assertEquals(SANTA_HAT_REST_RIGHT_OFFSET_METERS, hatRest.x, 0.001f)
-        assertEquals(1.55f - SANTA_HAT_REST_BELOW_HEAD_METERS, hatRest.y, 0.001f)
-        assertEquals(
-            -(MINI_SANTA_DISTANCE_AHEAD_METERS - SANTA_HAT_REST_CLOSER_OFFSET_METERS),
-            hatRest.z,
-            0.001f
-        )
-
-        val hatSnap = engine.evaluateSantaHat()
-        assertTrue(hatSnap.visible)
-        assertTrue(hatSnap.showTargetHalo)
-        assertTrue(hatSnap.showHatHalo)
-        assertEquals(MINI_SANTA_SCALE, hatSnap.scale, 0.0001f)
-
-        // Turning head around must NOT slide mini Santa away while user reaches for the hat
-        engine.updateHeadPose(0.15f, 1.55f, 0.10f, forwardX = 1f, forwardZ = 0f)
-        assertEquals(anchor, engine.getMiniSantaAnchorPosition())
-        assertEquals(hatRest, engine.getHatRestPosition())
-    }
-
-    @Test
-    fun draggingHatFarAwayAndReleasingSpringsBackToRestInPutOnSantaHat() {
-        val engine = RitualEngine()
-        engine.updateHeadPose(0f, 1.55f, 0f, forwardX = 0f, forwardZ = -1f)
-        val rest = engine.getHatRestPosition()
-
-        assertTrue(engine.beginHatDrag())
-        assertEquals(SantaHatState.DRAGGING, engine.hatState)
-
-        // Drag far to the right, well outside the 0.28 m release snap radius
-        assertFalse(engine.applyHatDragDeltaMeters(Vec3(0.45f, -0.10f, 0.05f)))
-        assertFalse(engine.applyHatDragDeltaMeters(Vec3(0.40f, 0.0f, 0.0f)))
-        assertEquals(RitualPhase.PUT_ON_SANTA_HAT, engine.phase)
-        assertEquals(0f, engine.targetCeilingOpen, 0.0001f)
-
-        // Release -> RETURNING, never transitions out of PUT_ON_SANTA_HAT
-        assertFalse(engine.endHatDrag())
-        assertEquals(SantaHatState.RETURNING, engine.hatState)
-        assertEquals(RitualPhase.PUT_ON_SANTA_HAT, engine.phase)
-
-        // Step simulation -> springs cleanly back to FLOATING_REST at rest spot
-        repeat(180) { engine.step(1f / 60f) }
-        assertEquals(SantaHatState.FLOATING_REST, engine.hatState)
-        assertEquals(RitualPhase.PUT_ON_SANTA_HAT, engine.phase)
-        assertEquals(0f, engine.targetCeilingOpen, 0.0001f)
-        val pos = engine.evaluateSantaHat().worldPosition
-        val dist = sqrt(
-            (pos.x - rest.x) * (pos.x - rest.x) +
-                (pos.y - rest.y) * (pos.y - rest.y) +
-                (pos.z - rest.z) * (pos.z - rest.z)
-        )
-        assertTrue("Hat should return to rest offset (dist=$dist)", dist <= 0.03f)
-    }
-
-    @Test
-    fun draggingHatWithinSnapThresholdAndTapFallbackTransitionToCeilingOpening() {
-        val engine = RitualEngine()
-        engine.updateHeadPose(0f, 1.55f, 0f, forwardX = 0f, forwardZ = -1f)
-        val target = engine.evaluateSantaHat().targetHeadWorldPos
-        val rest = engine.getHatRestPosition()
-
-        assertTrue(engine.beginHatDrag())
-        // Move straight within < 0.18 m snap threshold in two smooth steps
-        val delta = target - rest
-        assertFalse(engine.applyHatDragDeltaMeters(delta * 0.45f))
-        assertTrue(engine.evaluateSantaHat().proximityToHead > 0.2f)
-        assertTrue(engine.applyHatDragDeltaMeters(delta * 0.45f))
-
-        assertEquals(SantaHatState.SNAPPED, engine.hatState)
-        assertEquals(RitualPhase.CEILING_OPENING, engine.phase)
-        val snapCues = engine.step(1f / 60f)
-        assertTrue(snapCues.contains(RitualAudioCue.HAT_SNAP_CHIME))
-        assertFalse(engine.evaluateSantaHat().showTargetHalo)
-
-        // After ~0.8 s celebration hop, targetCeilingOpen flips to 1f automatically
-        repeat(55) { engine.step(1f / 60f) }
-        assertEquals(1f, engine.targetCeilingOpen, 0.0001f)
-        assertTrue(engine.ceilingOpen > 0f)
-
-        // Tap fallback flies the hat in an arc onto mini Santa's head over ~0.65 s
-        val tapEngine = RitualEngine()
-        tapEngine.updateHeadPose(0f, 1.55f, 0f, forwardX = 0f, forwardZ = -1f)
-        assertTrue(tapEngine.onSantaHatTapped())
-        assertEquals(SantaHatState.FLYING_TO_HEAD, tapEngine.hatState)
-        repeat(45) { tapEngine.step(1f / 60f) }
-        assertEquals(SantaHatState.SNAPPED, tapEngine.hatState)
-        assertEquals(RitualPhase.CEILING_OPENING, tapEngine.phase)
-        repeat(55) { tapEngine.step(1f / 60f) }
-        assertEquals(1f, tapEngine.targetCeilingOpen, 0.0001f)
-
-        // Release-snap test: releasing at ~0.22 m (between 0.18 m and 0.28 m) snaps on release
-        val relEngine = RitualEngine()
-        relEngine.updateHeadPose(0f, 1.55f, 0f, forwardX = 0f, forwardZ = -1f)
-        val relTarget = relEngine.evaluateSantaHat().targetHeadWorldPos
-        assertTrue(relEngine.beginHatDrag())
-        assertFalse(relEngine.updateHatDirectPinchPosition(Vec3(relTarget.x + 0.22f, relTarget.y, relTarget.z)))
-        assertEquals(SantaHatState.DRAGGING, relEngine.hatState)
-        assertTrue(relEngine.endHatDrag())
-        assertEquals(SantaHatState.SNAPPED, relEngine.hatState)
-        assertEquals(RitualPhase.CEILING_OPENING, relEngine.phase)
-    }
-
-    @Test
-    fun noLeftoverWatchReferencesOrMaterialImportsInMainSources() {
+    fun noLeftoverWatchReferencesMaterialImportsOrSantaRuntimeLoadingInMainSources() {
         val candidates = listOf(File("src/main/java"), File("app/src/main/java"))
         val mainJava = candidates.firstOrNull { it.isDirectory }
             ?: error("Could not locate app/src/main/java")
@@ -297,7 +196,8 @@ class RitualEngineTest {
             )
         }
         val watchRegex = Regex("\\b\\w*watch\\w*\\b", RegexOption.IGNORE_CASE)
-        val materialImportRegex = Regex("^\\s*import\\s+(androidx\\.compose\\.material|com\\.google\\.android\\.material)\\b")
+        val materialImportRegex = Regex("^\\s*import\\s+(androidx\\.compose\\.material|com\\.google\\.android\\.material|android\\.material)\\b")
+        val retiredGlbRegex = Regex("santa|mystery_gift|pico_space_pro", RegexOption.IGNORE_CASE)
         mainJava.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { file ->
             file.readLines().forEachIndexed { idx, line ->
                 assertFalse(
@@ -308,18 +208,40 @@ class RitualEngineTest {
                     "Forbidden Material/Material3 import in ${file.name}:${idx + 1}: $line",
                     materialImportRegex.containsMatchIn(line)
                 )
+                assertFalse(
+                    "Retired Santa/gift/headset reference in ${file.name}:${idx + 1}: $line",
+                    retiredGlbRegex.containsMatchIn(line)
+                )
             }
         }
+        val modelsDir = listOf(File("src/main/assets/models"), File("app/src/main/assets/models"))
+            .firstOrNull { it.isDirectory }
+            ?: error("Could not locate app/src/main/assets/models")
+        listOf(
+            "hero_santa.glb",
+            "hero_santa_hatless.glb",
+            "santa_hat.glb",
+            "mystery_gift_base.glb",
+            "mystery_gift_lid.glb",
+            "pico_space_pro.glb"
+        ).forEach { retired ->
+            assertFalse(
+                "Retired GLB asset must be removed from APK assets: $retired",
+                File(modelsDir, retired).exists()
+            )
+        }
+        val sceneCtrl = File(mainJava, "com/merrychristmas/spatial/scene/ChristmasSceneController.kt").readText()
+        assertFalse(
+            "ChristmasSceneController must never load SNOWFLAKE_CRYSTAL GLB",
+            sceneCtrl.contains("SpatialAssetId.SNOWFLAKE_CRYSTAL")
+        )
     }
 
     @Test
-    fun fullDiegeticRitualLoopTransitionsEmitsCuesAndSupportsMoveAndReplay() {
+    fun fullThreePhaseSkyAndTreeLoopTransitionsCleanlyAndSupportsReplayWithoutBounceBack() {
         val engine = RitualEngine()
-        assertFalse("Default engine enables full diegetic ritual", engine.skyOnlyMode)
-        assertEquals(RitualPhase.PUT_ON_SANTA_HAT, engine.phase)
         val emittedCues = mutableListOf<RitualAudioCue>()
 
-        // Beat 0: Snap floating hat onto mini Santa's head -> CEILING_OPENING
         engine.updateHeadPose(0f, 1.55f, 0f, forwardX = 0f, forwardZ = -1f)
         engine.updateDetectedPlanes(
             ceilingY = 2.80f,
@@ -328,13 +250,12 @@ class RitualEngineTest {
             floorY = 0.0f,
             planeCount = 4
         )
-        assertTrue(engine.beginHatDrag())
-        assertTrue(engine.updateHatDirectPinchPosition(engine.evaluateSantaHat().targetHeadWorldPos))
-        assertEquals(RitualPhase.CEILING_OPENING, engine.phase)
-        assertEquals(SantaHatState.SNAPPED, engine.hatState)
 
-        // Beat 1: Celebration hop (~0.8 s) -> ceiling opens >= 0.96f + 1.5 s pause -> CHOOSE_TREE_LOCATION
+        // Phase 1: User opens sky -> ceiling glides open over 3.5 s, reticle fades in 0.82..0.96,
+        // enters CHOOSE_TREE_LOCATION at >= 0.96 with 0.0 s dead hold while gliding to 1.0f
+        engine.setTargetCeilingOpen(1f)
         var framesAtHighOpen = 0
+        var sawReticleOverlap = false
         for (i in 0 until 720) {
             if (engine.ceilingOpen >= RitualEngine.CHOOSE_TREE_TRIGGER_OPEN_THRESHOLD &&
                 engine.phase == RitualPhase.CEILING_OPENING
@@ -342,146 +263,83 @@ class RitualEngineTest {
                 framesAtHighOpen++
             }
             emittedCues.addAll(engine.step(1f / 60f))
+            if (engine.phase == RitualPhase.CEILING_OPENING &&
+                engine.ceilingOpen in 0.83f..0.955f &&
+                engine.snapshotUiState().reticleRevealAlpha in 0.001f..0.999f
+            ) {
+                sawReticleOverlap = true
+            }
             if (engine.phase == RitualPhase.CHOOSE_TREE_LOCATION) break
         }
         assertEquals(RitualPhase.CHOOSE_TREE_LOCATION, engine.phase)
         assertEquals(1f, engine.targetCeilingOpen, 0.0001f)
-        assertTrue(
-            "Should pause ~1.5 s after reaching 0.96 open (observed ${framesAtHighOpen / 60f}s)",
-            framesAtHighOpen >= 85
+        assertEquals(
+            "Should transition with 0.0 s dead hold once reaching 0.96 open (observed ${framesAtHighOpen / 60f}s)",
+            0,
+            framesAtHighOpen
         )
-        assertTrue(emittedCues.contains(RitualAudioCue.HAT_SNAP_CHIME))
+        assertTrue("Reticle should fade in during 0.82..0.96 ceiling overlap", sawReticleOverlap)
+        assertTrue("Ceiling should still smoothly glide the final 0.96..1.0 tail", engine.ceilingOpen < 1f)
+        assertEquals(1f, engine.snapshotUiState().reticleRevealAlpha, 0.0001f)
         assertTrue(emittedCues.contains(RitualAudioCue.SEAL_BREAK))
         assertTrue(emittedCues.contains(RitualAudioCue.RETICLE_READY))
 
-        // Beat 2: Aim reticle & confirm spot via confirmTreeLocation() (clamped 0.85 m from +2.5 m wall)
+        // Let the ceiling finish gliding smoothly to 1.0f while reticle stays 1.0f
+        repeat(60) { engine.step(1f / 60f) }
+        assertEquals(1f, engine.ceilingOpen, 0.001f)
+        assertEquals(1f, engine.snapshotUiState().reticleRevealAlpha, 0.0001f)
+        assertEquals(1f, engine.snapshotUiState().snowSwell, 0.0001f)
+
+        // Phase 2: Aim reticle & confirm spot via confirmTreeLocation() (clamped 0.85 m from +2.5 m wall)
         engine.updateReticleTarget(4.5f, -1.6f)
         assertTrue("Reticle must stay >= 0.85 m from +2.5 m wall", engine.reticleTargetX <= 1.651f)
-        assertFalse(engine.openMysteryGift())
         assertTrue(engine.confirmTreeLocation())
-        assertEquals(RitualPhase.SANTA_HOVER_TREE_GROW, engine.phase)
+        assertEquals(RitualPhase.TREE_BLOOM, engine.phase)
+        assertEquals(RitualAct.ACT3_TREE_BLOOM, engine.act)
         assertTrue(engine.treePlaced)
+        assertFalse(engine.snapshotUiState().treeShowcaseReady)
         assertEquals(1.65f, engine.floorPlacement.xMeters, 0.01f)
         assertEquals(-1.60f, engine.floorPlacement.zMeters, 0.01f)
         emittedCues.addAll(engine.step(1f / 60f))
         assertTrue(emittedCues.contains(RitualAudioCue.TREE_PLACED))
 
-        // Beat 3: Santa descends over ~3.2s, hero tree grows over ~6.5s, waits ~2.5s -> MYSTERY_GIFT_READY
-        repeat(220) { emittedCues.addAll(engine.step(1f / 60f)) }
-        assertTrue("Santa arrives after ~3.2s", engine.santaArrivalProgress >= 0.99f)
-        assertTrue(engine.evaluateSantaAnimation().blessingVisible)
-        assertTrue(emittedCues.contains(RitualAudioCue.SANTA_BLESSING))
-        assertEquals(RitualPhase.SANTA_HOVER_TREE_GROW, engine.phase)
-
-        for (i in 0 until 420) {
+        // Phase 3: Hero tree blooms smoothly over ~5.5 s, showcase dock flips on at >= 0.98f,
+        // and phase rests serenely in TREE_BLOOM (never transitions to any gift phase)
+        var showcaseReadyAt = -1f
+        for (i in 1..420) {
             emittedCues.addAll(engine.step(1f / 60f))
-            if (engine.phase == RitualPhase.MYSTERY_GIFT_READY) break
+            if (showcaseReadyAt < 0f && engine.snapshotUiState().treeShowcaseReady) {
+                showcaseReadyAt = engine.heroTreeGrowthProgress
+            }
         }
-        assertEquals(RitualPhase.MYSTERY_GIFT_READY, engine.phase)
-        assertEquals(1f, engine.heroTreeGrowthProgress, 0.001f)
+        assertEquals(RitualPhase.TREE_BLOOM, engine.phase)
+        assertEquals(1f, engine.heroTreeGrowthProgress, 0.0001f)
+        assertTrue("Showcase dock should become ready at >= 0.98f (was $showcaseReadyAt)", showcaseReadyAt in 0.98f..0.995f)
+        assertTrue(engine.snapshotUiState().treeShowcaseReady)
         assertTrue(emittedCues.contains(RitualAudioCue.TRUNK_SPROUT))
         assertTrue(emittedCues.contains(RitualAudioCue.TIER_UNFOLD))
         assertTrue(emittedCues.contains(RitualAudioCue.ORNAMENTS_SPARKLE))
         assertTrue(emittedCues.contains(RitualAudioCue.TOPPER_FINALE))
-
-        // Beat 4a: Gift drifts from Santa to user over ~2.0s
-        repeat(140) { emittedCues.addAll(engine.step(1f / 60f)) }
-        assertEquals(1f, engine.giftDriftProgress, 0.001f)
-        assertTrue(engine.snapshotUiState().isGiftReadyToOpen)
-        assertTrue(emittedCues.contains(RitualAudioCue.GIFT_APPEARED))
-        val sealedGift = engine.evaluateGiftReveal()
-        assertTrue(sealedGift.giftVisible)
-        assertTrue(sealedGift.lidVisible)
-        assertFalse(sealedGift.headsetVisible)
-
-        // Beat 4b: Open Mystery Gift -> lid lifts/tilts/fades & PICO Space Pro rises + spins
-        assertTrue(engine.openMysteryGift())
-        assertEquals(RitualPhase.GIFT_OPENED_PICO, engine.phase)
-        repeat(100) { emittedCues.addAll(engine.step(1f / 60f)) }
-        assertTrue(emittedCues.contains(RitualAudioCue.GIFT_OPENED))
-        val openedGift = engine.evaluateGiftReveal(baseRimYMeters = 0.1905f)
-        assertEquals(1f, openedGift.openProgress, 0.001f)
-        assertEquals(0.32f, openedGift.lidLiftMeters, 0.002f)
-        assertEquals(32f, openedGift.lidTiltDegrees, 0.2f)
-        assertEquals(0f, openedGift.lidOpacity, 0.01f)
-        assertFalse(openedGift.lidVisible)
-        assertTrue(openedGift.headsetVisible)
-        assertEquals(0.1905f + 0.28f, openedGift.headsetRiseMeters, 0.005f)
-        assertEquals(1.25f, openedGift.headsetScale, 0.01f)
-
-        // Tapping headset applies joyful spin impulse & chime
-        val yawBeforeTap = engine.headsetSpinAngleDegrees
-        assertTrue(engine.onHeadsetTapped())
-        repeat(10) { emittedCues.addAll(engine.step(1f / 60f)) }
-        assertTrue(emittedCues.contains(RitualAudioCue.HEADSET_SPIN_CHIME))
-        val yawDelta = (engine.headsetSpinAngleDegrees - yawBeforeTap + 360f) % 360f
-        assertTrue("Tap spin impulse must noticeably rotate headset (delta=$yawDelta)", yawDelta > 18f)
 
         // Move Tree cleanly re-enters CHOOSE_TREE_LOCATION
         engine.beginMoveTree()
         assertEquals(RitualPhase.CHOOSE_TREE_LOCATION, engine.phase)
         assertFalse(engine.treePlaced)
         assertEquals(0f, engine.heroTreeGrowthProgress, 0.0001f)
-        assertFalse(engine.evaluateGiftReveal().giftVisible)
+        assertFalse(engine.snapshotUiState().treeShowcaseReady)
 
-        // Replay Story resets back to closed PUT_ON_SANTA_HAT with mini Santa hatless & floating hat
+        // Replay while ceiling is at 1.0f glides closed smoothly WITHOUT bouncing back into CHOOSE_TREE_LOCATION
         engine.replayFullRitual()
-        assertEquals(RitualPhase.PUT_ON_SANTA_HAT, engine.phase)
-        assertEquals(SantaHatState.FLOATING_REST, engine.hatState)
+        assertEquals(RitualPhase.CEILING_OPENING, engine.phase)
         assertEquals(0f, engine.targetCeilingOpen, 0.0001f)
         assertEquals(0f, engine.heroTreeGrowthProgress, 0.0001f)
-        assertTrue(engine.evaluateSantaAnimation().visible)
-        assertFalse(engine.evaluateSantaAnimation().blessingVisible)
-        assertTrue(engine.evaluateSantaHat().showTargetHalo)
-    }
-
-    @Test
-    fun santaSmoothlyScalesUpFromMiniToFullHoverAndIndirectDragAssistsDepth() {
-        val engine = RitualEngine()
-        engine.updateHeadPose(0f, 1.55f, 0f, forwardX = 0f, forwardZ = -1f)
-        engine.updateDetectedPlanes(
-            ceilingY = 2.80f,
-            ceilingSpanX = 5.0f,
-            ceilingSpanZ = 5.0f,
-            floorY = 0.0f,
-            planeCount = 4
-        )
-        // Pure 2D indirect drag (dz = 0) straight over Santa's head assists depth & snaps cleanly
-        val target = engine.evaluateSantaHat().targetHeadWorldPos
-        val rest = engine.getHatRestPosition()
-        assertTrue(engine.beginHatDrag())
-        val dx = (target.x - rest.x) / 6f
-        val dy = (target.y - rest.y) / 6f
-        var snapped = false
-        for (i in 0 until 6) {
-            if (engine.applyHatDragDeltaMeters(Vec3(dx, dy, 0f), isIndirect = true)) {
-                snapped = true
-                break
-            }
-        }
-        assertTrue("Indirect 2D drag across head should snap into 0.18 m sphere", snapped)
-        assertEquals(RitualPhase.CEILING_OPENING, engine.phase)
-
-        // Advance to CHOOSE_TREE_LOCATION -> mini Santa still 0.36x hovering up near open sky
-        val miniStartY = engine.getMiniSantaAnchorPosition().y
-        for (i in 0 until 720) {
+        repeat(300) {
             engine.step(1f / 60f)
-            if (engine.phase == RitualPhase.CHOOSE_TREE_LOCATION) break
+            assertEquals("Closing after replay must never bounce back to CHOOSE_TREE_LOCATION", RitualPhase.CEILING_OPENING, engine.phase)
+            assertEquals("Reticle must stay hidden while closing after replay", 0f, engine.snapshotUiState().reticleRevealAlpha, 1e-6f)
         }
-        val waitPose = engine.evaluateSantaHoverPose()
-        assertEquals(MINI_SANTA_SCALE, waitPose.scale, 0.001f)
-        assertTrue("Waiting mini Santa should rise above initial height", waitPose.position.y > miniStartY + 0.25f)
-
-        // Confirm tree location -> Santa starts at exact wait pose (0.36x) and scales smoothly to 0.72..0.85x
-        assertTrue(engine.confirmTreeLocation(0f, -1.8f))
-        val plantStartPose = engine.evaluateSantaHoverPose()
-        assertEquals(MINI_SANTA_SCALE, plantStartPose.scale, 0.001f)
-        assertEquals(waitPose.position.x, plantStartPose.position.x, 0.01f)
-        assertEquals(waitPose.position.y, plantStartPose.position.y, 0.02f)
-
-        repeat(210) { engine.step(1f / 60f) }
-        val grownPose = engine.evaluateSantaHoverPose()
-        assertTrue("Final Santa scale should be in 0.72..0.85 (was ${grownPose.scale})", grownPose.scale in 0.72f..0.85f)
+        assertEquals(0f, engine.ceilingOpen, 0.005f)
+        assertTrue("Intro pill should reappear once ceiling closes <= 0.02f", engine.snapshotUiState().introPromptVisible)
     }
 
     @Test
@@ -525,59 +383,6 @@ class RitualEngineTest {
     }
 
     @Test
-    fun giftRevealStartsOnVelvetCradleRisesMonotonicallyAndFinishesMidFlightDriftSmoothly() {
-        val rimY = 0.1905f
-        val start = RitualEngine.evaluateGiftRevealAt(
-            giftVisible = true,
-            isOpened = true,
-            driftProgress = 1f,
-            openProgress = 0f,
-            baseRimYMeters = rimY
-        )
-        assertTrue("Headset rests above velvet pillow (0.118 m)", start.headsetRiseMeters >= 0.118f)
-        assertTrue("Headset starts tucked below box rim (0.1905 m)", start.headsetRiseMeters < rimY)
-        assertEquals(1f, start.lidOpacity, 0.001f)
-        assertTrue(start.lidVisible)
-
-        val mid = RitualEngine.evaluateGiftRevealAt(
-            giftVisible = true,
-            isOpened = true,
-            driftProgress = 1f,
-            openProgress = 0.55f,
-            baseRimYMeters = rimY
-        )
-        val end = RitualEngine.evaluateGiftRevealAt(
-            giftVisible = true,
-            isOpened = true,
-            driftProgress = 1f,
-            openProgress = 1.0f,
-            baseRimYMeters = rimY
-        )
-        assertTrue(mid.headsetRiseMeters > start.headsetRiseMeters && mid.headsetRiseMeters < end.headsetRiseMeters)
-        assertTrue(mid.lidLiftMeters > 0f && mid.lidLiftMeters < end.lidLiftMeters)
-        assertTrue(mid.lidTiltDegrees > 0f && mid.lidTiltDegrees < end.lidTiltDegrees)
-        assertTrue(mid.lidOpacity in 0f..1f && end.lidOpacity == 0f)
-        assertEquals(rimY + 0.28f, end.headsetRiseMeters, 0.002f)
-        assertEquals(1.25f, end.headsetScale, 0.005f)
-
-        // Opening mid-flight preserves driftProgress without snapping and finishes smoothly to 1f
-        val engine = RitualEngine()
-        engine.replayTreeGrowth()
-        for (i in 0 until 600) {
-            engine.step(1f / 60f)
-            if (engine.phase == RitualPhase.MYSTERY_GIFT_READY) break
-        }
-        assertEquals(RitualPhase.MYSTERY_GIFT_READY, engine.phase)
-        repeat(40) { engine.step(1f / 60f) } // ~0.33 driftProgress
-        val driftBeforeOpen = engine.giftDriftProgress
-        assertTrue(driftBeforeOpen in 0.20f..0.55f)
-        assertTrue(engine.openMysteryGift())
-        assertEquals(driftBeforeOpen, engine.giftDriftProgress, 0.001f)
-        repeat(120) { engine.step(1f / 60f) }
-        assertEquals(1f, engine.giftDriftProgress, 0.001f)
-    }
-
-    @Test
     fun stagedGrowthTimelineUnfoldsStrictlyBottomToTop() {
         val impact = RitualEngine.evaluateTreeGrowthAt(0.03f)
         assertEquals(TreeGrowthBeat.SEED_IMPACT, impact.activeBeat)
@@ -608,12 +413,13 @@ class RitualEngineTest {
     }
 
     @Test
-    fun replayableInteractionsCycleThemesTriggerFlurryAndAllowCeilingToggleInAct3() {
+    fun replayableInteractionsCycleThemesTriggerFlurryShimmerAndAllowCeilingToggleInAct3() {
         val engine = RitualEngine(skyOnlyMode = false)
 
-        // Fast-forward to Act 3
+        // Fast-forward to TREE_BLOOM
         engine.replayTreeGrowth()
         repeat(600) { engine.step(1f / 60f) }
+        assertEquals(RitualPhase.TREE_BLOOM, engine.phase)
         assertEquals(RitualAct.ACT3_TREE_BLOOM, engine.act)
 
         // Tap sky cycles all 3 moods
@@ -621,24 +427,28 @@ class RitualEngineTest {
         assertEquals(SkyTheme.SILENT_MIDNIGHT_CLEAR, engine.cycleSkyTheme())
         assertEquals(SkyTheme.NORDIC_EMERALD_AURORA, engine.cycleSkyTheme())
 
-        // Tap tree cycles lighting theme and launches snow flurry burst
+        // Tap tree cycles lighting theme, launches snow flurry burst & sparkle shimmer
         val nextTreeTheme = engine.onTreeTapped()
         assertEquals(TreeTheme.NORDIC_AURORA_GLOW, nextTreeTheme)
         assertTrue(engine.snowFlurryIntensity >= 0.8f)
+        assertEquals(1f, engine.treeShimmerIntensity, 0.0001f)
 
-        // Snow flurry decays smoothly over time
+        // Snow flurry and shimmer decay smoothly over time
         repeat(360) { engine.step(1f / 60f) }
         assertEquals(0f, engine.snowFlurryIntensity, 0.001f)
+        assertEquals(0f, engine.treeShimmerIntensity, 0.001f)
 
-        // Closing the ceiling during Act 3 keeps the grown tree alive
+        // Closing the ceiling during TREE_BLOOM keeps the grown tree alive
         engine.setTargetCeilingOpen(0f)
         repeat(270) { engine.step(1f / 60f) }
         assertEquals(0f, engine.ceilingOpen, 0.01f)
-        assertEquals(RitualAct.ACT3_TREE_BLOOM, engine.act)
+        assertEquals(RitualPhase.TREE_BLOOM, engine.phase)
         assertEquals(1f, engine.treeGrowthProgress, 0.001f)
+        assertFalse("Intro pill stays hidden when closing ceiling during TREE_BLOOM", engine.snapshotUiState().introPromptVisible)
 
-        // Full ritual replay returns cleanly to Act 1
+        // Full ritual replay returns cleanly to CEILING_OPENING
         engine.replayFullRitual()
+        assertEquals(RitualPhase.CEILING_OPENING, engine.phase)
         assertEquals(RitualAct.ACT1_CEILING_SKY, engine.act)
         assertEquals(0f, engine.treeGrowthProgress, 0.001f)
         assertEquals(0f, engine.starDescentProgress, 0.001f)
@@ -686,15 +496,11 @@ class RitualEngineTest {
         assertEquals(4.60f, engine.ceilingPlacement.widthMeters, 0.01f)
         assertEquals(3.80f, engine.ceilingPlacement.depthMeters, 0.01f)
 
-        // While CLOSED, turning head 90° (+X), -90° (-X), or 180° (-Z) NEVER shifts the swipe start side
+        // While CLOSED, turning head never shifts the swipe start side
         engine.updateHeadPose(0f, 1.55f, 0f, forwardX = 1f, forwardZ = 0f)
         assertEquals(180f, kotlin.math.abs(engine.ceilingPlacement.yawDegrees), 0.01f)
-        assertEquals(4.60f, engine.ceilingPlacement.widthMeters, 0.01f)
-        assertEquals(3.80f, engine.ceilingPlacement.depthMeters, 0.01f)
-
         engine.updateHeadPose(0f, 1.55f, 0f, forwardX = -1f, forwardZ = 0f)
         assertEquals(180f, kotlin.math.abs(engine.ceilingPlacement.yawDegrees), 0.01f)
-
         engine.updateHeadPose(0f, 1.55f, 0f, forwardX = 0f, forwardZ = -1f)
         assertEquals(180f, kotlin.math.abs(engine.ceilingPlacement.yawDegrees), 0.01f)
 
@@ -702,7 +508,6 @@ class RitualEngineTest {
         engine.reanchorTreeToUser()
         assertEquals(180f, kotlin.math.abs(engine.ceilingPlacement.yawDegrees), 0.01f)
 
-        // While OPEN, turning head around also never flips the room
         engine.setTargetCeilingOpen(0.6f)
         repeat(60) { engine.step(1f / 60f) }
         engine.updateHeadPose(0f, 1.55f, 0f, forwardX = 1f, forwardZ = 0f)
@@ -713,7 +518,7 @@ class RitualEngineTest {
     }
 
     @Test
-    fun toggleFlagsAndPermissionReflectImmediatelyInUiSnapshot() {
+    fun toggleFlagsAndDiscretePanelFilterBehaveCleanly() {
         val engine = RitualEngine()
         assertTrue(engine.snapshotUiState().constellationsEnabled)
 
@@ -730,8 +535,15 @@ class RitualEngineTest {
         assertTrue(snap.hudHidden)
         assertTrue(snap.spatialDataPermissionGranted)
 
-        engine.setConstellationsEnabled(true)
-        assertTrue(engine.snapshotUiState().constellationsEnabled)
+        val base = RitualUiState(phase = RitualPhase.CEILING_OPENING, ceilingOpenProgress = 0.0f)
+        assertTrue(ControlPanelStateHolder.hasDiscretePanelChange(base, base.copy(introPromptVisible = false)))
+        assertTrue(ControlPanelStateHolder.hasDiscretePanelChange(base, base.copy(treeShowcaseReady = true)))
+        assertFalse(
+            ControlPanelStateHolder.hasDiscretePanelChange(
+                base,
+                base.copy(ceilingOpenProgress = 0.015f, snowSwell = 0.25f, reticleRevealAlpha = 0.5f, treeGrowthProgress = 0.7f)
+            )
+        )
     }
 
     @Test
@@ -778,5 +590,283 @@ class RitualEngineTest {
         threads.forEach { it.join(5000L) }
         assertEquals(null, failure.get())
         assertTrue(engine.ceilingOpen in 0f..1f)
+    }
+
+    @Test
+    fun smootherstepIsC2SmoothMonotonicBoundedAndHandlesNonFiniteInputs() {
+        assertEquals(0f, RitualEngine.smootherstep(-1f), 1e-6f)
+        assertEquals(0f, RitualEngine.smootherstep(0f), 1e-6f)
+        assertEquals(0.5f, RitualEngine.smootherstep(0.5f), 1e-6f)
+        assertEquals(1f, RitualEngine.smootherstep(1f), 1e-6f)
+        assertEquals(1f, RitualEngine.smootherstep(2f), 1e-6f)
+        assertEquals(0f, RitualEngine.smootherstep(Float.NaN), 1e-6f)
+        assertEquals(0f, RitualEngine.smootherstep(Float.NEGATIVE_INFINITY), 1e-6f)
+        assertEquals(1f, RitualEngine.smootherstep(Float.POSITIVE_INFINITY), 1e-6f)
+
+        // Exact quintic 6t^5 - 15t^4 + 10t^3 at t = 0.25 and t = 0.75
+        assertEquals(0.103515625f, RitualEngine.smootherstep(0.25f), 1e-6f)
+        assertEquals(0.896484375f, RitualEngine.smootherstep(0.75f), 1e-6f)
+
+        // Zero first and second derivatives at endpoints (C2 continuity)
+        assertEquals(0f, RitualEngine.smootherstepDerivative(0f), 1e-6f)
+        assertEquals(1.875f, RitualEngine.smootherstepDerivative(0.5f), 1e-6f)
+        assertEquals(0f, RitualEngine.smootherstepDerivative(1f), 1e-6f)
+        assertEquals(0f, RitualEngine.smootherstepSecondDerivative(0f), 1e-6f)
+        assertEquals(0f, RitualEngine.smootherstepSecondDerivative(0.5f), 1e-6f)
+        assertEquals(0f, RitualEngine.smootherstepSecondDerivative(1f), 1e-6f)
+
+        var prev = -1f
+        var prevSlope = 0f
+        val samples = 200
+        for (i in 0..samples) {
+            val t = i.toFloat() / samples
+            val y = RitualEngine.smootherstep(t)
+            val sym = RitualEngine.smootherstep(1f - t)
+            assertTrue("smootherstep must be in [0, 1] at t=$t", y in 0f..1f)
+            assertTrue("smootherstep must be monotonic non-decreasing at t=$t", y >= prev - 1e-6f)
+            assertEquals("smootherstep must be symmetric at t=$t", 1f, y + sym, 1e-5f)
+            val slope = RitualEngine.smootherstepDerivative(t)
+            assertTrue("Derivative must vary continuously", kotlin.math.abs(slope - prevSlope) < 0.04f)
+            prev = y
+            prevSlope = slope
+        }
+    }
+
+    @Test
+    fun noDeadAirPauseBetweenCeilingGlideAndTreeBloom() {
+        val engine = RitualEngine()
+        engine.updateHeadPose(0f, 1.55f, 0f, forwardX = 0f, forwardZ = -1f)
+        engine.updateDetectedPlanes(2.80f, 5.0f, 5.0f, 0.0f, 4)
+
+        val dt = 1f / 60f
+        engine.setTargetCeilingOpen(1f)
+        var prevVel = 0f
+        var maxVelJump = 0f
+        var chooseTreeTime = -1f
+        var fullOpenTime = -1f
+        for (frame in 1..360) {
+            engine.step(dt)
+            val t = frame * dt
+            val vel = engine.ceilingOpenVelocity
+            maxVelJump = maxOf(maxVelJump, kotlin.math.abs(vel - prevVel))
+            prevVel = vel
+            if (chooseTreeTime < 0f && engine.phase == RitualPhase.CHOOSE_TREE_LOCATION) {
+                chooseTreeTime = t
+                assertTrue(
+                    "Ceiling should still be finishing 0.96..1.0 glide on entry (was ${engine.ceilingOpen})",
+                    engine.ceilingOpen in 0.96f..0.995f
+                )
+            }
+            if (fullOpenTime < 0f && engine.ceilingOpen >= 0.9995f) {
+                fullOpenTime = t
+                break
+            }
+        }
+        assertTrue("Total glide should stay in cozy 3.2..3.7 s range (was $fullOpenTime)", fullOpenTime in 3.2f..3.7f)
+        assertTrue(
+            "CHOOSE_TREE_LOCATION should enter before full open with overlap (tail=${fullOpenTime - chooseTreeTime})",
+            fullOpenTime - chooseTreeTime in 0.30f..0.85f
+        )
+        assertTrue("Ceiling glide velocity must remain smooth with no kink (maxJump=$maxVelJump)", maxVelJump < 0.025f)
+
+        // Confirm tree -> ~5.5 s bloom finishes cleanly in TREE_BLOOM
+        assertTrue(engine.confirmTreeLocation(0f, -1.8f))
+        var bloomDoneTime = -1f
+        for (frame in 1..420) {
+            engine.step(dt)
+            val t = frame * dt
+            if (bloomDoneTime < 0f && engine.heroTreeGrowthProgress >= 0.9995f) {
+                bloomDoneTime = t
+                break
+            }
+        }
+        assertTrue("Tree bloom should finish around 5.5 s (was $bloomDoneTime)", bloomDoneTime in 5.35f..5.65f)
+        assertEquals(RitualPhase.TREE_BLOOM, engine.phase)
+        assertEquals(1f, engine.heroTreeGrowthProgress, 0.0001f)
+    }
+
+    @Test
+    fun snowSwellFollowsSmootherstepFrom012To100AndZeroesWhenDisabled() {
+        assertEquals(0f, RitualEngine.computeSnowSwell(0f), 1e-6f)
+        assertEquals(0f, RitualEngine.computeSnowSwell(0.119f), 1e-6f)
+        assertEquals(0f, RitualEngine.computeSnowSwell(0.12f), 1e-6f)
+        assertEquals(0.5f, RitualEngine.computeSnowSwell(0.56f), 1e-5f)
+        assertEquals(1f, RitualEngine.computeSnowSwell(1.0f), 1e-6f)
+        assertEquals(0f, RitualEngine.computeSnowSwell(0.75f, snowEnabled = false), 1e-6f)
+        assertEquals(0f, RitualEngine.computeSnowSwell(Float.NaN, snowEnabled = true), 1e-6f)
+
+        val engine = RitualEngine()
+        assertEquals(0f, engine.snapshotUiState().snowSwell, 1e-6f)
+        engine.setTargetCeilingOpen(1f)
+        var prevSwell = 0f
+        repeat(240) {
+            engine.step(1f / 60f)
+            val snap = engine.snapshotUiState()
+            val expected = RitualEngine.computeSnowSwell(snap.ceilingOpenProgress, snap.snowEnabled)
+            assertEquals(expected, snap.snowSwell, 1e-5f)
+            assertEquals(expected, engine.snowSwell, 1e-5f)
+            assertTrue("snowSwell must be monotonic non-decreasing while opening", snap.snowSwell >= prevSwell - 1e-6f)
+            if (snap.ceilingOpenProgress <= 0.12f) {
+                assertEquals(0f, snap.snowSwell, 1e-6f)
+            }
+            prevSwell = snap.snowSwell
+        }
+        assertEquals(1f, engine.snapshotUiState().snowSwell, 1e-5f)
+
+        // Disabling snow zeroes snowSwell immediately on next snapshot
+        engine.setSnowEnabled(false)
+        assertEquals(0f, engine.snapshotUiState().snowSwell, 1e-6f)
+        assertEquals(0f, engine.snowSwell, 1e-6f)
+        engine.setSnowEnabled(true)
+        assertEquals(1f, engine.snapshotUiState().snowSwell, 1e-5f)
+    }
+
+    @Test
+    fun reticleRevealAlphaOverlapsCeilingOpeningStaysOneWhileChoosingAndFadesAfterPlanting() {
+        val engine = RitualEngine()
+        engine.updateHeadPose(0f, 1.55f, 0f, forwardX = 0f, forwardZ = -1f)
+        engine.updateDetectedPlanes(2.80f, 5.0f, 5.0f, 0.0f, 4)
+        assertEquals(0f, engine.snapshotUiState().reticleRevealAlpha, 1e-6f)
+
+        engine.setTargetCeilingOpen(1f)
+        val dt = 1f / 60f
+        var prevAlpha = 0f
+        var overlapFrames = 0
+        var sessionAtReveal = -1
+        for (i in 0 until 300) {
+            engine.step(dt)
+            val snap = engine.snapshotUiState()
+            if (snap.phase == RitualPhase.CEILING_OPENING) {
+                if (snap.ceilingOpenProgress < RitualEngine.RETICLE_REVEAL_START_OPEN) {
+                    assertEquals(0f, snap.reticleRevealAlpha, 1e-6f)
+                } else {
+                    if (sessionAtReveal < 0) sessionAtReveal = engine.reticleSessionId
+                    assertEquals("Reticle session must stay stable during fade-in", sessionAtReveal, engine.reticleSessionId)
+                    assertTrue(
+                        "reticleRevealAlpha must increase smoothly during 0.82..0.96",
+                        snap.reticleRevealAlpha >= prevAlpha - 1e-6f
+                    )
+                    if (snap.reticleRevealAlpha in 0.001f..0.999f) overlapFrames++
+                    prevAlpha = snap.reticleRevealAlpha
+                }
+            } else if (snap.phase == RitualPhase.CHOOSE_TREE_LOCATION) {
+                assertEquals("Reticle session must not re-seed/jump at 0.96 transition", sessionAtReveal, engine.reticleSessionId)
+                assertEquals(1f, snap.reticleRevealAlpha, 1e-6f)
+                break
+            }
+        }
+        assertEquals(RitualPhase.CHOOSE_TREE_LOCATION, engine.phase)
+        assertTrue("Overlap ramp should span ~0.4 s (frames=$overlapFrames)", overlapFrames in 18..40)
+
+        // Remains 1.0f while choosing tree location as ceiling finishes gliding to 1.0f
+        repeat(60) {
+            engine.step(dt)
+            assertEquals(1f, engine.snapshotUiState().reticleRevealAlpha, 1e-6f)
+        }
+        assertEquals(1f, engine.ceilingOpen, 0.001f)
+
+        // After planting, fades smoothly 1 -> 0 over ~0.50 s without abrupt pop
+        assertTrue(engine.confirmTreeLocation(0f, -1.8f))
+        assertEquals(1f, engine.snapshotUiState().reticleRevealAlpha, 1e-6f)
+        var prevFade = 1f
+        repeat(15) { // 0.25 s
+            engine.step(dt)
+            val a = engine.snapshotUiState().reticleRevealAlpha
+            assertTrue("reticleRevealAlpha must decrease monotonically after planting", a <= prevFade + 1e-6f)
+            prevFade = a
+        }
+        assertEquals(0.5f, engine.snapshotUiState().reticleRevealAlpha, 0.03f)
+        repeat(20) { engine.step(dt) } // >= 0.50 s total
+        assertEquals(0f, engine.snapshotUiState().reticleRevealAlpha, 1e-6f)
+
+        // Sky-only mode always keeps reticleRevealAlpha == 0f
+        val skyOnly = RitualEngine(skyOnlyMode = true)
+        skyOnly.setTargetCeilingOpen(1f)
+        repeat(240) {
+            skyOnly.step(dt)
+            assertEquals(0f, skyOnly.snapshotUiState().reticleRevealAlpha, 1e-6f)
+        }
+    }
+
+    @Test
+    fun reticleAimAndMidGlideReversalAreSmoothlyDampedWithoutPops() {
+        val engine = RitualEngine()
+        engine.updateHeadPose(0f, 1.55f, 0f, forwardX = 0f, forwardZ = -1f)
+        engine.updateDetectedPlanes(2.80f, 5.0f, 5.0f, 0.0f, 4)
+
+        engine.setTargetCeilingOpen(1f)
+        for (i in 0 until 300) {
+            engine.step(1f / 60f)
+            if (engine.phase == RitualPhase.CHOOSE_TREE_LOCATION) break
+        }
+        assertEquals(RitualPhase.CHOOSE_TREE_LOCATION, engine.phase)
+
+        // 1. Reticle aim exponential damping
+        val startX = engine.reticleTargetX
+        engine.updateReticleTarget(startX + 1.20f, -1.6f)
+        assertEquals("Reticle must not teleport before step()", startX, engine.reticleTargetX, 1e-5f)
+        var prevRetX = startX
+        repeat(40) {
+            engine.step(1f / 60f)
+            assertTrue("Reticle must move monotonically toward desired X", engine.reticleTargetX >= prevRetX - 1e-5f)
+            assertTrue("Reticle must not overshoot desired X", engine.reticleTargetX <= startX + 1.201f)
+            prevRetX = engine.reticleTargetX
+        }
+        assertEquals(startX + 1.20f, engine.reticleTargetX, 0.01f)
+
+        // 2. Ceiling mid-glide reversal preserves smooth velocity without overshooting [0, 1]
+        val rev = RitualEngine(skyOnlyMode = true)
+        rev.setTargetCeilingOpen(1f)
+        repeat(90) { rev.step(1f / 60f) } // mid-glide
+        val velBeforeReverse = rev.ceilingOpenVelocity
+        assertTrue(velBeforeReverse > 0.25f)
+        rev.setTargetCeilingOpen(0f)
+        rev.step(1f / 60f)
+        assertTrue(
+            "Reversal must not cause an instant velocity jump (before=$velBeforeReverse, after=${rev.ceilingOpenVelocity})",
+            kotlin.math.abs(rev.ceilingOpenVelocity - velBeforeReverse) < 0.05f
+        )
+        repeat(360) {
+            rev.step(1f / 60f)
+            assertTrue(rev.ceilingOpen in 0f..1f)
+        }
+        assertEquals(0f, rev.ceilingOpen, 0.005f)
+    }
+
+    @Test
+    fun dtSpikesAndNonFiniteInputsNeverPoisonEngineState() {
+        val engine = RitualEngine()
+        engine.setTargetCeilingOpen(Float.NaN)
+        engine.setTargetCeilingOpen(Float.POSITIVE_INFINITY)
+        assertEquals(0f, engine.targetCeilingOpen, 1e-6f)
+
+        engine.setTargetCeilingOpen(1f)
+        engine.step(Float.NaN)
+        engine.step(Float.POSITIVE_INFINITY)
+        engine.step(Float.NEGATIVE_INFINITY)
+        engine.step(-0.5f)
+        engine.step(0f)
+        assertEquals(0f, engine.elapsedSeconds, 1e-6f)
+        assertEquals(0f, engine.ceilingOpen, 1e-6f)
+
+        // Huge dt spike must clamp to MAX_DT_SECONDS
+        engine.step(10.0f)
+        assertEquals(RitualEngine.MAX_DT_SECONDS, engine.elapsedSeconds, 1e-6f)
+        assertTrue(engine.ceilingOpen.isFinite() && engine.ceilingOpen in 0f..0.05f)
+        assertTrue(engine.ceilingOpenVelocity.isFinite())
+
+        engine.triggerSnowFlurry(Float.NaN)
+        engine.setManualCeilingHeightOverride(Float.NaN)
+        engine.setManualTreeDistance(Float.NaN)
+        engine.updateDetectedPlanes(Float.NaN, Float.NaN, Float.NaN, Float.NaN, 1)
+        val snap = engine.snapshotUiState()
+        assertTrue(snap.snowFlurryIntensity.isFinite())
+        assertTrue(snap.snowSwell.isFinite())
+        assertTrue(snap.reticleRevealAlpha.isFinite())
+        assertTrue(snap.ceilingPlacement.heightMeters.isFinite())
+        assertTrue(snap.treeDistanceMeters.isFinite())
+
+        val badTree = RitualEngine.evaluateHeroTreeGrowthAt(Float.NaN, Float.NaN)
+        assertEquals(0f, badTree.baseScale, 1e-6f)
     }
 }

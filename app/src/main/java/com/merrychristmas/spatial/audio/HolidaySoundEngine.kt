@@ -109,15 +109,10 @@ class HolidaySoundEngine(
         val soundId = soundIds[cue] ?: return
         if (!loadedSoundIds.contains(soundId)) return
         val volume = when (cue) {
-            RitualAudioCue.GIFT_OPENED -> 0.88f
             RitualAudioCue.TOPPER_FINALE -> 0.85f
-            RitualAudioCue.HAT_SNAP_CHIME -> 0.84f
             RitualAudioCue.STAR_LANDED,
-            RitualAudioCue.TREE_PLACED,
-            RitualAudioCue.SANTA_BLESSING -> 0.78f
-            RitualAudioCue.GIFT_APPEARED -> 0.72f
-            RitualAudioCue.RETICLE_READY,
-            RitualAudioCue.HEADSET_SPIN_CHIME -> 0.56f
+            RitualAudioCue.TREE_PLACED -> 0.78f
+            RitualAudioCue.RETICLE_READY -> 0.56f
             RitualAudioCue.SNOW_FLURRY_WHOOSH -> 0.45f
             else -> 0.65f
         }
@@ -330,13 +325,6 @@ class HolidaySoundEngine(
         // 2. Keep festive celesta / bell ritual chimes intact for Act 2 & Act 3
         val chimeDir = File(context.cacheDir, CHIME_CACHE_DIR_NAME).apply { mkdirs() }
         val cueSpecs = mapOf(
-            RitualAudioCue.HAT_SNAP_CHIME to listOf(
-                NoteSpec(523.25, 0.00, 0.55, 0.28),
-                NoteSpec(659.25, 0.06, 0.60, 0.28),
-                NoteSpec(783.99, 0.12, 0.72, 0.28),
-                NoteSpec(1046.50, 0.18, 0.95, 0.30),
-                NoteSpec(1318.51, 0.26, 1.10, 0.24)
-            ),
             RitualAudioCue.SKY_THEME_CHIME to listOf(
                 NoteSpec(523.25, 0.0, 0.65, 0.32),
                 NoteSpec(659.25, 0.07, 0.75, 0.28),
@@ -390,30 +378,6 @@ class HolidaySoundEngine(
                 NoteSpec(392.00, 0.0, 0.75, 0.30),
                 NoteSpec(523.25, 0.06, 0.85, 0.28),
                 NoteSpec(783.99, 0.13, 0.95, 0.26)
-            ),
-            RitualAudioCue.SANTA_BLESSING to listOf(
-                NoteSpec(523.25, 0.0, 0.90, 0.26),
-                NoteSpec(659.25, 0.11, 0.95, 0.26),
-                NoteSpec(783.99, 0.22, 1.05, 0.24),
-                NoteSpec(987.77, 0.34, 1.25, 0.22)
-            ),
-            RitualAudioCue.GIFT_APPEARED to listOf(
-                NoteSpec(880.00, 0.0, 0.50, 0.24),
-                NoteSpec(1174.66, 0.09, 0.62, 0.24),
-                NoteSpec(1318.51, 0.18, 0.78, 0.22),
-                NoteSpec(1760.00, 0.28, 0.95, 0.18)
-            ),
-            RitualAudioCue.GIFT_OPENED to listOf(
-                NoteSpec(523.25, 0.0, 1.35, 0.30),
-                NoteSpec(659.25, 0.07, 1.35, 0.28),
-                NoteSpec(783.99, 0.14, 1.45, 0.28),
-                NoteSpec(1046.50, 0.22, 1.60, 0.32),
-                NoteSpec(1318.51, 0.30, 1.70, 0.26),
-                NoteSpec(1567.98, 0.40, 1.90, 0.24)
-            ),
-            RitualAudioCue.HEADSET_SPIN_CHIME to listOf(
-                NoteSpec(1046.50, 0.0, 0.35, 0.22),
-                NoteSpec(1567.98, 0.06, 0.48, 0.20)
             )
         )
 

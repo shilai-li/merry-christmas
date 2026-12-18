@@ -47,24 +47,20 @@ import com.merrychristmas.spatial.spatial.freshTrackingSampleOrNull
 import com.merrychristmas.spatial.spatial.isWithinArmReach
 import com.merrychristmas.spatial.spatial.projectHorizontalDragAlongAxis
 import com.merrychristmas.spatial.ui.ControlPanelStateHolder
-import com.merrychristmas.spatial.ui.GiftBlessingCardMetrics
-import com.merrychristmas.spatial.ui.GiftBlessingCardPanel
-import com.merrychristmas.spatial.ui.HatPromptMetrics
-import com.merrychristmas.spatial.ui.HatPromptPanel
+import com.merrychristmas.spatial.ui.IntroPromptMetrics
+import com.merrychristmas.spatial.ui.IntroPromptPanel
 import com.merrychristmas.spatial.ui.ReticlePromptMetrics
 import com.merrychristmas.spatial.ui.ReticlePromptPanel
 import com.merrychristmas.spatial.ui.RitualControlCallbacks
-import com.pico.spatial.core.container.SpatialViewContent
+import com.merrychristmas.spatial.ui.TreeShowcaseDockMetrics
+import com.merrychristmas.spatial.ui.TreeShowcaseDockPanel
 import com.pico.spatial.core.ecs.AttachmentPanelComponent
-import com.pico.spatial.core.ecs.ViewCoordinateSpace
 import com.pico.spatial.core.math.Vector3
 import com.pico.spatial.tracking.DataProvider
 import com.pico.spatial.tracking.controller.ControllerPose
 import com.pico.spatial.tracking.controller.ControllerTrackingData
 import com.pico.spatial.tracking.controller.ControllerTrackingProvider
 import com.pico.spatial.tracking.hand.HandJoint
-import com.pico.spatial.tracking.hand.HandPinch
-import com.pico.spatial.tracking.hand.HandPose
 import com.pico.spatial.tracking.hand.HandTrackingData
 import com.pico.spatial.tracking.hand.HandTrackingProvider
 import com.pico.spatial.tracking.hmd.HMDTrackingData
@@ -73,15 +69,12 @@ import com.pico.spatial.ui.foundation.content.AttachmentPanelStyle
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.foundation.content.panelSize
 import com.pico.spatial.ui.foundation.gesture.TargetEntity
-import com.pico.spatial.ui.foundation.gesture.data.InteractionKind
 import com.pico.spatial.ui.foundation.gesture.detectSpatialDragGesture
 import com.pico.spatial.ui.foundation.gesture.detectSpatialTapGesture
-import com.pico.spatial.ui.geometry.Offset3D
 import com.pico.spatial.ui.platform.LengthUnit
 import com.pico.spatial.ui.platform.LocalPhysicalLengthConverter
 import com.pico.spatial.ui.platform.Material
 import com.pico.spatial.ui.platform.MaterialHighlight
-import com.pico.spatial.ui.platform.PhysicalLengthConverter
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -99,7 +92,7 @@ import kotlinx.coroutines.withContext
 
 private const val TAG = "HomeStage"
 private const val REQUEST_CODE_SPATIAL_PERMISSIONS = 1225
-private const val FRAME_STEP_DELAY_MS = 16L
+private const val FRAME_STEP_DELAY_MS = 11L
 private const val DRAG_FULL_OPEN_PIXELS = 840f
 private const val CEILING_OPENED_SETTLE_THRESHOLD = 0.992f
 private const val CEILING_CLOSED_SETTLE_THRESHOLD = 0.008f
@@ -109,25 +102,6 @@ private const val CONTROLLER_SAMPLE_TIMEOUT_MS = 600L
 private const val HAND_GRANT_SETTLE_DELAY_MS = 150L
 private const val HAND_RECOVERY_CHECK_DELAY_MS = 1_500L
 private const val HAND_RECOVERY_RESTART_PAUSE_MS = 250L
-private const val PINCH_GRAB_START_VALUE = 0.65f
-private const val PINCH_GRAB_HOLD_VALUE = 0.42f
-private const val PINCH_TIP_START_METERS = 0.028f
-private const val PINCH_TIP_HOLD_METERS = 0.042f
-private const val INDIRECT_HAT_DRAG_GAIN = 1.25f
-
-private enum class PinchHand { NONE, LEFT, RIGHT }
-private enum class ActiveDragTarget { NONE, SANTA_HAT, CEILING }
-
-private data class HandPinchSample(
-    val position: Vec3,
-    val pinchValue: Float,
-    val tipDistanceMeters: Float
-) {
-    val isPinchStart: Boolean
-        get() = pinchValue >= PINCH_GRAB_START_VALUE || tipDistanceMeters <= PINCH_TIP_START_METERS
-    val isPinchHold: Boolean
-        get() = pinchValue >= PINCH_GRAB_HOLD_VALUE || tipDistanceMeters <= PINCH_TIP_HOLD_METERS
-}
 
 private data class ControllerPoseSample(
     val position: Vec3,
@@ -151,43 +125,6 @@ private fun Vector3.isPlausibleTrackingPos(): Boolean {
         abs(z) <= MAX_VALID_TRACKING_COORD_METERS
 }
 
-private fun extractHandPinchSample(handPose: HandPose?, pinch: HandPinch?): HandPinchSample? {
-    val indexTip = handPose
-        ?.let { runCatching { it[HandJoint.Index.INDEX_TIP].position }.getOrNull() }
-        ?.takeIf { it.isPlausibleTrackingPos() }
-    val thumbTip = handPose
-        ?.let { runCatching { it[HandJoint.Index.THUMB_TIP].position }.getOrNull() }
-        ?.takeIf { it.isPlausibleTrackingPos() }
-    val tipMid = if (indexTip != null && thumbTip != null) {
-        Vec3(
-            (indexTip.x + thumbTip.x) * 0.5f,
-            (indexTip.y + thumbTip.y) * 0.5f,
-            (indexTip.z + thumbTip.z) * 0.5f
-        )
-    } else {
-        null
-    }
-    val tipDist = if (indexTip != null && thumbTip != null) {
-        val dx = indexTip.x - thumbTip.x
-        val dy = indexTip.y - thumbTip.y
-        val dz = indexTip.z - thumbTip.z
-        sqrt(dx * dx + dy * dy + dz * dz).takeIf { it.isFinite() } ?: Float.POSITIVE_INFINITY
-    } else {
-        Float.POSITIVE_INFINITY
-    }
-    val pinchPos = pinch?.takeIf { it.isReady }?.pinchPose?.position
-        ?.takeIf { it.isPlausibleTrackingPos() }
-        ?.let { Vec3(it.x, it.y, it.z) }
-        ?: tipMid
-        ?: return null
-    val pinchValue = (pinch?.pinchValue ?: 0f).takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
-    return HandPinchSample(
-        position = pinchPos,
-        pinchValue = pinchValue,
-        tipDistanceMeters = tipDist
-    )
-}
-
 private fun extractControllerSample(pose: ControllerPose?): ControllerPoseSample? {
     if (pose == null) return null
     val p = pose.position
@@ -201,67 +138,14 @@ private fun extractControllerSample(pose: ControllerPose?): ControllerPoseSample
     )
 }
 
-private fun dist3(a: Vec3, b: Vec3): Float {
-    val dx = a.x - b.x
-    val dy = a.y - b.y
-    val dz = a.z - b.z
-    return sqrt(dx * dx + dy * dy + dz * dz)
-}
-
 /**
- * Converts an incremental `detectSpatialDragGesture` `dragAmount` (in `ViewCoordinateSpace.Local`
- * pixels, where `+Y` is down) into a Stage-world 3D translation delta in meters (`+Y` is up).
- */
-private fun convertDragPixelsToStageDelta(
-    dragAmount: Offset3D,
-    content: SpatialViewContent?,
-    sceneController: ChristmasSceneController,
-    lengthConverter: PhysicalLengthConverter,
-    interactionKind: InteractionKind
-): Vec3 {
-    val viewDelta = if (content != null) {
-        runCatching {
-            val origin = content.convertPosition(
-                Vector3.ZERO,
-                ViewCoordinateSpace.Local,
-                content.localSpatialCoordinateSpace
-            )
-            val end = content.convertPosition(
-                Vector3(dragAmount.x, dragAmount.y, dragAmount.z),
-                ViewCoordinateSpace.Local,
-                content.localSpatialCoordinateSpace
-            )
-            Vector3(end.x - origin.x, end.y - origin.y, end.z - origin.z)
-        }.getOrNull()?.takeIf { it.x.isFinite() && it.y.isFinite() && it.z.isFinite() }
-    } else {
-        null
-    } ?: run {
-        val metersPerPx = with(lengthConverter) { dpToLength(1f.toDp(), LengthUnit.Meters) }
-            .takeIf { it.isFinite() && it > 0f } ?: 0.001f
-        Vector3(
-            dragAmount.x * metersPerPx,
-            -dragAmount.y * metersPerPx,
-            dragAmount.z * metersPerPx
-        )
-    }
-    val stageDelta = sceneController.convertViewDeltaToStage(viewDelta)
-    val gain = when (interactionKind) {
-        InteractionKind.DirectPinch, InteractionKind.Poke -> 1.0f
-        else -> INDIRECT_HAT_DRAG_GAIN
-    }
-    return stageDelta * gain
-}
-
-/**
- * Root Full Space (`StageStyle.Mixed`) composable orchestrating the pure, uncluttered diegetic
- * 3D Christmas ritual (zero floating menus):
- * 1. Miniature hatless Santa appears right in front of the user; drag (direct pinch, eye-pinch,
- *    controller, or tap fallback) his floating hat onto his head.
- * 2. Santa celebrates and the real ceiling glides smoothly open left -> right with massive
- *    stone-gate rumble, 6K winter sky, curved 3D aurora, constellations, stars, and slow snow.
- * 3. Aim & tap the glowing floor reticle (or `Plant Here`) to plant the real Christmas tree.
- * 4. Santa scales up & glides beside the growing tree, floats a mystery gift box, and opens it to
- *    reveal the spinning PICO Space Pro with replayable sky-tap, tree-tap, and `Replay Story`.
+ * Root Full Space (`StageStyle.Mixed`) composable orchestrating the streamlined 3-phase
+ * Mixed Reality Christmas sky & tree ritual:
+ * 1. Clean closed room ceiling; swipe/drag left -> right (or tap `Open Sky`) to glide open the
+ *    6K winter night sky, curved 3D aurora curtains, constellations, stars, and slow layered snow.
+ * 2. Aim & tap the glowing floor reticle (or `Plant Tree`) to place the hero Nordmann fir.
+ * 3. The Christmas tree blooms smoothly over 5.5 s and rests serenely beneath the open sky with
+ *    replayable sky-tap, tree-tap, ceiling-swipe, and the compact Cloud Crystal showcase dock.
  */
 @Composable
 fun HomeStage() {
@@ -280,7 +164,6 @@ fun HomeStage() {
     }
     val soundEngine = remember(context) { HolidaySoundEngine(context, scope) }
     val twoHandDetector = remember { TwoHandGestureDetector() }
-    val spatialContentRef = remember { AtomicReference<SpatialViewContent?>(null) }
 
     val hmdProvider = remember { HMDTrackingProvider() }
     val controllerProvider = remember { ControllerTrackingProvider() }
@@ -301,8 +184,6 @@ fun HomeStage() {
     val headPacketSeq = remember { AtomicLong(0L) }
     val latestRightAimRayRef = remember { AtomicReference<SpatialRay?>(null) }
     val latestRightControllerRayRef = remember { AtomicReference<SpatialRay?>(null) }
-    val latestLeftPinchRef = remember { AtomicReference<HandPinchSample?>(null) }
-    val latestRightPinchRef = remember { AtomicReference<HandPinchSample?>(null) }
     val latestLeftPalmRef = remember { AtomicReference<Vec3?>(null) }
     val latestRightPalmRef = remember { AtomicReference<Vec3?>(null) }
     val latestHandPinchBoostRef = remember { AtomicBoolean(false) }
@@ -316,9 +197,8 @@ fun HomeStage() {
     val controllerPacketSeq = remember { AtomicLong(0L) }
     val handsActiveTimestamp = remember { AtomicLong(0L) }
 
-    // Mutual-exclusion refs between SDK detectSpatialDragGesture and direct near-hand pinch-grab
-    val activeSpatialDragOnHatRef = remember { AtomicBoolean(false) }
-    val directPinchHandRef = remember { AtomicReference(PinchHand.NONE) }
+    // Pause raised-hand swipe detector while a direct SpatialDragGesture is driving the ceiling
+    val activeSpatialDragOnCeilingRef = remember { AtomicBoolean(false) }
 
     var permissionGranted by remember {
         mutableStateOf(context.hasPermission(PICO_SPATIAL_DATA_PERMISSION))
@@ -403,11 +283,16 @@ fun HomeStage() {
         }
     }
 
-    // Callbacks for the compact floating Cloud Crystal diegetic prompt & blessing/reveal cards
+    // Callbacks for the compact floating Cloud Crystal diegetic pills
     val controlCallbacks = remember(engine) {
         object : RitualControlCallbacks {
             private fun publishNow() {
                 ControlPanelStateHolder.publish(engine.snapshotUiState())
+            }
+
+            override fun onOpenSky() {
+                engine.setTargetCeilingOpen(1f)
+                publishNow()
             }
 
             override fun onConfirmTreePlacement() {
@@ -416,20 +301,18 @@ fun HomeStage() {
                 }
             }
 
-            override fun onOpenMysteryGift() {
-                if (engine.openMysteryGift()) {
-                    publishNow()
-                }
-            }
-
-            override fun onMoveTree() {
-                engine.beginMoveTree()
+            override fun onCycleSkyTheme() {
+                engine.cycleSkyTheme()
                 publishNow()
             }
 
+            override fun onTriggerSnowFlurry() {
+                engine.triggerSnowFlurry(1f)
+            }
+
             override fun onReplayRitual() {
-                activeSpatialDragOnHatRef.set(false)
-                directPinchHandRef.set(PinchHand.NONE)
+                activeSpatialDragOnCeilingRef.set(false)
+                twoHandDetector.reset()
                 engine.replayFullRitual()
                 publishNow()
             }
@@ -437,10 +320,10 @@ fun HomeStage() {
     }
 
     // Native Cloud Crystal AttachmentPanel styles & exact physical meter scales
-    val hatPromptStyle = remember {
+    val introPromptStyle = remember {
         AttachmentPanelStyle(
             backgroundMaterial = Material.Regular,
-            cornerRadius = HatPromptMetrics.CornerRadiusDp,
+            cornerRadius = IntroPromptMetrics.CornerRadiusDp,
             highlight = MaterialHighlight.Automatic
         )
     }
@@ -451,22 +334,22 @@ fun HomeStage() {
             highlight = MaterialHighlight.Automatic
         )
     }
-    val blessingCardStyle = remember {
+    val showcaseDockStyle = remember {
         AttachmentPanelStyle(
             backgroundMaterial = Material.Regular,
-            cornerRadius = GiftBlessingCardMetrics.CornerRadiusDp,
+            cornerRadius = TreeShowcaseDockMetrics.CornerRadiusDp,
             highlight = MaterialHighlight.Automatic
         )
     }
-    val hatPromptPanelSize = panelSize(
-        HatPromptMetrics.PanelWidthDp,
-        HatPromptMetrics.PanelHeightDp
+    val introPromptPanelSize = panelSize(
+        IntroPromptMetrics.PanelWidthDp,
+        IntroPromptMetrics.PanelHeightDp
     )
-    val hatPromptPhysicalScale = remember(lengthConverter) {
+    val introPromptPhysicalScale = remember(lengthConverter) {
         val naturalWidthMeters = lengthConverter
-            .dpToLength(HatPromptMetrics.PanelWidthDp, LengthUnit.Meters)
+            .dpToLength(IntroPromptMetrics.PanelWidthDp, LengthUnit.Meters)
             .takeIf { it.isFinite() }?.coerceAtLeast(0.10f) ?: 0.50f
-        (HatPromptMetrics.PHYSICAL_WIDTH_METERS / naturalWidthMeters).coerceIn(0.05f, 4.0f)
+        (IntroPromptMetrics.PHYSICAL_WIDTH_METERS / naturalWidthMeters).coerceIn(0.05f, 4.0f)
     }
     val reticlePromptPanelSize = panelSize(
         ReticlePromptMetrics.PanelWidthDp,
@@ -478,15 +361,15 @@ fun HomeStage() {
             .takeIf { it.isFinite() }?.coerceAtLeast(0.10f) ?: 0.50f
         (ReticlePromptMetrics.PHYSICAL_WIDTH_METERS / naturalWidthMeters).coerceIn(0.05f, 4.0f)
     }
-    val blessingCardPanelSize = panelSize(
-        GiftBlessingCardMetrics.PanelWidthDp,
-        GiftBlessingCardMetrics.PanelHeightDp
+    val showcaseDockPanelSize = panelSize(
+        TreeShowcaseDockMetrics.PanelWidthDp,
+        TreeShowcaseDockMetrics.PanelHeightDp
     )
-    val blessingCardPhysicalScale = remember(lengthConverter) {
+    val showcaseDockPhysicalScale = remember(lengthConverter) {
         val naturalWidthMeters = lengthConverter
-            .dpToLength(GiftBlessingCardMetrics.PanelWidthDp, LengthUnit.Meters)
+            .dpToLength(TreeShowcaseDockMetrics.PanelWidthDp, LengthUnit.Meters)
             .takeIf { it.isFinite() }?.coerceAtLeast(0.10f) ?: 0.50f
-        (GiftBlessingCardMetrics.PHYSICAL_WIDTH_METERS / naturalWidthMeters).coerceIn(0.05f, 4.0f)
+        (TreeShowcaseDockMetrics.PHYSICAL_WIDTH_METERS / naturalWidthMeters).coerceIn(0.05f, 4.0f)
     }
 
     // Tracking providers + cleanup lifecycle
@@ -547,7 +430,6 @@ fun HomeStage() {
         )
 
         onDispose {
-            spatialContentRef.set(null)
             runCatching { hmdProvider.removeListener(hmdListener) }
             runCatching { controllerProvider.removeListener(controllerListener) }
             runCatching { hmdProvider.stop() }
@@ -564,8 +446,6 @@ fun HomeStage() {
     DisposableEffect(handPermissionGranted) {
         if (!handPermissionGranted) {
             activeHandProviderRef.set(null)
-            latestLeftPinchRef.set(null)
-            latestRightPinchRef.set(null)
             latestLeftPalmRef.set(null)
             latestRightPalmRef.set(null)
             latestRightAimRayRef.set(null)
@@ -579,13 +459,6 @@ fun HomeStage() {
             val handListener = DataProvider.DataListener<HandTrackingData> { data ->
                 runCatching {
                     val nowMs = System.currentTimeMillis()
-                    val leftPinch = extractHandPinchSample(data.left, data.leftPinch)
-                    val rightPinch = extractHandPinchSample(data.right, data.rightPinch)
-                    latestLeftPinchRef.set(leftPinch)
-                    latestRightPinchRef.set(rightPinch)
-                    if (leftPinch != null) leftHandTimestampMs.set(nowMs)
-                    if (rightPinch != null) rightHandTimestampMs.set(nowMs)
-
                     val leftPalm = data.left
                         ?.let { runCatching { it[HandJoint.Index.PALM].position }.getOrNull() }
                         ?.takeIf { it.isPlausibleTrackingPos() }
@@ -596,6 +469,8 @@ fun HomeStage() {
                         ?.let { Vec3(it.x, it.y, it.z) }
                     latestLeftPalmRef.set(leftPalm)
                     latestRightPalmRef.set(rightPalm)
+                    if (leftPalm != null) leftHandTimestampMs.set(nowMs)
+                    if (rightPalm != null) rightHandTimestampMs.set(nowMs)
                     latestHandPinchBoostRef.set(
                         (data.leftPinch?.pinchValue ?: 0f) > 0.55f ||
                             (data.rightPinch?.pinchValue ?: 0f) > 0.55f
@@ -612,7 +487,7 @@ fun HomeStage() {
                             ).takeIf { it.isValid() }
                         }
                     )
-                    if (leftPinch != null || rightPinch != null || leftPalm != null || rightPalm != null) {
+                    if (leftPalm != null || rightPalm != null) {
                         handsActiveTimestamp.set(nowMs)
                     }
                     handPacketSeq.incrementAndGet()
@@ -669,8 +544,6 @@ fun HomeStage() {
                 if (started) {
                     runCatching { provider.stop() }
                 }
-                latestLeftPinchRef.set(null)
-                latestRightPinchRef.set(null)
                 latestLeftPalmRef.set(null)
                 latestRightPalmRef.set(null)
                 latestRightAimRayRef.set(null)
@@ -694,20 +567,21 @@ fun HomeStage() {
         )
     }
 
-    // Load miniature hatless Santa, floating hat, sky dome, aurora & snowflakes immediately
+    // Staggered async GLB pre-warm: sky dome + aurora curtains in parallel first, then hero tree
     LaunchedEffect(sceneController) {
         sceneController.loadAuthoredAssetsAsync(skyOnlyMode = engine.skyOnlyMode)
     }
 
-    // Smooth ~60 Hz ECS animation + direct near-hand pinch-grab loop (zero per-frame Compose recomposition!)
+    // Smooth ~90 Hz ECS animation loop (zero per-frame Compose recomposition!)
     LaunchedEffect(sceneController) {
         var lastNanos = System.nanoTime()
+        var smoothedDt = 0f
         var lastPublishedPhase: RitualPhase? = null
-        var lastPublishedHatSnapped: Boolean? = null
+        var lastPublishedIntroVisible: Boolean? = null
+        var lastPublishedShowcaseReady: Boolean? = null
         var lastPublishedSky: SkyTheme? = null
         var lastPublishedTree: TreeTheme? = null
-        var lastPublishedGiftReady: Boolean? = null
-        var lastPublishedBlessingVisible: Boolean? = null
+        var lastPublishedTreePlaced: Boolean? = null
         var lastPublishedSkyOnly: Boolean? = null
         var anchoredTreeForRun = false
         var prevCeilingOpen = engine.ceilingOpen
@@ -720,8 +594,10 @@ fun HomeStage() {
             while (isActive) {
                 val now = System.nanoTime()
                 val nowMs = System.currentTimeMillis()
-                val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0.001f, RitualEngine.MAX_DT_SECONDS)
+                val rawDt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0.001f, RitualEngine.MAX_DT_SECONDS)
                 lastNanos = now
+                smoothedDt = if (smoothedDt <= 0f) rawDt else smoothedDt * 0.65f + rawDt * 0.35f
+                val dt = smoothedDt.coerceIn(0.001f, RitualEngine.MAX_DT_SECONDS)
 
                 val headPos = latestHeadPoseRef.get()
                 val headFwdXZ = latestHeadForwardXZRef.get()
@@ -733,21 +609,21 @@ fun HomeStage() {
                     planeTracker.onHeadPoseUpdated(headPos)
                 }
 
-                val freshLeftPinch = freshTrackingSampleOrNull(
-                    latestLeftPinchRef.get(),
+                val freshLeftPalm = freshTrackingSampleOrNull(
+                    latestLeftPalmRef.get(),
                     leftHandTimestampMs.get(),
                     nowMs,
                     HAND_SAMPLE_TIMEOUT_MS
-                )?.takeIf { !hasHead || isWithinArmReach(it.position, headPos) }
-                val freshRightPinch = freshTrackingSampleOrNull(
-                    latestRightPinchRef.get(),
+                )?.takeIf { !hasHead || isWithinArmReach(it, headPos) }
+                val freshRightPalm = freshTrackingSampleOrNull(
+                    latestRightPalmRef.get(),
                     rightHandTimestampMs.get(),
                     nowMs,
                     HAND_SAMPLE_TIMEOUT_MS
-                )?.takeIf { !hasHead || isWithinArmReach(it.position, headPos) }
+                )?.takeIf { !hasHead || isWithinArmReach(it, headPos) }
                 val handsRecentlyActive =
-                    freshLeftPinch != null ||
-                        freshRightPinch != null ||
+                    freshLeftPalm != null ||
+                        freshRightPalm != null ||
                         (nowMs - handsActiveTimestamp.get()) < HAND_SAMPLE_TIMEOUT_MS
                 val freshLeftCtrl = freshTrackingSampleOrNull(
                     latestLeftControllerRef.get(),
@@ -762,84 +638,23 @@ fun HomeStage() {
                     CONTROLLER_SAMPLE_TIMEOUT_MS
                 )?.takeIf { !hasHead || isWithinArmReach(it.position, headPos) }
 
-                // Direct near-hand pinch-grab for the floating Santa hat (within 0.18 m of hat)
-                if (!engine.skyOnlyMode && engine.phase == RitualPhase.PUT_ON_SANTA_HAT) {
-                    if (!activeSpatialDragOnHatRef.get()) {
-                        when (directPinchHandRef.get()) {
-                            PinchHand.NONE -> {
-                                val hatBrimPos = engine.evaluateSantaHat().worldPosition
-                                val hatCenter = Vec3(hatBrimPos.x, hatBrimPos.y + 0.025f, hatBrimPos.z)
-                                val chosen = when {
-                                    freshRightPinch != null &&
-                                        freshRightPinch.isPinchStart &&
-                                        dist3(freshRightPinch.position, hatCenter) <= RitualEngine.HAT_DIRECT_PINCH_GRAB_RADIUS_METERS ->
-                                        PinchHand.RIGHT to freshRightPinch
-                                    freshLeftPinch != null &&
-                                        freshLeftPinch.isPinchStart &&
-                                        dist3(freshLeftPinch.position, hatCenter) <= RitualEngine.HAT_DIRECT_PINCH_GRAB_RADIUS_METERS ->
-                                        PinchHand.LEFT to freshLeftPinch
-                                    else -> null
-                                }
-                                if (chosen != null && engine.beginHatDrag(chosen.second.position)) {
-                                    directPinchHandRef.set(chosen.first)
-                                    Log.i(TAG, "Direct near-hand hat grab started (${chosen.first})")
-                                }
-                            }
-
-                            PinchHand.LEFT -> {
-                                if (freshLeftPinch != null && freshLeftPinch.isPinchHold) {
-                                    val snapped = engine.updateHatDirectPinchPosition(freshLeftPinch.position)
-                                    if (snapped || engine.phase != RitualPhase.PUT_ON_SANTA_HAT) {
-                                        directPinchHandRef.set(PinchHand.NONE)
-                                    }
-                                } else {
-                                    engine.endHatDrag()
-                                    directPinchHandRef.set(PinchHand.NONE)
-                                }
-                            }
-
-                            PinchHand.RIGHT -> {
-                                if (freshRightPinch != null && freshRightPinch.isPinchHold) {
-                                    val snapped = engine.updateHatDirectPinchPosition(freshRightPinch.position)
-                                    if (snapped || engine.phase != RitualPhase.PUT_ON_SANTA_HAT) {
-                                        directPinchHandRef.set(PinchHand.NONE)
-                                    }
-                                } else {
-                                    engine.endHatDrag()
-                                    directPinchHandRef.set(PinchHand.NONE)
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    if (directPinchHandRef.get() != PinchHand.NONE) {
-                        directPinchHandRef.set(PinchHand.NONE)
-                    }
-                    if (activeSpatialDragOnHatRef.get()) {
-                        activeSpatialDragOnHatRef.set(false)
-                    }
-                }
-
-                // Raised-hand/controller ceiling swipe is active only in sky-only mode so lifting
-                // hands to grab the Santa hat or enjoy the tree never accidentally moves the ceiling.
+                // Raised-hand/controller left -> right ceiling swipe (paused during direct drag on ceiling)
                 val curHandSeq = handPacketSeq.get()
                 val curCtrlSeq = controllerPacketSeq.get()
-                if (engine.skyOnlyMode) {
+                if (!activeSpatialDragOnCeilingRef.get()) {
                     val ceilingRad = (engine.ceilingPlacement.yawDegrees * PI / 180.0).toFloat()
                     val axisX = cos(ceilingRad)
                     val axisZ = -sin(ceilingRad)
                     if (curHandSeq != lastProcessedHandSeq) {
                         lastProcessedHandSeq = curHandSeq
-                        val leftPalm = latestLeftPalmRef.get()
-                        val rightPalm = latestRightPalmRef.get()
                         val gesture = twoHandDetector.update(
                             headY = headPos.y,
-                            leftX = leftPalm?.x,
-                            leftY = leftPalm?.y,
-                            leftZ = leftPalm?.z,
-                            rightX = rightPalm?.x,
-                            rightY = rightPalm?.y,
-                            rightZ = rightPalm?.z,
+                            leftX = freshLeftPalm?.x,
+                            leftY = freshLeftPalm?.y,
+                            leftZ = freshLeftPalm?.z,
+                            rightX = freshRightPalm?.x,
+                            rightY = freshRightPalm?.y,
+                            rightZ = freshRightPalm?.z,
                             pinchBoost = latestHandPinchBoostRef.get(),
                             axisX = axisX,
                             axisZ = axisZ
@@ -907,7 +722,7 @@ fun HomeStage() {
 
                 // Best-effort WorldTrackingManager anchor once user confirms tree placement
                 if (!engine.skyOnlyMode &&
-                    engine.phase == RitualPhase.SANTA_HOVER_TREE_GROW &&
+                    engine.phase == RitualPhase.TREE_BLOOM &&
                     !anchoredTreeForRun &&
                     permissionGranted
                 ) {
@@ -916,15 +731,20 @@ fun HomeStage() {
                     scope.launch(Dispatchers.Default) {
                         planeTracker.tryCreateTreeWorldAnchor(Vector3(fp.xMeters, fp.yMeters, fp.zMeters))
                     }
-                } else if (engine.phase == RitualPhase.PUT_ON_SANTA_HAT ||
-                    engine.phase == RitualPhase.CEILING_OPENING ||
+                } else if (engine.phase == RitualPhase.CEILING_OPENING ||
                     engine.phase == RitualPhase.CHOOSE_TREE_LOCATION
                 ) {
                     anchoredTreeForRun = false
                 }
 
                 // Update glowing floor Tree Placement Reticle aim from HMD gaze or pointing ray
-                if (!engine.skyOnlyMode && engine.phase == RitualPhase.CHOOSE_TREE_LOCATION) {
+                val canAimReticle = !engine.skyOnlyMode && (
+                    engine.phase == RitualPhase.CHOOSE_TREE_LOCATION ||
+                        (engine.phase == RitualPhase.CEILING_OPENING &&
+                            engine.targetCeilingOpen >= RitualEngine.RETICLE_REVEAL_START_OPEN &&
+                            engine.ceilingOpen >= RitualEngine.RETICLE_REVEAL_START_OPEN)
+                    )
+                if (canAimReticle) {
                     val headFwd3D = latestHeadForward3DRef.get()
                     val floorY = engine.floorPlacement.yMeters
                     val rightCtrlRay = if (!handsRecentlyActive) latestRightControllerRayRef.get() else null
@@ -949,27 +769,27 @@ fun HomeStage() {
                     engine.updateReticleTarget(target.x, target.z)
                 }
 
+                val snap = engine.snapshotUiState()
                 withContext(Dispatchers.Main.immediate) {
-                    sceneController.syncFrame(engine, dt, headPos)
+                    sceneController.syncFrame(engine, dt, headPos, headFwdXZ, snap)
                 }
 
-                // Publish UI state strictly when discrete phase/reveal fields change (keeps Compose
-                // 100% idle during continuous ceiling glide & tree growth animations)
-                val snap = engine.snapshotUiState()
+                // Publish UI state strictly when discrete phase/visibility fields change (keeps Compose
+                // 100% idle during continuous ceiling glide, snow swell, reticle reveal & tree bloom)
                 if (snap.phase != lastPublishedPhase ||
-                    snap.santaHatSnapped != lastPublishedHatSnapped ||
+                    snap.introPromptVisible != lastPublishedIntroVisible ||
+                    snap.treeShowcaseReady != lastPublishedShowcaseReady ||
                     snap.skyTheme != lastPublishedSky ||
                     snap.treeTheme != lastPublishedTree ||
-                    snap.isGiftReadyToOpen != lastPublishedGiftReady ||
-                    snap.santaBlessingVisible != lastPublishedBlessingVisible ||
+                    snap.treePlaced != lastPublishedTreePlaced ||
                     snap.skyOnlyMode != lastPublishedSkyOnly
                 ) {
                     lastPublishedPhase = snap.phase
-                    lastPublishedHatSnapped = snap.santaHatSnapped
+                    lastPublishedIntroVisible = snap.introPromptVisible
+                    lastPublishedShowcaseReady = snap.treeShowcaseReady
                     lastPublishedSky = snap.skyTheme
                     lastPublishedTree = snap.treeTheme
-                    lastPublishedGiftReady = snap.isGiftReadyToOpen
-                    lastPublishedBlessingVisible = snap.santaBlessingVisible
+                    lastPublishedTreePlaced = snap.treePlaced
                     lastPublishedSkyOnly = snap.skyOnlyMode
                     ControlPanelStateHolder.publish(snap)
                 }
@@ -991,12 +811,6 @@ fun HomeStage() {
                         targetedToEntity = TargetEntity.any()
                     ) { tap ->
                         when (tap.targetEntity?.getName()) {
-                            ChristmasSceneController.ENTITY_SANTA_HAT_INTERACT -> {
-                                if (engine.onSantaHatTapped()) {
-                                    Log.i(TAG, "Santa hat tapped — launching playful arc to head")
-                                }
-                            }
-
                             ChristmasSceneController.ENTITY_CEILING_INTERACT -> {
                                 if (engine.ceilingOpen >= CEILING_TAP_CYCLE_MIN_OPEN) {
                                     engine.cycleSkyTheme()
@@ -1016,126 +830,62 @@ fun HomeStage() {
                                     engine.onTreeTapped()
                                 }
                             }
-
-                            ChristmasSceneController.ENTITY_GIFT_INTERACT -> {
-                                if (engine.openMysteryGift()) {
-                                    ControlPanelStateHolder.publish(engine.snapshotUiState())
-                                }
-                            }
-
-                            ChristmasSceneController.ENTITY_HEADSET_INTERACT -> {
-                                engine.onHeadsetTapped()
-                            }
                         }
                     }
                 }
-                .pointerInput(sceneController, lengthConverter) {
-                    var activeDrag = ActiveDragTarget.NONE
+                .pointerInput(sceneController) {
+                    var draggingCeiling = false
                     var lastDragOpening = true
                     fun finishDrag() {
-                        when (activeDrag) {
-                            ActiveDragTarget.SANTA_HAT -> {
-                                activeDrag = ActiveDragTarget.NONE
-                                activeSpatialDragOnHatRef.set(false)
-                                val snapped = engine.endHatDrag()
-                                Log.i(TAG, "Spatial hat drag ended (snapped=$snapped)")
-                                if (snapped) {
-                                    ControlPanelStateHolder.publish(engine.snapshotUiState())
-                                }
-                            }
-
-                            ActiveDragTarget.CEILING -> {
-                                activeDrag = ActiveDragTarget.NONE
-                                engine.onCeilingGestureReleased(lastDragOpening)
-                            }
-
-                            ActiveDragTarget.NONE -> Unit
+                        if (draggingCeiling) {
+                            draggingCeiling = false
+                            activeSpatialDragOnCeilingRef.set(false)
+                            engine.onCeilingGestureReleased(lastDragOpening)
                         }
                     }
                     detectSpatialDragGesture(
                         context = context,
                         targetedToEntity = TargetEntity.any { entity ->
-                            val name = entity.getName()
-                            name == ChristmasSceneController.ENTITY_SANTA_HAT_INTERACT ||
-                                (name == ChristmasSceneController.ENTITY_CEILING_INTERACT && engine.skyOnlyMode)
+                            entity.getName() == ChristmasSceneController.ENTITY_CEILING_INTERACT
                         },
                         onDragStart = { _, drag ->
-                            val targetName = drag.targetEntity?.getName()
-                            activeDrag = when {
-                                targetName == ChristmasSceneController.ENTITY_SANTA_HAT_INTERACT &&
-                                    directPinchHandRef.get() == PinchHand.NONE &&
-                                    engine.beginHatDrag() -> {
-                                    activeSpatialDragOnHatRef.set(true)
-                                    Log.i(TAG, "Spatial hat drag started (kind=${drag.interactionKind})")
-                                    ActiveDragTarget.SANTA_HAT
-                                }
-
-                                targetName == ChristmasSceneController.ENTITY_CEILING_INTERACT &&
-                                    engine.skyOnlyMode -> {
-                                    lastDragOpening = true
-                                    ActiveDragTarget.CEILING
-                                }
-
-                                else -> ActiveDragTarget.NONE
+                            if (drag.targetEntity?.getName() == ChristmasSceneController.ENTITY_CEILING_INTERACT) {
+                                draggingCeiling = true
+                                lastDragOpening = true
+                                activeSpatialDragOnCeilingRef.set(true)
+                                twoHandDetector.reset()
+                            } else {
+                                draggingCeiling = false
                             }
                         },
                         onDragEnd = { finishDrag() },
                         onDragCancel = { finishDrag() },
                         onDrag = { drag ->
-                            when (activeDrag) {
-                                ActiveDragTarget.SANTA_HAT -> {
-                                    if (engine.phase != RitualPhase.PUT_ON_SANTA_HAT) {
-                                        activeDrag = ActiveDragTarget.NONE
-                                        activeSpatialDragOnHatRef.set(false)
-                                    } else {
-                                        val stageDelta = convertDragPixelsToStageDelta(
-                                            dragAmount = drag.dragAmount,
-                                            content = spatialContentRef.get(),
-                                            sceneController = sceneController,
-                                            lengthConverter = lengthConverter,
-                                            interactionKind = drag.interactionKind
-                                        )
-                                        val isIndirect = drag.interactionKind != InteractionKind.DirectPinch &&
-                                            drag.interactionKind != InteractionKind.Poke
-                                        val snapped = engine.applyHatDragDeltaMeters(stageDelta, isIndirect = isIndirect)
-                                        if (snapped) {
-                                            activeDrag = ActiveDragTarget.NONE
-                                            activeSpatialDragOnHatRef.set(false)
-                                            Log.i(TAG, "Spatial hat drag snapped onto Santa's head")
-                                            ControlPanelStateHolder.publish(engine.snapshotUiState())
-                                        }
-                                    }
-                                }
-
-                                ActiveDragTarget.CEILING -> {
-                                    val (axisX, axisZ) = sceneController.getCeilingRightAxisInViewSpace(
-                                        engine.ceilingPlacement
-                                    )
-                                    val projectedDelta = projectHorizontalDragAlongAxis(
-                                        dragX = drag.dragAmount.x,
-                                        dragZ = drag.dragAmount.z,
-                                        axisX = axisX,
-                                        axisZ = axisZ
-                                    )
-                                    if (abs(projectedDelta) > 0.5f) {
-                                        lastDragOpening = projectedDelta > 0f
-                                        engine.applyCeilingSwipeDelta(projectedDelta / DRAG_FULL_OPEN_PIXELS)
-                                    }
-                                }
-
-                                ActiveDragTarget.NONE -> Unit
+                            if (!draggingCeiling) return@detectSpatialDragGesture
+                            val (axisX, axisZ) = sceneController.getCeilingRightAxisInViewSpace(
+                                engine.ceilingPlacement
+                            )
+                            val projectedDelta = projectHorizontalDragAlongAxis(
+                                dragX = drag.dragAmount.x,
+                                dragZ = drag.dragAmount.z,
+                                axisX = axisX,
+                                axisZ = axisZ
+                            )
+                            if (abs(projectedDelta) > 0.5f) {
+                                lastDragOpening = projectedDelta > 0f
+                                engine.applyCeilingSwipeDelta(projectedDelta / DRAG_FULL_OPEN_PIXELS)
                             }
                         }
                     )
                 },
             attachments = {
                 AttachmentPanel(
-                    id = HatPromptMetrics.PANEL_ID,
-                    style = hatPromptStyle,
-                    size = hatPromptPanelSize,
+                    id = IntroPromptMetrics.PANEL_ID,
+                    style = introPromptStyle,
+                    size = introPromptPanelSize,
                     alignment = AttachmentPanelComponent.Alignment.CENTER
                 ) {
-                    HatPromptPanel()
+                    IntroPromptPanel()
                 }
                 AttachmentPanel(
                     id = ReticlePromptMetrics.PANEL_ID,
@@ -1146,36 +896,34 @@ fun HomeStage() {
                     ReticlePromptPanel()
                 }
                 AttachmentPanel(
-                    id = GiftBlessingCardMetrics.PANEL_ID,
-                    style = blessingCardStyle,
-                    size = blessingCardPanelSize,
+                    id = TreeShowcaseDockMetrics.PANEL_ID,
+                    style = showcaseDockStyle,
+                    size = showcaseDockPanelSize,
                     alignment = AttachmentPanelComponent.Alignment.CENTER
                 ) {
-                    GiftBlessingCardPanel()
+                    TreeShowcaseDockPanel()
                 }
             },
-            update = { content, attachments ->
-                spatialContentRef.set(content)
+            update = { _, attachments ->
                 sceneController.attachDiegeticPanels(
-                    hatPromptEntity = attachments.entity(HatPromptMetrics.PANEL_ID),
+                    introPromptEntity = attachments.entity(IntroPromptMetrics.PANEL_ID),
                     reticlePromptEntity = attachments.entity(ReticlePromptMetrics.PANEL_ID),
-                    blessingCardEntity = attachments.entity(GiftBlessingCardMetrics.PANEL_ID),
-                    hatPromptScale = hatPromptPhysicalScale,
+                    showcaseDockEntity = attachments.entity(TreeShowcaseDockMetrics.PANEL_ID),
+                    introPromptScale = introPromptPhysicalScale,
                     reticlePromptScale = reticlePromptPhysicalScale,
-                    blessingCardScale = blessingCardPhysicalScale
+                    showcaseDockScale = showcaseDockPhysicalScale
                 )
             },
             initial = { content, attachments ->
-                spatialContentRef.set(content)
                 sceneController.buildBaseScene()
                 content.addEntity(sceneController.sceneRoot)
                 sceneController.attachDiegeticPanels(
-                    hatPromptEntity = attachments.entity(HatPromptMetrics.PANEL_ID),
+                    introPromptEntity = attachments.entity(IntroPromptMetrics.PANEL_ID),
                     reticlePromptEntity = attachments.entity(ReticlePromptMetrics.PANEL_ID),
-                    blessingCardEntity = attachments.entity(GiftBlessingCardMetrics.PANEL_ID),
-                    hatPromptScale = hatPromptPhysicalScale,
+                    showcaseDockEntity = attachments.entity(TreeShowcaseDockMetrics.PANEL_ID),
+                    introPromptScale = introPromptPhysicalScale,
                     reticlePromptScale = reticlePromptPhysicalScale,
-                    blessingCardScale = blessingCardPhysicalScale
+                    showcaseDockScale = showcaseDockPhysicalScale
                 )
             }
         )

@@ -1,48 +1,17 @@
 package com.merrychristmas.spatial.model
 
-import com.merrychristmas.spatial.spatial.Vec3
-
 /**
  * Explicit interactive ritual progression for the Mixed Reality Christmas experience.
  */
 enum class RitualPhase {
-    /** Beat 0 (Initial): Clean closed ceiling; miniature hatless Santa stands in front of user with his floating hat beside him. */
-    PUT_ON_SANTA_HAT,
-
-    /** Beat 1: Hat snapped onto mini Santa; brief joyful celebration hop (~0.8 s), then ceiling glides open left -> right. */
+    /** Phase 1 (Initial): Clean closed ceiling; user slides left -> right or taps Open Sky. */
     CEILING_OPENING,
 
-    /** Beat 2: After ceiling >= 0.96f open + 1.5 s stargazing pause; glowing floor reticle tracks aim. */
+    /** Phase 2: Ceiling >= 0.96f open (0.0 s dead hold, while reticle fades in from 0.82f and ceiling finishes gliding to 1.0f); glowing floor reticle tracks aim. */
     CHOOSE_TREE_LOCATION,
 
-    /** Beat 3: Santa glides & scales up beside the planted spot while the real Christmas tree grows (~6.5 s). */
-    SANTA_HOVER_TREE_GROW,
-
-    /** Beat 4a: After tree finishes blooming + 2.5 s pause; mysterious gift drifts from Santa to user. */
-    MYSTERY_GIFT_READY,
-
-    /** Beat 4b: Gift opened; lid lifts/tilts/fades, sparkles puff, PICO Space Pro rises & spins. */
-    GIFT_OPENED_PICO
-}
-
-/**
- * Interactive drag/snap lifecycle for the floating Santa hat in [RitualPhase.PUT_ON_SANTA_HAT].
- */
-enum class SantaHatState {
-    /** Gently bobbing & tilting at its inviting rest spot beside mini Santa. */
-    FLOATING_REST,
-
-    /** Actively dragged by spatial drag gesture or direct near-hand pinch. */
-    DRAGGING,
-
-    /** Released far from Santa's head; smoothly springing back to its rest spot. */
-    RETURNING,
-
-    /** User tapped the hat directly; flying in a playful arc onto mini Santa's head over 0.65 s. */
-    FLYING_TO_HEAD,
-
-    /** Snapped flush onto mini Santa's head anchor (docked as a child of Santa for zero pop). */
-    SNAPPED
+    /** Phase 3: Hero Christmas tree blooms (~5.5 s overlapping smootherstep/spring beats), then rests serenely under the open sky. */
+    TREE_BLOOM
 }
 
 /**
@@ -169,7 +138,6 @@ enum class TreeGrowthBeat {
  * Discrete audio cues emitted by [RitualEngine] on state transitions and interactions.
  */
 enum class RitualAudioCue {
-    HAT_SNAP_CHIME,
     SEAL_BREAK,
     SKY_THEME_CHIME,
     STAR_DESCENT_START,
@@ -181,11 +149,7 @@ enum class RitualAudioCue {
     TREE_THEME_CHIME,
     SNOW_FLURRY_WHOOSH,
     RETICLE_READY,
-    TREE_PLACED,
-    SANTA_BLESSING,
-    GIFT_APPEARED,
-    GIFT_OPENED,
-    HEADSET_SPIN_CHIME
+    TREE_PLACED
 }
 
 /**
@@ -333,65 +297,13 @@ data class HeroTreeGrowthSnapshot(
 )
 
 /**
- * Evaluated arrival, lighting, halo & blessing fade state for Santa Claus.
- */
-data class SantaAnimationSnapshot(
-    val visible: Boolean,
-    val arrivalProgress: Float,
-    val blessingVisible: Boolean,
-    val blessingOpacity: Float,
-    val keyLightFactor: Float = arrivalProgress.coerceIn(0.25f, 1f),
-    val haloIntensity: Float = arrivalProgress.coerceIn(0.2f, 1f)
-)
-
-/**
- * Evaluated Stage-space pose, drag state, target-head halo proximity, and snap feedback for the
- * tactile 3D Santa hat.
- */
-data class SantaHatSnapshot(
-    val visible: Boolean,
-    val state: SantaHatState,
-    val worldPosition: Vec3,
-    val yawDegrees: Float,
-    val tiltZDegrees: Float,
-    val scale: Float,
-    val targetHeadWorldPos: Vec3,
-    val proximityToHead: Float,
-    val showTargetHalo: Boolean,
-    val showHatHalo: Boolean,
-    val dockBounceScale: Float,
-    val snapSparkleProgress: Float,
-    val snapSparkleOrigin: Vec3
-)
-
-/**
- * Evaluated drift, lid opening, sparkle burst, and PICO Space Pro reveal showcase values.
- */
-data class GiftRevealSnapshot(
-    val giftVisible: Boolean,
-    val driftProgress: Float,
-    val openProgress: Float,
-    val lidLiftMeters: Float,
-    val lidTiltDegrees: Float,
-    val lidSideOffsetMeters: Float,
-    val lidOpacity: Float,
-    val lidVisible: Boolean,
-    val headsetVisible: Boolean,
-    val headsetRiseMeters: Float,
-    val headsetScale: Float,
-    val headsetSpinAngleDegrees: Float,
-    val sparkleBurstProgress: Float,
-    val showcaseLightIntensity: Float
-)
-
-/**
  * Immutable UI / scene state snapshot shared across Stage, scene systems, and Cloud Crystal panels.
  */
 data class RitualUiState(
     val skyOnlyMode: Boolean = false,
-    val phase: RitualPhase = RitualPhase.PUT_ON_SANTA_HAT,
+    val phase: RitualPhase = RitualPhase.CEILING_OPENING,
     val act: RitualAct = RitualAct.ACT1_CEILING_SKY,
-    val santaHatSnapped: Boolean = false,
+    val introPromptVisible: Boolean = true,
     val ceilingOpenProgress: Float = 0f,
     val skyTheme: SkyTheme = SkyTheme.NORDIC_EMERALD_AURORA,
     val treeTheme: TreeTheme = TreeTheme.WARM_CLASSIC_GOLD,
@@ -402,13 +314,14 @@ data class RitualUiState(
     val floorPlacement: FloorPlacement = FloorPlacement(),
     val treeDistanceMeters: Float = kotlin.math.abs(FloorPlacement.DEFAULT_TREE_DISTANCE_Z_METERS),
     val treePlaced: Boolean = false,
-    val santaBlessingVisible: Boolean = false,
-    val isGiftReadyToOpen: Boolean = false,
+    val treeShowcaseReady: Boolean = false,
     val constellationsEnabled: Boolean = true,
     val snowEnabled: Boolean = true,
     val audioEnabled: Boolean = true,
     val hudHidden: Boolean = false,
     val snowFlurryIntensity: Float = 0f,
     val spatialDataPermissionGranted: Boolean = false,
-    val detectedPlaneCount: Int = 0
+    val detectedPlaneCount: Int = 0,
+    val snowSwell: Float = 0f,
+    val reticleRevealAlpha: Float = 0f
 )

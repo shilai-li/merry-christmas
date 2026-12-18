@@ -7,10 +7,10 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Discrete state bridge between `DefaultStage` (`HomeStage`) and the floating Cloud Crystal
- * diegetic `AttachmentPanel` composables (`HatPromptPanel`, `ReticlePromptPanel`, and
- * `GiftBlessingCardPanel`).
+ * diegetic `AttachmentPanel` composables (`IntroPromptPanel`, `ReticlePromptPanel`, and
+ * `TreeShowcaseDockPanel`).
  *
- * Only emits when discrete phase/reveal fields actually change, preventing per-frame Compose
+ * Only emits when discrete phase/visibility fields actually change, preventing per-frame Compose
  * recomposition during 60/90 Hz animations.
  */
 object ControlPanelStateHolder {
@@ -21,9 +21,31 @@ object ControlPanelStateHolder {
     var callbacks: RitualControlCallbacks? = null
 
     fun publish(state: RitualUiState) {
-        if (_uiState.value != state) {
+        val current = _uiState.value
+        if (hasDiscretePanelChange(current, state)) {
             _uiState.value = state
         }
+    }
+
+    /**
+     * Ignores high-frequency continuous animation floats (`snowSwell`, `reticleRevealAlpha`,
+     * `ceilingOpenProgress`, `treeGrowthProgress`, `starDescentProgress`, `snowFlurryIntensity`)
+     * so 60/90 Hz updates never trigger redundant Compose panel recompositions.
+     */
+    internal fun hasDiscretePanelChange(current: RitualUiState, next: RitualUiState): Boolean {
+        return current.skyOnlyMode != next.skyOnlyMode ||
+            current.phase != next.phase ||
+            current.act != next.act ||
+            current.introPromptVisible != next.introPromptVisible ||
+            current.skyTheme != next.skyTheme ||
+            current.treeTheme != next.treeTheme ||
+            current.treePlaced != next.treePlaced ||
+            current.treeShowcaseReady != next.treeShowcaseReady ||
+            current.constellationsEnabled != next.constellationsEnabled ||
+            current.snowEnabled != next.snowEnabled ||
+            current.audioEnabled != next.audioEnabled ||
+            current.hudHidden != next.hudHidden ||
+            current.spatialDataPermissionGranted != next.spatialDataPermissionGranted
     }
 
     fun clearCallbacks(owner: RitualControlCallbacks) {

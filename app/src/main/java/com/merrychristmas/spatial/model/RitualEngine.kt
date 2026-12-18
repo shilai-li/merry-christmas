@@ -3,23 +3,10 @@ package com.merrychristmas.spatial.model
 import com.merrychristmas.spatial.spatial.DefaultRoomSurfaceProvider
 import com.merrychristmas.spatial.spatial.DetectedCeilingEstimate
 import com.merrychristmas.spatial.spatial.DetectedFloorEstimate
-import com.merrychristmas.spatial.spatial.GiftHoverPose
-import com.merrychristmas.spatial.spatial.MINI_SANTA_SCALE
 import com.merrychristmas.spatial.spatial.RoomSurfaceProvider
 import com.merrychristmas.spatial.spatial.RoomSurfaceSnapshot
-import com.merrychristmas.spatial.spatial.SANTA_NOMINAL_HEIGHT_METERS
-import com.merrychristmas.spatial.spatial.SantaHoverPose
 import com.merrychristmas.spatial.spatial.TREE_RETICLE_FALLBACK_DISTANCE_METERS
 import com.merrychristmas.spatial.spatial.TREE_RETICLE_WALL_MARGIN_METERS
-import com.merrychristmas.spatial.spatial.Vec3
-import com.merrychristmas.spatial.spatial.computeGiftAnchorPosition
-import com.merrychristmas.spatial.spatial.computeGiftHoverPose
-import com.merrychristmas.spatial.spatial.computeMiniSantaAnchorPosition
-import com.merrychristmas.spatial.spatial.computeSantaHatRestPosition
-import com.merrychristmas.spatial.spatial.computeSantaHeadSnapWorldPos
-import com.merrychristmas.spatial.spatial.computeSantaHoverPose
-import com.merrychristmas.spatial.spatial.computeSantaWaitingHoverPosition
-import com.merrychristmas.spatial.spatial.computeYawFacingUserDegrees
 import com.merrychristmas.spatial.spatial.orientCeilingLeftToRight
 import kotlin.math.PI
 import kotlin.math.abs
@@ -32,12 +19,12 @@ import kotlin.math.sqrt
 
 /**
  * Thread-safe, pure-Kotlin deterministic state machine and animation physics engine for the
- * tactile 3D Mixed Reality Christmas ritual:
- * `PUT_ON_SANTA_HAT -> CEILING_OPENING -> CHOOSE_TREE_LOCATION -> SANTA_HOVER_TREE_GROW -> MYSTERY_GIFT_READY -> GIFT_OPENED_PICO`.
+ * streamlined 3-phase Mixed Reality Christmas ritual:
+ * `CEILING_OPENING -> CHOOSE_TREE_LOCATION -> TREE_BLOOM`.
  *
  * All state mutations, simulation ticks, and snapshot reads are synchronized via an internal lock
- * so background tracking/plane-detection coroutines, UI control callbacks, and the 60 Hz ECS loop
- * can safely interact without data races.
+ * so background tracking/plane-detection coroutines, UI control callbacks, and the 60/90 Hz ECS
+ * loop can safely interact without data races.
  */
 class RitualEngine(
     private val surfaceProvider: RoomSurfaceProvider = DefaultRoomSurfaceProvider(),
@@ -47,7 +34,7 @@ class RitualEngine(
 
     /**
      * When true, opening the ceiling stays purely in the overhead winter sky & constellations
-     * experience and never enters tree placement, Santa arrival, or the mystery gift finale.
+     * experience and never enters tree placement or tree bloom.
      */
     @Volatile
     var skyOnlyMode: Boolean = skyOnlyMode
@@ -55,12 +42,7 @@ class RitualEngine(
 
     /** Active phase of the interactive Christmas ritual. */
     @Volatile
-    var phase: RitualPhase = if (skyOnlyMode) RitualPhase.CEILING_OPENING else RitualPhase.PUT_ON_SANTA_HAT
-        private set
-
-    /** Interactive drag/snap state of the floating Santa hat. */
-    @Volatile
-    var hatState: SantaHatState = SantaHatState.FLOATING_REST
+    var phase: RitualPhase = RitualPhase.CEILING_OPENING
         private set
 
     /** Legacy 3-Act projection synchronized with [phase]. */
@@ -101,39 +83,14 @@ class RitualEngine(
     var treeGrowthProgress: Float = 0f
         private set
 
-    /** Hero 4-part Christmas tree growth progress in [0f, 1f] over ~6.5 s. */
+    /** Hero 4-part Christmas tree growth progress in [0f, 1f] over ~5.5 s. */
     @Volatile
     var heroTreeGrowthProgress: Float = 0f
         private set
 
-    /** Santa descent/arrival progress in [0f, 1f] over ~3.2 s. */
+    /** Transient sparkle shimmer envelope [0f, 1f] triggered when tapping the tree. */
     @Volatile
-    var santaArrivalProgress: Float = 0f
-        private set
-
-    /** Mystery gift drift progress in [0f, 1f] over ~2.0 s from Santa to the user. */
-    @Volatile
-    var giftDriftProgress: Float = 0f
-        private set
-
-    /** Mystery gift opening progress in [0f, 1f] over ~1.4 s. */
-    @Volatile
-    var giftOpenProgress: Float = 0f
-        private set
-
-    /** Celebratory golden sparkle burst progress in [0f, 1f]. */
-    @Volatile
-    var sparkleBurstProgress: Float = 0f
-        private set
-
-    /** Continuous showcase spin angle of the PICO Space Pro headset (degrees). */
-    @Volatile
-    var headsetSpinAngleDegrees: Float = 0f
-        private set
-
-    /** Base yaw (degrees) captured when the gift opens so the headset visor initially faces the user. */
-    @Volatile
-    var headsetRevealBaseYawDegrees: Float = 0f
+    var treeShimmerIntensity: Float = 0f
         private set
 
     /** True once the user has confirmed a floor spot for the Christmas tree. */
@@ -141,20 +98,29 @@ class RitualEngine(
     var treePlaced: Boolean = false
         private set
 
-    /** Latest clamped Stage-space X coordinate of the floor tree placement reticle. */
+    /** Latest damped & clamped Stage-space X coordinate of the floor tree placement reticle. */
     @Volatile
     var reticleTargetX: Float = 0f
         private set
 
-    /** Latest clamped Stage-space Z coordinate of the floor tree placement reticle. */
+    /** Latest damped & clamped Stage-space Z coordinate of the floor tree placement reticle. */
     @Volatile
     var reticleTargetZ: Float = FloorPlacement.DEFAULT_TREE_DISTANCE_Z_METERS
         private set
 
-    /** Incremented each time [RitualPhase.CHOOSE_TREE_LOCATION] starts so the reticle snaps cleanly. */
+    /** Incremented each time a new floor reticle reveal starts so callers snap cleanly. */
     @Volatile
     var reticleSessionId: Int = 0
         private set
+
+    /** Smooth `0..1` floor reticle reveal opacity (fades in from `0.82` ceiling open, stays `1` while choosing, fades out after planting). */
+    @Volatile
+    var reticleRevealAlpha: Float = 0f
+        private set
+
+    /** Smooth `0..1` snowfall reveal envelope starting at [SNOW_SWELL_START_OPEN] (`0f` when snow disabled). */
+    val snowSwell: Float
+        get() = synchronized(lock) { computeSnowSwell(ceilingOpen, snowEnabled) }
 
     /** Extra celebratory snowfall burst [0f, 1f], decays smoothly over time. */
     @Volatile
@@ -188,10 +154,6 @@ class RitualEngine(
 
     @Volatile
     var launchForwardLocked: Boolean = false
-        private set
-
-    @Volatile
-    var miniSantaAnchorLocked: Boolean = false
         private set
 
     @Volatile
@@ -231,81 +193,79 @@ class RitualEngine(
     private var emittedTierCues: Int = 0
     private var ornamentsCueEmitted: Boolean = false
     private var topperCueEmitted: Boolean = false
-    private var santaBlessingCueEmitted: Boolean = false
-    private var giftArrivedCueEmitted: Boolean = false
 
     private var stargazePauseSeconds: Float = 0f
-    private var santaCelebrationElapsed: Float = 0f
-    private var ceilingAutoOpenTriggered: Boolean = false
-    private var postTreePauseSeconds: Float = 0f
-    private var headsetRevealElapsedSeconds: Float = 0f
-    private var headsetSpinVelocityBonus: Float = 0f
-    private var santaSideReferenceHeadPos: Vec3 = Vec3(0f, CeilingPlacement.DEFAULT_HEAD_Y_METERS, 0f)
-    private var santaPlantStartPos: Vec3? = null
-    private var santaPlantStartScale: Float? = null
-    private var giftOriginPos: Vec3 = Vec3(0.95f, 1.40f, FloorPlacement.DEFAULT_TREE_DISTANCE_Z_METERS)
-    private var giftAnchorPos: Vec3 = Vec3(0f, 1.39f, -1.05f)
-
-    // Mini Santa & floating hat opening ritual state (locked once on first valid HMD pose)
-    private var miniSantaAnchorOrigin: Vec3 = Vec3(0f, CeilingPlacement.DEFAULT_HEAD_Y_METERS, 0f)
-    private var miniSantaAnchorForwardXZ: Vec3 = Vec3(0f, 0f, -1f)
-    private var miniSantaAnchorPos: Vec3 = Vec3(
-        0f,
-        CeilingPlacement.DEFAULT_HEAD_Y_METERS - com.merrychristmas.spatial.spatial.MINI_SANTA_BELOW_HEAD_METERS,
-        -com.merrychristmas.spatial.spatial.MINI_SANTA_DISTANCE_AHEAD_METERS
-    )
-    private var miniSantaLockedYawDegrees: Float = 0f
-    private var hatRestWorldPos: Vec3 = Vec3(
-        com.merrychristmas.spatial.spatial.SANTA_HAT_REST_RIGHT_OFFSET_METERS,
-        CeilingPlacement.DEFAULT_HEAD_Y_METERS - com.merrychristmas.spatial.spatial.SANTA_HAT_REST_BELOW_HEAD_METERS,
-        -(com.merrychristmas.spatial.spatial.MINI_SANTA_DISTANCE_AHEAD_METERS -
-            com.merrychristmas.spatial.spatial.SANTA_HAT_REST_CLOSER_OFFSET_METERS)
-    )
-    private var hatWorldPos: Vec3 = hatRestWorldPos
-    private var hatVelocity: Vec3 = Vec3()
-    private var hatDragGrabOffset: Vec3 = Vec3()
-    private var hatFlyStartPos: Vec3 = hatRestWorldPos
-    private var hatFlyProgress: Float = 0f
-    private var hatSnapBounceElapsed: Float = HAT_SNAP_BOUNCE_DURATION_SECONDS
-    private var hatSnapSparkleProgress: Float = 0f
-    private var hatSnapSparkleOrigin: Vec3 = Vec3()
+    private var ceilingGlideActive: Boolean = false
+    private var ceilingGlideStart: Float = 0f
+    private var ceilingGlideElapsed: Float = 0f
+    private var ceilingGlideDuration: Float = CEILING_GLIDE_DURATION_SECONDS
+    private var ceilingOpenAccel: Float = 0f
+    private var reticleDesiredX: Float = 0f
+    private var reticleDesiredZ: Float = FloorPlacement.DEFAULT_TREE_DISTANCE_Z_METERS
+    private var reticlePreSeeded: Boolean = false
+    private var reticleFadeStartAlpha: Float = 0f
+    private var reticleFadeOutElapsed: Float = RETICLE_FADE_OUT_DURATION_SECONDS
 
     private val pendingCues = ArrayDeque<RitualAudioCue>()
 
-    init {
-        synchronized(lock) {
-            recomputeMiniSantaAndHatAnchorsLocked()
-            hatWorldPos = hatRestWorldPos
-        }
-    }
-
     /**
-     * Advances spring physics, Act 1 -> Act 2 -> Act 3 transitions, and celebratory pulses by
-     * [deltaSeconds]. Returns any discrete audio cues triggered during this tick.
+     * Advances smooth easing/spring physics, overlapping ritual transitions, and celebratory pulses
+     * by [deltaSeconds]. Returns any discrete audio cues triggered during this tick.
      */
     fun step(deltaSeconds: Float): List<RitualAudioCue> = synchronized(lock) {
+        if (!deltaSeconds.isFinite()) return@synchronized drainCuesLocked()
         val dt = deltaSeconds.coerceIn(0f, MAX_DT_SECONDS)
         if (dt <= 0f) return@synchronized drainCuesLocked()
 
         elapsedSeconds += dt
 
-        // 1. Ceremonial critically-damped spring with gentle ease-in acceleration & speed cap
-        val rawAccel = (targetCeilingOpen - ceilingOpen) * SPRING_STIFFNESS -
-            ceilingOpenVelocity * SPRING_DAMPING
-        val accel = rawAccel.coerceIn(-MAX_CEILING_GLIDE_ACCEL, MAX_CEILING_GLIDE_ACCEL)
-        ceilingOpenVelocity = (ceilingOpenVelocity + accel * dt)
-            .coerceIn(-MAX_CEILING_GLIDE_SPEED, MAX_CEILING_GLIDE_SPEED)
-        ceilingOpen += ceilingOpenVelocity * dt
+        // 1. C2-smooth ceiling glide: exact smootherstep from rest, jerk-filtered critically-damped
+        //    spring during live swipes or mid-glide target interruptions (zero velocity kink/overshoot).
+        if (ceilingGlideActive) {
+            ceilingGlideElapsed = (ceilingGlideElapsed + dt).coerceAtMost(ceilingGlideDuration)
+            val u = if (ceilingGlideDuration > 1e-5f) {
+                (ceilingGlideElapsed / ceilingGlideDuration).coerceIn(0f, 1f)
+            } else {
+                1f
+            }
+            val span = targetCeilingOpen - ceilingGlideStart
+            ceilingOpen = (ceilingGlideStart + span * smootherstep(u)).coerceIn(0f, 1f)
+            if (u >= 1f) {
+                ceilingOpen = targetCeilingOpen
+                ceilingOpenVelocity = 0f
+                ceilingOpenAccel = 0f
+                ceilingGlideActive = false
+            } else {
+                val invDur = 1f / ceilingGlideDuration
+                ceilingOpenVelocity = (smootherstepDerivative(u) * span * invDur)
+                    .coerceIn(-MAX_CEILING_GLIDE_SPEED, MAX_CEILING_GLIDE_SPEED)
+                ceilingOpenAccel = smootherstepSecondDerivative(u) * span * invDur * invDur
+            }
+        } else {
+            val rawAccel = ((targetCeilingOpen - ceilingOpen) * SPRING_STIFFNESS -
+                ceilingOpenVelocity * SPRING_DAMPING)
+                .coerceIn(-MAX_CEILING_GLIDE_ACCEL, MAX_CEILING_GLIDE_ACCEL)
+            ceilingOpenAccel += (rawAccel - ceilingOpenAccel) * expDampAlpha(dt, CEILING_JERK_SMOOTH_RATE)
+            ceilingOpenVelocity = (ceilingOpenVelocity + ceilingOpenAccel * dt)
+                .coerceIn(-MAX_CEILING_GLIDE_SPEED, MAX_CEILING_GLIDE_SPEED)
+            ceilingOpen += ceilingOpenVelocity * dt
 
-        if (ceilingOpen < 0f) {
-            ceilingOpen = 0f
-            ceilingOpenVelocity = 0f
-        } else if (ceilingOpen > 1f) {
-            ceilingOpen = 1f
-            ceilingOpenVelocity = 0f
-        } else if (abs(targetCeilingOpen - ceilingOpen) < 0.0005f && abs(ceilingOpenVelocity) < 0.001f) {
-            ceilingOpen = targetCeilingOpen
-            ceilingOpenVelocity = 0f
+            if (ceilingOpen < 0f) {
+                ceilingOpen = 0f
+                ceilingOpenVelocity = 0f
+                ceilingOpenAccel = 0f
+            } else if (ceilingOpen > 1f) {
+                ceilingOpen = 1f
+                ceilingOpenVelocity = 0f
+                ceilingOpenAccel = 0f
+            } else if (abs(targetCeilingOpen - ceilingOpen) < 0.0005f &&
+                abs(ceilingOpenVelocity) < 0.001f &&
+                abs(ceilingOpenAccel) < 0.01f
+            ) {
+                ceilingOpen = targetCeilingOpen
+                ceilingOpenVelocity = 0f
+                ceilingOpenAccel = 0f
+            }
         }
 
         if (!sealBrokenEmitted && ceilingOpen >= SEAL_BREAK_THRESHOLD) {
@@ -315,114 +275,65 @@ class RitualEngine(
             sealBrokenEmitted = false
         }
 
-        // 2. Decay snow flurry burst smoothly
+        // 2. Decay snow flurry burst & tree sparkle shimmer smoothly
         if (snowFlurryIntensity > 0f) {
             snowFlurryIntensity = (snowFlurryIntensity - dt * FLURRY_DECAY_PER_SECOND).coerceAtLeast(0f)
         }
-
-        // 2b. Advance hat-snap bounce & golden sparkle burst feedback
-        if (hatSnapBounceElapsed < HAT_SNAP_BOUNCE_DURATION_SECONDS) {
-            hatSnapBounceElapsed = (hatSnapBounceElapsed + dt).coerceAtMost(HAT_SNAP_BOUNCE_DURATION_SECONDS)
-        }
-        if (hatSnapSparkleProgress > 0f && hatSnapSparkleProgress < 1f) {
-            hatSnapSparkleProgress = (hatSnapSparkleProgress + dt / HAT_SNAP_SPARKLE_DURATION_SECONDS)
-                .coerceIn(0f, 1f)
+        if (treeShimmerIntensity > 0f) {
+            treeShimmerIntensity = (treeShimmerIntensity - dt * TREE_SHIMMER_DECAY_PER_SECOND).coerceAtLeast(0f)
         }
 
-        // 3. Interactive ritual state machine progression
+        // 3. Streamlined 3-phase ritual state machine progression (silky overlapping beats)
         when (phase) {
-            RitualPhase.PUT_ON_SANTA_HAT -> {
-                stepSantaHatLocked(dt)
-            }
-
             RitualPhase.CEILING_OPENING -> {
                 if (!skyOnlyMode) {
-                    santaCelebrationElapsed += dt
-                    if (!ceilingAutoOpenTriggered && santaCelebrationElapsed >= SANTA_CELEBRATION_DURATION_SECONDS) {
-                        ceilingAutoOpenTriggered = true
-                        if (targetCeilingOpen < 1f) {
-                            targetCeilingOpen = 1f
+                    val openingTowardReveal = targetCeilingOpen >= RETICLE_REVEAL_START_OPEN
+                    if (openingTowardReveal && ceilingOpen >= RETICLE_REVEAL_START_OPEN) {
+                        if (!reticlePreSeeded) {
+                            seedReticleTargetLocked()
+                            reticlePreSeeded = true
+                        }
+                        reticleRevealAlpha = smootherstep(
+                            segmentProgress(
+                                ceilingOpen,
+                                RETICLE_REVEAL_START_OPEN,
+                                CHOOSE_TREE_TRIGGER_OPEN_THRESHOLD
+                            )
+                        )
+                        stepReticleAimDampingLocked(dt)
+                    } else {
+                        reticleRevealAlpha = 0f
+                        if (!openingTowardReveal || ceilingOpen < RETICLE_REVEAL_START_OPEN - 0.04f) {
+                            reticlePreSeeded = false
                         }
                     }
-                    if (ceilingOpen >= CHOOSE_TREE_TRIGGER_OPEN_THRESHOLD) {
+                    if (targetCeilingOpen >= CHOOSE_TREE_TRIGGER_OPEN_THRESHOLD &&
+                        ceilingOpen >= CHOOSE_TREE_TRIGGER_OPEN_THRESHOLD
+                    ) {
                         stargazePauseSeconds += dt
                         if (stargazePauseSeconds >= STARGAZE_PAUSE_SECONDS) {
                             enterChooseTreeLocationLocked()
                         }
-                    } else if (ceilingOpen < CHOOSE_TREE_TRIGGER_OPEN_THRESHOLD - 0.04f) {
+                    } else if (!openingTowardReveal || ceilingOpen < CHOOSE_TREE_TRIGGER_OPEN_THRESHOLD - 0.04f) {
                         stargazePauseSeconds = 0f
                     }
+                } else {
+                    reticleRevealAlpha = 0f
                 }
             }
 
             RitualPhase.CHOOSE_TREE_LOCATION -> {
-                // Waits for explicit user confirmation (tap floor reticle or `Plant Here` pill)
+                reticleRevealAlpha = 1f
+                stepReticleAimDampingLocked(dt)
             }
 
-            RitualPhase.SANTA_HOVER_TREE_GROW -> {
-                if (santaArrivalProgress < 1f) {
-                    santaArrivalProgress = (santaArrivalProgress + dt / SANTA_ARRIVAL_DURATION_SECONDS)
-                        .coerceIn(0f, 1f)
-                }
-                if (!santaBlessingCueEmitted && santaArrivalProgress >= SANTA_BLESSING_SHOW_THRESHOLD) {
-                    santaBlessingCueEmitted = true
-                    pendingCues.addLast(RitualAudioCue.SANTA_BLESSING)
-                }
-
+            RitualPhase.TREE_BLOOM -> {
+                stepReticleFadeOutLocked(dt)
                 if (heroTreeGrowthProgress < 1f) {
                     heroTreeGrowthProgress = (heroTreeGrowthProgress + dt / HERO_TREE_GROWTH_DURATION_SECONDS)
                         .coerceIn(0f, 1f)
                     treeGrowthProgress = heroTreeGrowthProgress
                     emitHeroGrowthBeatCuesLocked(heroTreeGrowthProgress)
-                } else {
-                    postTreePauseSeconds += dt
-                    if (postTreePauseSeconds >= POST_TREE_GIFT_DELAY_SECONDS) {
-                        enterMysteryGiftReadyLocked()
-                    }
-                }
-            }
-
-            RitualPhase.MYSTERY_GIFT_READY -> {
-                santaArrivalProgress = 1f
-                if (giftDriftProgress < 1f) {
-                    giftDriftProgress = (giftDriftProgress + dt / GIFT_DRIFT_DURATION_SECONDS)
-                        .coerceIn(0f, 1f)
-                }
-                if (!giftArrivedCueEmitted && giftDriftProgress >= 0.90f) {
-                    giftArrivedCueEmitted = true
-                    pendingCues.addLast(RitualAudioCue.GIFT_APPEARED)
-                }
-            }
-
-            RitualPhase.GIFT_OPENED_PICO -> {
-                santaArrivalProgress = 1f
-                if (giftDriftProgress < 1f) {
-                    giftDriftProgress = (giftDriftProgress + dt / GIFT_DRIFT_DURATION_SECONDS)
-                        .coerceIn(0f, 1f)
-                }
-                if (giftOpenProgress < 1f) {
-                    giftOpenProgress = (giftOpenProgress + dt / GIFT_OPEN_DURATION_SECONDS)
-                        .coerceIn(0f, 1f)
-                }
-                if (sparkleBurstProgress < 1f) {
-                    sparkleBurstProgress = (sparkleBurstProgress + dt / SPARKLE_BURST_DURATION_SECONDS)
-                        .coerceIn(0f, 1f)
-                }
-                headsetRevealElapsedSeconds += dt
-                val baseSpin = if (headsetRevealElapsedSeconds >= HEADSET_SPIN_DELAY_SECONDS) {
-                    HEADSET_BASE_SPIN_DEG_PER_SEC
-                } else {
-                    0f
-                }
-                val totalSpinSpeed = baseSpin + headsetSpinVelocityBonus
-                if (totalSpinSpeed > 0.01f) {
-                    headsetSpinAngleDegrees = (headsetSpinAngleDegrees + totalSpinSpeed * dt) % 360f
-                }
-                if (headsetSpinVelocityBonus > 0f) {
-                    headsetSpinVelocityBonus *= exp(-dt * HEADSET_SPIN_IMPULSE_DECAY_RATE)
-                    if (headsetSpinVelocityBonus < 0.25f) {
-                        headsetSpinVelocityBonus = 0f
-                    }
                 }
             }
         }
@@ -434,7 +345,7 @@ class RitualEngine(
      * Sets the target ceiling opening directly (from sliders, quick buttons, or snap actions).
      */
     fun setTargetCeilingOpen(progress: Float) = synchronized(lock) {
-        targetCeilingOpen = progress.coerceIn(0f, 1f)
+        setTargetCeilingOpenLocked(progress, allowSmootherstepGlide = true)
     }
 
     /**
@@ -443,6 +354,7 @@ class RitualEngine(
      */
     fun applyCeilingSwipeDelta(normalizedDelta: Float) = synchronized(lock) {
         if (!normalizedDelta.isFinite()) return@synchronized
+        ceilingGlideActive = false
         targetCeilingOpen = (targetCeilingOpen + normalizedDelta).coerceIn(0f, 1f)
     }
 
@@ -452,6 +364,7 @@ class RitualEngine(
      */
     fun applyCeilingSwipeMeters(swipeDeltaMeters: Float) = synchronized(lock) {
         if (!swipeDeltaMeters.isFinite()) return@synchronized
+        ceilingGlideActive = false
         val normalizedDelta = swipeDeltaMeters / TWO_HAND_FULL_OPEN_SPAN_METERS
         targetCeilingOpen = (targetCeilingOpen + normalizedDelta).coerceIn(0f, 1f)
     }
@@ -467,13 +380,14 @@ class RitualEngine(
      * magnetic snap-assist so partial intentional swipes glide cleanly to open or closed.
      */
     fun onCeilingGestureReleased(openingOutward: Boolean) = synchronized(lock) {
-        targetCeilingOpen = when {
+        val snapped = when {
             openingOutward && targetCeilingOpen >= 0.28f -> 1f
             !openingOutward && targetCeilingOpen <= 0.20f -> 0f
             targetCeilingOpen >= 0.86f -> 1f
             targetCeilingOpen <= 0.10f -> 0f
             else -> targetCeilingOpen
         }
+        setTargetCeilingOpenLocked(snapped, allowSmootherstepGlide = true)
     }
 
     fun selectSkyTheme(theme: SkyTheme) = synchronized(lock) {
@@ -500,31 +414,35 @@ class RitualEngine(
     }
 
     /**
-     * Replayable tree tap interaction: cycles lighting theme and triggers a festive snow flurry.
+     * Replayable tree tap interaction: cycles lighting theme, triggers a festive snow flurry,
+     * and fires a warm sparkle shimmer across the fairy-light glow halos.
      */
     fun onTreeTapped(): TreeTheme = synchronized(lock) {
-        if (skyOnlyMode) return@synchronized treeTheme
-        if (phase != RitualPhase.SANTA_HOVER_TREE_GROW &&
-            phase != RitualPhase.MYSTERY_GIFT_READY &&
-            phase != RitualPhase.GIFT_OPENED_PICO
-        ) {
+        if (skyOnlyMode || phase != RitualPhase.TREE_BLOOM) {
             return@synchronized treeTheme
         }
         val next = treeTheme.next()
         treeTheme = next
         snowEnabled = true
         snowFlurryIntensity = maxOf(snowFlurryIntensity, 0.85f)
+        treeShimmerIntensity = 1f
         pendingCues.addLast(RitualAudioCue.SNOW_FLURRY_WHOOSH)
         pendingCues.addLast(RitualAudioCue.TREE_THEME_CHIME)
         next
     }
 
     /**
-     * Updates the glowing floor placement reticle's target XZ coordinate (clamped cleanly inside
-     * the captured room footprint with `0.85 m` wall margin).
+     * Updates the glowing floor placement reticle's desired XZ coordinate (clamped cleanly inside
+     * the captured room footprint with `0.85 m` wall margin). [reticleTargetX] and
+     * [reticleTargetZ] converge smoothly via exponential damping inside [step].
      */
     fun updateReticleTarget(xMeters: Float, zMeters: Float) = synchronized(lock) {
-        if (phase != RitualPhase.CHOOSE_TREE_LOCATION) return@synchronized
+        val canAim = phase == RitualPhase.CHOOSE_TREE_LOCATION ||
+            (!skyOnlyMode &&
+                phase == RitualPhase.CEILING_OPENING &&
+                targetCeilingOpen >= RETICLE_REVEAL_START_OPEN &&
+                ceilingOpen >= RETICLE_REVEAL_START_OPEN)
+        if (!canAim) return@synchronized
         if (!xMeters.isFinite() || !zMeters.isFinite()) return@synchronized
         val (clampedX, clampedZ) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
             x = xMeters,
@@ -532,210 +450,43 @@ class RitualEngine(
             ceiling = ceilingPlacement,
             wallMarginMeters = TREE_RETICLE_WALL_MARGIN_METERS
         )
-        reticleTargetX = clampedX
-        reticleTargetZ = clampedZ
+        reticleDesiredX = clampedX
+        reticleDesiredZ = clampedZ
+        if (phase == RitualPhase.CEILING_OPENING && !reticlePreSeeded) {
+            reticleTargetX = clampedX
+            reticleTargetZ = clampedZ
+            reticleSessionId++
+            reticlePreSeeded = true
+        }
     }
-
-    /**
-     * Begins dragging the floating Santa hat during [RitualPhase.PUT_ON_SANTA_HAT].
-     * Returns true when a grab starts cleanly.
-     */
-    fun beginHatDrag(grabberWorldPos: Vec3? = null): Boolean = synchronized(lock) {
-        if (skyOnlyMode || phase != RitualPhase.PUT_ON_SANTA_HAT) return@synchronized false
-        if (hatState != SantaHatState.FLOATING_REST && hatState != SantaHatState.RETURNING) {
-            return@synchronized false
-        }
-        val currentVisual = currentHatVisualPositionLocked()
-        hatWorldPos = currentVisual
-        hatVelocity = Vec3()
-        hatDragGrabOffset = if (grabberWorldPos != null && grabberWorldPos.isFinite()) {
-            val raw = currentVisual - grabberWorldPos
-            val len = vecLength(raw)
-            if (len > HAT_MAX_DIRECT_GRAB_OFFSET_METERS && len > 1e-4f) {
-                raw * (HAT_MAX_DIRECT_GRAB_OFFSET_METERS / len)
-            } else {
-                raw
-            }
-        } else {
-            Vec3()
-        }
-        hatState = SantaHatState.DRAGGING
-        true
-    }
-
-    /**
-     * Applies an incremental Stage-space translation [delta] (meters) while the floating Santa hat
-     * is being dragged. When [isIndirect] is true (eye-pinch / ray / controller drag), gently
-     * aligns depth toward mini Santa's head depth as the hat approaches so 2D drags snap cleanly
-     * from any standing angle.
-     *
-     * Returns true when the hat magnetically snapped onto mini Santa's head during this call.
-     */
-    fun applyHatDragDeltaMeters(delta: Vec3, isIndirect: Boolean = false): Boolean = synchronized(lock) {
-        if (skyOnlyMode || phase != RitualPhase.PUT_ON_SANTA_HAT || hatState != SantaHatState.DRAGGING) {
-            return@synchronized false
-        }
-        if (!delta.isFinite() || vecLength(delta) > HAT_MAX_FRAME_DRAG_DELTA_METERS) {
-            return@synchronized false
-        }
-        val targetHead = computeCurrentMiniSantaHeadTargetLocked()
-        var nextPos = hatWorldPos + delta
-        if (isIndirect) {
-            val toTargetX = targetHead.x - headX
-            val toTargetZ = targetHead.z - headZ
-            val toTargetLen = hypot(toTargetX, toTargetZ)
-            if (toTargetLen > 0.15f) {
-                val dirX = toTargetX / toTargetLen
-                val dirZ = toTargetZ / toTargetLen
-                val hatRelX = nextPos.x - headX
-                val hatRelZ = nextPos.z - headZ
-                val hatDepth = hatRelX * dirX + hatRelZ * dirZ
-                val lateralDist = hypot(hatRelX - dirX * hatDepth, hatRelZ - dirZ * hatDepth)
-                val verticalDist = abs(nextPos.y - targetHead.y)
-                if (hypot(lateralDist, verticalDist) < 0.42f) {
-                    val depthAdjust = (toTargetLen - hatDepth) * 0.14f
-                    nextPos = Vec3(nextPos.x + dirX * depthAdjust, nextPos.y, nextPos.z + dirZ * depthAdjust)
-                }
-            }
-        }
-        hatWorldPos = clampHatInsideRoomLocked(nextPos)
-        if (vecDistance(hatWorldPos, targetHead) < HAT_DRAG_SNAP_DISTANCE_METERS) {
-            snapHatOntoSantaLocked()
-            return@synchronized true
-        }
-        false
-    }
-
-    /**
-     * Moves the grabbed Santa hat directly to follow a near-hand pinch point in Stage meters.
-     * Returns true when the hat magnetically snapped onto mini Santa's head during this call.
-     */
-    fun updateHatDirectPinchPosition(pinchWorldPos: Vec3): Boolean = synchronized(lock) {
-        if (skyOnlyMode || phase != RitualPhase.PUT_ON_SANTA_HAT || hatState != SantaHatState.DRAGGING) {
-            return@synchronized false
-        }
-        if (!pinchWorldPos.isFinite()) return@synchronized false
-        hatWorldPos = clampHatInsideRoomLocked(pinchWorldPos + hatDragGrabOffset)
-        val targetHead = computeCurrentMiniSantaHeadTargetLocked()
-        if (vecDistance(hatWorldPos, targetHead) < HAT_DRAG_SNAP_DISTANCE_METERS) {
-            snapHatOntoSantaLocked()
-            return@synchronized true
-        }
-        false
-    }
-
-    /**
-     * Ends an active hat drag. Snaps onto mini Santa's head if released within
-     * [HAT_RELEASE_SNAP_DISTANCE_METERS]; otherwise springs smoothly back to [hatRestWorldPos].
-     *
-     * Returns true if released within snap range and snapped onto mini Santa's head.
-     */
-    fun endHatDrag(): Boolean = synchronized(lock) {
-        if (phase != RitualPhase.PUT_ON_SANTA_HAT || hatState != SantaHatState.DRAGGING) {
-            return@synchronized false
-        }
-        val targetHead = computeCurrentMiniSantaHeadTargetLocked()
-        if (vecDistance(hatWorldPos, targetHead) <= HAT_RELEASE_SNAP_DISTANCE_METERS) {
-            snapHatOntoSantaLocked()
-            return@synchronized true
-        }
-        hatState = SantaHatState.RETURNING
-        hatVelocity = Vec3()
-        hatDragGrabOffset = Vec3()
-        false
-    }
-
-    /**
-     * Accessibility fallback: tapping the floating Santa hat flies it in a playful arc onto mini
-     * Santa's head over [HAT_TAP_FLY_DURATION_SECONDS] and snaps it on cleanly.
-     */
-    fun onSantaHatTapped(): Boolean = synchronized(lock) {
-        if (skyOnlyMode || phase != RitualPhase.PUT_ON_SANTA_HAT) return@synchronized false
-        if (hatState != SantaHatState.FLOATING_REST && hatState != SantaHatState.RETURNING) {
-            return@synchronized false
-        }
-        hatFlyStartPos = currentHatVisualPositionLocked()
-        hatWorldPos = hatFlyStartPos
-        hatFlyProgress = 0f
-        hatVelocity = Vec3()
-        hatState = SantaHatState.FLYING_TO_HEAD
-        true
-    }
-
-    /** Current locked miniature Santa anchor base position in Stage meters. */
-    fun getMiniSantaAnchorPosition(): Vec3 = synchronized(lock) { miniSantaAnchorPos }
-
-    /** Current floating Santa hat rest position in Stage meters. */
-    fun getHatRestPosition(): Vec3 = synchronized(lock) { hatRestWorldPos }
 
     /** Alias for [confirmTreePlacement] matching the plant-tree interaction vocabulary. */
     fun confirmTreeLocation(xMeters: Float? = null, zMeters: Float? = null): Boolean =
         confirmTreePlacement(xMeters, zMeters)
 
     /**
-     * Confirms the chosen tree spot (from tapping the reticle or pressing `Plant Here` on
+     * Confirms the chosen tree spot (from tapping the reticle or pressing `Plant Tree` on
      * the Cloud Crystal prompt), locks the floor anchor, and transitions into
-     * [RitualPhase.SANTA_HOVER_TREE_GROW].
+     * [RitualPhase.TREE_BLOOM].
      */
     fun confirmTreePlacement(xMeters: Float? = null, zMeters: Float? = null): Boolean = synchronized(lock) {
         if (skyOnlyMode || phase != RitualPhase.CHOOSE_TREE_LOCATION) return@synchronized false
-        val rawX = xMeters?.takeIf { it.isFinite() } ?: reticleTargetX
-        val rawZ = zMeters?.takeIf { it.isFinite() } ?: reticleTargetZ
+        val rawX = xMeters?.takeIf { it.isFinite() } ?: reticleDesiredX
+        val rawZ = zMeters?.takeIf { it.isFinite() } ?: reticleDesiredZ
         val (chosenX, chosenZ) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
             x = rawX,
             z = rawZ,
             ceiling = ceilingPlacement,
             wallMarginMeters = TREE_RETICLE_WALL_MARGIN_METERS
         )
+        reticleDesiredX = chosenX
+        reticleDesiredZ = chosenZ
         reticleTargetX = chosenX
         reticleTargetZ = chosenZ
         manualTreePositionOverride = chosenX to chosenZ
         treePlaced = true
         recomputePlacementsLocked()
-        startSantaAndTreeGrowthLocked()
-        true
-    }
-
-    /**
-     * Opens the floating mysterious gift box, lifting & tilting its lid, launching a sparkle burst,
-     * and raising the PICO Space Pro headset facing the user.
-     */
-    fun openMysteryGift(): Boolean = synchronized(lock) {
-        if (skyOnlyMode || phase != RitualPhase.MYSTERY_GIFT_READY) return@synchronized false
-        val currentGiftPose = computeGiftHoverPose(
-            santaOriginPos = giftOriginPos,
-            anchorPos = giftAnchorPos,
-            driftProgress = giftDriftProgress,
-            elapsedSeconds = elapsedSeconds,
-            isOpened = false
-        )
-        headsetRevealBaseYawDegrees = computeYawFacingUserDegrees(
-            fromPos = currentGiftPose.position,
-            userPos = Vec3(headX, headY, headZ),
-            forwardAxisYawOffsetDegrees = 0f
-        )
-        setPhaseLocked(RitualPhase.GIFT_OPENED_PICO)
-        giftOpenProgress = 0f
-        sparkleBurstProgress = 0f
-        headsetRevealElapsedSeconds = 0f
-        headsetSpinAngleDegrees = 0f
-        headsetSpinVelocityBonus = 0f
-        snowFlurryIntensity = maxOf(snowFlurryIntensity, 0.70f)
-        pendingCues.addLast(RitualAudioCue.GIFT_OPENED)
-        true
-    }
-
-    /**
-     * Applies a joyful spin impulse and mini sparkle burst when the user taps the revealed
-     * PICO Space Pro headset.
-     */
-    fun onHeadsetTapped(): Boolean = synchronized(lock) {
-        if (phase != RitualPhase.GIFT_OPENED_PICO) return@synchronized false
-        headsetSpinVelocityBonus = (headsetSpinVelocityBonus + HEADSET_TAP_SPIN_IMPULSE_DEG_PER_SEC)
-            .coerceAtMost(HEADSET_MAX_SPIN_BONUS_DEG_PER_SEC)
-        sparkleBurstProgress = 0f
-        snowFlurryIntensity = maxOf(snowFlurryIntensity, 0.35f)
-        pendingCues.addLast(RitualAudioCue.HEADSET_SPIN_CHIME)
+        startTreeBloomLocked()
         true
     }
 
@@ -745,19 +496,19 @@ class RitualEngine(
      */
     fun beginMoveTree() = synchronized(lock) {
         if (skyOnlyMode) return@synchronized
-        hatState = SantaHatState.SNAPPED
-        ceilingAutoOpenTriggered = true
         if (targetCeilingOpen < 1f) {
-            targetCeilingOpen = 1f
+            setTargetCeilingOpenLocked(1f, allowSmootherstepGlide = true)
         }
         treePlaced = false
         manualTreePositionOverride = null
-        resetFinaleProgressLocked()
+        reticlePreSeeded = false
+        resetTreeProgressLocked()
         recomputePlacementsLocked()
         enterChooseTreeLocationLocked()
     }
 
     fun triggerSnowFlurry(intensity: Float = 1f) = synchronized(lock) {
+        if (!intensity.isFinite()) return@synchronized
         snowEnabled = true
         snowFlurryIntensity = maxOf(snowFlurryIntensity, intensity.coerceIn(0f, 1f))
         pendingCues.addLast(RitualAudioCue.SNOW_FLURRY_WHOOSH)
@@ -823,11 +574,6 @@ class RitualEngine(
                     launchForwardZ = normZ
                     launchForwardLocked = true
                 }
-                if (!miniSantaAnchorLocked) {
-                    miniSantaAnchorOrigin = Vec3(headX, headY, headZ)
-                    miniSantaAnchorForwardXZ = Vec3(normX, 0f, normZ)
-                    miniSantaAnchorLocked = true
-                }
             }
         }
 
@@ -884,18 +630,21 @@ class RitualEngine(
         ceilingSource: SurfaceSource = SurfaceSource.ROOM_CAPTURE_CEILING,
         floorSource: SurfaceSource = SurfaceSource.ROOM_CAPTURE_CEILING
     ) = synchronized(lock) {
-        detectedCeiling = ceilingY?.let { y ->
+        val safeCenterX = if (ceilingCenterX.isFinite()) ceilingCenterX else 0f
+        val safeCenterZ = if (ceilingCenterZ.isFinite()) ceilingCenterZ else 0f
+        val safeYaw = if (ceilingYawDegrees.isFinite()) ceilingYawDegrees else 0f
+        detectedCeiling = ceilingY?.takeIf { it.isFinite() }?.let { y ->
             DetectedCeilingEstimate(
-                centerXMeters = ceilingCenterX,
+                centerXMeters = safeCenterX,
                 heightMeters = y,
-                centerZMeters = ceilingCenterZ,
-                yawDegrees = ceilingYawDegrees,
-                widthMeters = ceilingSpanX ?: CeilingPlacement.DEFAULT_ROOM_SPAN_METERS,
-                depthMeters = ceilingSpanZ ?: CeilingPlacement.DEFAULT_ROOM_SPAN_METERS,
+                centerZMeters = safeCenterZ,
+                yawDegrees = safeYaw,
+                widthMeters = ceilingSpanX?.takeIf { it.isFinite() } ?: CeilingPlacement.DEFAULT_ROOM_SPAN_METERS,
+                depthMeters = ceilingSpanZ?.takeIf { it.isFinite() } ?: CeilingPlacement.DEFAULT_ROOM_SPAN_METERS,
                 source = ceilingSource
             )
         }
-        detectedFloor = floorY?.let { y ->
+        detectedFloor = floorY?.takeIf { it.isFinite() }?.let { y ->
             DetectedFloorEstimate(yMeters = y, source = floorSource)
         }
         detectedPlaneCount = planeCount.coerceAtLeast(0)
@@ -903,6 +652,7 @@ class RitualEngine(
     }
 
     fun setManualCeilingHeightOverride(heightMeters: Float?) = synchronized(lock) {
+        if (heightMeters != null && !heightMeters.isFinite()) return@synchronized
         manualCeilingHeightOverride = heightMeters?.coerceIn(
             CeilingPlacement.minHeightForHead(headY),
             CeilingPlacement.maxHeightForHead(headY)
@@ -911,6 +661,7 @@ class RitualEngine(
     }
 
     fun setManualTreeDistance(distanceMeters: Float) = synchronized(lock) {
+        if (!distanceMeters.isFinite()) return@synchronized
         manualTreePositionOverride = null
         treeDistanceMeters = distanceMeters.coerceIn(
             FloorPlacement.MIN_TREE_DISTANCE_METERS,
@@ -932,60 +683,51 @@ class RitualEngine(
     }
 
     /**
-     * Replays the full ritual story cleanly from [RitualPhase.PUT_ON_SANTA_HAT] (gliding the
-     * ceiling closed and respawning mini Santa hatless with the floating hat beside him while
-     * keeping the launch-locked ceiling swipe axis intact).
+     * Replays the full ritual cleanly from [RitualPhase.CEILING_OPENING] (gliding the ceiling
+     * closed while keeping the launch-locked ceiling swipe axis intact).
      */
     fun replayFullRitual() = synchronized(lock) {
-        setPhaseLocked(if (skyOnlyMode) RitualPhase.CEILING_OPENING else RitualPhase.PUT_ON_SANTA_HAT)
-        targetCeilingOpen = 0f
+        setPhaseLocked(RitualPhase.CEILING_OPENING)
+        setTargetCeilingOpenLocked(0f, allowSmootherstepGlide = true)
         stargazePauseSeconds = 0f
-        santaCelebrationElapsed = 0f
-        ceilingAutoOpenTriggered = false
+        reticlePreSeeded = false
+        reticleRevealAlpha = 0f
+        reticleFadeStartAlpha = 0f
+        reticleFadeOutElapsed = RETICLE_FADE_OUT_DURATION_SECONDS
+        reticleDesiredX = 0f
+        reticleDesiredZ = FloorPlacement.DEFAULT_TREE_DISTANCE_Z_METERS
+        reticleTargetX = 0f
+        reticleTargetZ = FloorPlacement.DEFAULT_TREE_DISTANCE_Z_METERS
         starDescentProgress = 0f
         treePlaced = false
         manualTreePositionOverride = null
-        resetFinaleProgressLocked()
+        resetTreeProgressLocked()
         snowFlurryIntensity = 0f
         sealBrokenEmitted = false
-        hatState = SantaHatState.FLOATING_REST
-        hatVelocity = Vec3()
-        hatDragGrabOffset = Vec3()
-        hatFlyProgress = 0f
-        hatSnapBounceElapsed = HAT_SNAP_BOUNCE_DURATION_SECONDS
-        hatSnapSparkleProgress = 0f
-        santaPlantStartPos = null
-        santaPlantStartScale = null
         if (hasReceivedHeadPose) {
             treeAnchorOriginX = headX
             treeAnchorOriginZ = headZ
             treeAnchorForwardX = headForwardX
             treeAnchorForwardZ = headForwardZ
-            miniSantaAnchorOrigin = Vec3(headX, headY, headZ)
-            miniSantaAnchorForwardXZ = Vec3(headForwardX, 0f, headForwardZ)
-            miniSantaAnchorLocked = true
         }
         recomputePlacementsLocked()
-        hatWorldPos = hatRestWorldPos
     }
 
     /**
-     * Replays Santa's hover arrival and the hero Christmas tree growth at the currently anchored
-     * floor spot while keeping the sky open. No-op while [skyOnlyMode] is enabled.
+     * Replays the hero Christmas tree bloom at the currently anchored floor spot while keeping
+     * the sky open. No-op while [skyOnlyMode] is enabled.
      */
     fun replayTreeGrowth() = synchronized(lock) {
         if (skyOnlyMode) return@synchronized
-        hatState = SantaHatState.SNAPPED
-        ceilingAutoOpenTriggered = true
         if (targetCeilingOpen < CHOOSE_TREE_TRIGGER_OPEN_THRESHOLD) {
-            targetCeilingOpen = 1f
+            setTargetCeilingOpenLocked(1f, allowSmootherstepGlide = true)
         }
         if (manualTreePositionOverride == null) {
             manualTreePositionOverride = floorPlacement.xMeters to floorPlacement.zMeters
         }
         treePlaced = true
         recomputePlacementsLocked()
-        startSantaAndTreeGrowthLocked()
+        startTreeBloomLocked()
     }
 
     /**
@@ -1005,19 +747,19 @@ class RitualEngine(
             )
         }
         val t = starDescentProgress.coerceIn(0f, 1f)
-        val easedY = easeInOutCubic(t)
+        val easedY = smootherstep(t)
         val startY = (ceilingPlacement.heightMeters - 0.15f).coerceAtLeast(floorPlacement.yMeters + 1.2f)
         val endY = floorPlacement.yMeters + 0.16f
         val y = lerp(startY, endY, easedY)
 
         // Gentle inward spiral that converges tightly to the landing center
-        val spiralEnvelope = sin(t * PI.toFloat()) * (1f - 0.45f * t)
+        val spiralEnvelope = sin(easedY * PI.toFloat()) * (1f - 0.45f * t)
         val spiralRadius = 0.24f * spiralEnvelope
         val spiralAngle = t * 2.25f * 2f * PI.toFloat()
         val x = floorPlacement.xMeters + cos(spiralAngle) * spiralRadius
         val z = floorPlacement.zMeters + sin(spiralAngle) * spiralRadius
 
-        val scale = lerp(0.55f, 1.15f, easeOutCubic(t))
+        val scale = lerp(0.55f, 1.15f, easedY)
         val yaw = (t * 540f) % 360f
         val glow = 0.75f + 0.25f * sin(t * PI.toFloat())
 
@@ -1037,186 +779,10 @@ class RitualEngine(
      * `decor`, `star`) with smooth staged ease-out beats.
      */
     fun evaluateHeroTreeGrowth(): HeroTreeGrowthSnapshot = synchronized(lock) {
-        val visible = !skyOnlyMode && (
-            phase == RitualPhase.SANTA_HOVER_TREE_GROW ||
-                phase == RitualPhase.MYSTERY_GIFT_READY ||
-                phase == RitualPhase.GIFT_OPENED_PICO
-            )
+        val visible = !skyOnlyMode && phase == RitualPhase.TREE_BLOOM
         evaluateHeroTreeGrowthAt(
             progress = if (visible) heroTreeGrowthProgress else 0f,
             timeSeconds = elapsedSeconds
-        )
-    }
-
-    /**
-     * Evaluates Santa's current visibility, arrival progress, lighting/halo weight, and blessing
-     * card fade opacity across all ritual phases.
-     */
-    fun evaluateSantaAnimation(): SantaAnimationSnapshot = synchronized(lock) {
-        if (skyOnlyMode) {
-            return@synchronized SantaAnimationSnapshot(
-                visible = false,
-                arrivalProgress = 0f,
-                blessingVisible = false,
-                blessingOpacity = 0f,
-                keyLightFactor = 0f,
-                haloIntensity = 0f
-            )
-        }
-        return@synchronized when (phase) {
-            RitualPhase.PUT_ON_SANTA_HAT -> SantaAnimationSnapshot(
-                visible = true,
-                arrivalProgress = 0f,
-                blessingVisible = false,
-                blessingOpacity = 0f,
-                keyLightFactor = 0.68f,
-                haloIntensity = 0.90f
-            )
-
-            RitualPhase.CEILING_OPENING,
-            RitualPhase.CHOOSE_TREE_LOCATION -> SantaAnimationSnapshot(
-                visible = true,
-                arrivalProgress = 0f,
-                blessingVisible = false,
-                blessingOpacity = 0f,
-                keyLightFactor = 0.72f,
-                haloIntensity = 0.85f
-            )
-
-            RitualPhase.SANTA_HOVER_TREE_GROW,
-            RitualPhase.MYSTERY_GIFT_READY,
-            RitualPhase.GIFT_OPENED_PICO -> {
-                val arrival = santaArrivalProgress.coerceIn(0f, 1f)
-                val blessingOpacity = easeOutCubic(
-                    segmentProgress(arrival, SANTA_BLESSING_SHOW_THRESHOLD, SANTA_BLESSING_FULL_THRESHOLD)
-                )
-                SantaAnimationSnapshot(
-                    visible = true,
-                    arrivalProgress = arrival,
-                    blessingVisible = blessingOpacity > 0.01f,
-                    blessingOpacity = blessingOpacity,
-                    keyLightFactor = lerp(0.72f, 1.0f, arrival),
-                    haloIntensity = lerp(0.85f, 1.0f, arrival)
-                )
-            }
-        }
-    }
-
-    /**
-     * Evaluates Santa Claus's current Stage-space pose across the full ritual (miniature Santa in
-     * front of the user -> celebration hop & rise -> elevated waiting hover -> smooth scale-up and
-     * glide beside the planted Christmas tree).
-     */
-    fun evaluateSantaHoverPose(
-        forwardAxisYawOffsetDegrees: Float = 0f,
-        nominalSantaHeightMeters: Float = SANTA_NOMINAL_HEIGHT_METERS
-    ): SantaHoverPose = synchronized(lock) {
-        evaluateSantaHoverPoseLocked(forwardAxisYawOffsetDegrees, nominalSantaHeightMeters)
-    }
-
-    /**
-     * Evaluates the floating/docked Santa hat pose, proximity glow on mini Santa's head halo, snap
-     * spring bounce scale, and golden sparkle burst state.
-     */
-    fun evaluateSantaHat(
-        forwardAxisYawOffsetDegrees: Float = 0f
-    ): SantaHatSnapshot = synchronized(lock) {
-        val visible = !skyOnlyMode
-        val headTarget = computeCurrentMiniSantaHeadTargetLocked()
-        val currentPos = if (hatState == SantaHatState.SNAPPED) headTarget else currentHatVisualPositionLocked()
-        val restYaw = computeYawFacingUserDegrees(hatRestWorldPos, miniSantaAnchorOrigin, forwardAxisYawOffsetDegrees)
-        val yaw = when (hatState) {
-            SantaHatState.FLOATING_REST,
-            SantaHatState.RETURNING -> restYaw
-
-            SantaHatState.DRAGGING -> computeYawFacingUserDegrees(
-                currentPos,
-                Vec3(headX, headY, headZ),
-                forwardAxisYawOffsetDegrees
-            )
-
-            SantaHatState.FLYING_TO_HEAD -> {
-                val t = easeInOutCubic(hatFlyProgress)
-                restYaw + shortestAngleDeltaDegrees(restYaw, miniSantaLockedYawDegrees + forwardAxisYawOffsetDegrees) * t
-            }
-
-            SantaHatState.SNAPPED -> miniSantaLockedYawDegrees + forwardAxisYawOffsetDegrees
-        }
-        val dist = vecDistance(currentPos, headTarget)
-        val proximity = if (phase == RitualPhase.PUT_ON_SANTA_HAT && hatState != SantaHatState.SNAPPED) {
-            1f - ((dist - HAT_DRAG_SNAP_DISTANCE_METERS) /
-                (HAT_PROXIMITY_GLOW_START_METERS - HAT_DRAG_SNAP_DISTANCE_METERS)).coerceIn(0f, 1f)
-        } else {
-            0f
-        }
-        val tiltZ = when (hatState) {
-            SantaHatState.FLOATING_REST -> 10f + sin(elapsedSeconds * 1.9f + 0.6f) * 6f
-            SantaHatState.DRAGGING -> (1f - proximity) * 5f * sin(elapsedSeconds * 3.0f)
-            SantaHatState.RETURNING -> 8f
-            SantaHatState.FLYING_TO_HEAD -> 12f * (1f - easeInOutCubic(hatFlyProgress))
-            SantaHatState.SNAPPED -> 0f
-        }
-        val scale = when (hatState) {
-            SantaHatState.DRAGGING -> MINI_SANTA_SCALE * 1.07f
-            else -> MINI_SANTA_SCALE
-        }
-        val bounceScale = if (hatState == SantaHatState.SNAPPED &&
-            hatSnapBounceElapsed < HAT_SNAP_BOUNCE_DURATION_SECONDS
-        ) {
-            val bt = (hatSnapBounceElapsed / HAT_SNAP_BOUNCE_DURATION_SECONDS).coerceIn(0f, 1f)
-            1f + 0.16f * sin(bt * PI.toFloat()) * exp(-bt * 2.8f)
-        } else {
-            1f
-        }
-        val showTarget = visible && phase == RitualPhase.PUT_ON_SANTA_HAT && hatState != SantaHatState.SNAPPED
-        val showHalo = visible && phase == RitualPhase.PUT_ON_SANTA_HAT &&
-            hatState != SantaHatState.SNAPPED && hatState != SantaHatState.FLYING_TO_HEAD
-        SantaHatSnapshot(
-            visible = visible,
-            state = hatState,
-            worldPosition = currentPos,
-            yawDegrees = yaw,
-            tiltZDegrees = tiltZ,
-            scale = scale,
-            targetHeadWorldPos = headTarget,
-            proximityToHead = proximity,
-            showTargetHalo = showTarget,
-            showHatHalo = showHalo,
-            dockBounceScale = bounceScale,
-            snapSparkleProgress = hatSnapSparkleProgress,
-            snapSparkleOrigin = hatSnapSparkleOrigin
-        )
-    }
-
-    /**
-     * Evaluates the floating mysterious gift box's Stage-space drift/hover pose.
-     */
-    fun evaluateGiftHoverPose(): GiftHoverPose = synchronized(lock) {
-        computeGiftHoverPose(
-            santaOriginPos = giftOriginPos,
-            anchorPos = giftAnchorPos,
-            driftProgress = giftDriftProgress,
-            elapsedSeconds = elapsedSeconds,
-            isOpened = phase == RitualPhase.GIFT_OPENED_PICO
-        )
-    }
-
-    /**
-     * Evaluates the mysterious gift lid lift/tilt/fade, sparkle burst, and rising PICO Space Pro
-     * showcase animation snapshot.
-     */
-    fun evaluateGiftReveal(baseRimYMeters: Float = 0.1905f): GiftRevealSnapshot = synchronized(lock) {
-        val giftVisible = !skyOnlyMode && (
-            phase == RitualPhase.MYSTERY_GIFT_READY || phase == RitualPhase.GIFT_OPENED_PICO
-            )
-        evaluateGiftRevealAt(
-            giftVisible = giftVisible,
-            isOpened = phase == RitualPhase.GIFT_OPENED_PICO,
-            driftProgress = giftDriftProgress,
-            openProgress = giftOpenProgress,
-            sparkleBurstProgress = sparkleBurstProgress,
-            headsetSpinAngleDegrees = headsetSpinAngleDegrees,
-            baseRimYMeters = baseRimYMeters
         )
     }
 
@@ -1231,17 +797,15 @@ class RitualEngine(
     }
 
     fun snapshotUiState(): RitualUiState = synchronized(lock) {
-        val santaBlessing = !skyOnlyMode && (
-            phase == RitualPhase.SANTA_HOVER_TREE_GROW ||
-                phase == RitualPhase.MYSTERY_GIFT_READY ||
-                phase == RitualPhase.GIFT_OPENED_PICO
-            ) && santaArrivalProgress >= SANTA_BLESSING_SHOW_THRESHOLD
-        val giftReady = !skyOnlyMode && phase == RitualPhase.MYSTERY_GIFT_READY && giftDriftProgress >= 0.45f
+        val introVisible = phase == RitualPhase.CEILING_OPENING && ceilingOpen <= INTRO_PROMPT_MAX_OPEN
+        val showcaseReady = !skyOnlyMode &&
+            phase == RitualPhase.TREE_BLOOM &&
+            heroTreeGrowthProgress >= TREE_SHOWCASE_READY_PROGRESS
         RitualUiState(
             skyOnlyMode = skyOnlyMode,
             phase = phase,
             act = act,
-            santaHatSnapped = hatState == SantaHatState.SNAPPED,
+            introPromptVisible = introVisible,
             ceilingOpenProgress = ceilingOpen,
             skyTheme = skyTheme,
             treeTheme = treeTheme,
@@ -1252,16 +816,41 @@ class RitualEngine(
             floorPlacement = floorPlacement,
             treeDistanceMeters = treeDistanceMeters,
             treePlaced = treePlaced,
-            santaBlessingVisible = santaBlessing,
-            isGiftReadyToOpen = giftReady,
+            treeShowcaseReady = showcaseReady,
             constellationsEnabled = constellationsEnabled,
             snowEnabled = snowEnabled,
             audioEnabled = audioEnabled,
             hudHidden = hudHidden,
             snowFlurryIntensity = snowFlurryIntensity,
             spatialDataPermissionGranted = spatialDataPermissionGranted,
-            detectedPlaneCount = detectedPlaneCount
+            detectedPlaneCount = detectedPlaneCount,
+            snowSwell = computeSnowSwell(ceilingOpen, snowEnabled),
+            reticleRevealAlpha = reticleRevealAlpha
         )
+    }
+
+    private fun setTargetCeilingOpenLocked(progress: Float, allowSmootherstepGlide: Boolean) {
+        if (!progress.isFinite()) return
+        val clamped = progress.coerceIn(0f, 1f)
+        if (abs(clamped - targetCeilingOpen) < 1e-6f &&
+            (ceilingGlideActive || abs(clamped - ceilingOpen) < 1e-6f)
+        ) {
+            targetCeilingOpen = clamped
+            return
+        }
+        targetCeilingOpen = clamped
+        val dist = abs(clamped - ceilingOpen)
+        if (allowSmootherstepGlide && abs(ceilingOpenVelocity) < 0.002f && dist >= 0.0005f) {
+            ceilingGlideActive = true
+            ceilingGlideStart = ceilingOpen
+            ceilingGlideElapsed = 0f
+            ceilingGlideDuration = (CEILING_GLIDE_DURATION_SECONDS * sqrt(dist))
+                .coerceIn(MIN_CEILING_GLIDE_DURATION_SECONDS, CEILING_GLIDE_DURATION_SECONDS)
+            ceilingOpenVelocity = 0f
+            ceilingOpenAccel = 0f
+        } else {
+            ceilingGlideActive = false
+        }
     }
 
     private fun recomputePlacementsLocked() {
@@ -1279,17 +868,19 @@ class RitualEngine(
         )
         ceilingPlacement = resolvedCeiling
 
-        val effectiveFloor = if (manualFloorOffsetY != null) {
+        val floorOverrideY = manualFloorOffsetY
+        val effectiveFloor = if (floorOverrideY != null) {
             DetectedFloorEstimate(
-                yMeters = manualFloorOffsetY!!,
+                yMeters = floorOverrideY,
                 source = SurfaceSource.MANUAL_FALLBACK
             )
         } else {
             detectedFloor
         }
 
-        val (resolvedTreeX, resolvedTreeZ) = if (manualTreePositionOverride != null) {
-            manualTreePositionOverride!!
+        val treeOverrideXZ = manualTreePositionOverride
+        val (resolvedTreeX, resolvedTreeZ) = if (treeOverrideXZ != null) {
+            treeOverrideXZ
         } else {
             val rawX = treeAnchorOriginX + treeAnchorForwardX * treeDistanceMeters
             val rawZ = treeAnchorOriginZ + treeAnchorForwardZ * treeDistanceMeters
@@ -1312,7 +903,18 @@ class RitualEngine(
             manualTargetZ = resolvedTreeZ
         )
 
-        if (phase == RitualPhase.CHOOSE_TREE_LOCATION) {
+        if (phase == RitualPhase.CHOOSE_TREE_LOCATION ||
+            (!skyOnlyMode && phase == RitualPhase.CEILING_OPENING && reticlePreSeeded)
+        ) {
+            val (clampedDesiredX, clampedDesiredZ) =
+                DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+                    x = reticleDesiredX,
+                    z = reticleDesiredZ,
+                    ceiling = resolvedCeiling,
+                    wallMarginMeters = TREE_RETICLE_WALL_MARGIN_METERS
+                )
+            reticleDesiredX = clampedDesiredX
+            reticleDesiredZ = clampedDesiredZ
             val (clampedReticleX, clampedReticleZ) =
                 DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
                     x = reticleTargetX,
@@ -1323,226 +925,9 @@ class RitualEngine(
             reticleTargetX = clampedReticleX
             reticleTargetZ = clampedReticleZ
         }
-        recomputeMiniSantaAndHatAnchorsLocked()
     }
 
-    private fun recomputeMiniSantaAndHatAnchorsLocked() {
-        miniSantaAnchorPos = computeMiniSantaAnchorPosition(
-            launchHeadPos = miniSantaAnchorOrigin,
-            launchForwardXZ = miniSantaAnchorForwardXZ,
-            ceiling = ceilingPlacement,
-            floorY = floorPlacement.yMeters
-        )
-        miniSantaLockedYawDegrees = computeYawFacingUserDegrees(
-            fromPos = miniSantaAnchorPos,
-            userPos = miniSantaAnchorOrigin,
-            forwardAxisYawOffsetDegrees = 0f
-        )
-        hatRestWorldPos = computeSantaHatRestPosition(
-            miniSantaPos = miniSantaAnchorPos,
-            launchHeadPos = miniSantaAnchorOrigin,
-            launchForwardXZ = miniSantaAnchorForwardXZ,
-            ceiling = ceilingPlacement,
-            floorY = floorPlacement.yMeters
-        )
-        if (hatState == SantaHatState.FLOATING_REST) {
-            hatWorldPos = hatRestWorldPos
-        }
-    }
-
-    private fun currentHatVisualPositionLocked(): Vec3 {
-        return if (hatState == SantaHatState.FLOATING_REST) {
-            val bobY = sin(elapsedSeconds * 2.6f) * HAT_REST_BOB_AMPLITUDE_METERS
-            Vec3(hatRestWorldPos.x, hatRestWorldPos.y + bobY, hatRestWorldPos.z)
-        } else {
-            hatWorldPos
-        }
-    }
-
-    private fun computeCurrentMiniSantaHeadTargetLocked(): Vec3 {
-        val bobY = sin(elapsedSeconds * 2.1f) * MINI_SANTA_BOB_AMPLITUDE_METERS
-        val santaPos = Vec3(miniSantaAnchorPos.x, miniSantaAnchorPos.y + bobY, miniSantaAnchorPos.z)
-        return computeSantaHeadSnapWorldPos(
-            santaPos = santaPos,
-            santaYawDegrees = miniSantaLockedYawDegrees,
-            santaScale = MINI_SANTA_SCALE
-        )
-    }
-
-    private fun clampHatInsideRoomLocked(pos: Vec3): Vec3 {
-        val (cx, cz) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
-            x = pos.x,
-            z = pos.z,
-            ceiling = ceilingPlacement,
-            wallMarginMeters = 0.15f
-        )
-        val minY = floorPlacement.yMeters + 0.12f
-        val maxY = maxOf(minY, ceilingPlacement.heightMeters - 0.10f)
-        return Vec3(cx, pos.y.coerceIn(minY, maxY), cz)
-    }
-
-    private fun stepSantaHatLocked(dt: Float) {
-        if (skyOnlyMode) return
-        when (hatState) {
-            SantaHatState.FLOATING_REST -> {
-                hatWorldPos = hatRestWorldPos
-            }
-
-            SantaHatState.DRAGGING -> {
-                val target = computeCurrentMiniSantaHeadTargetLocked()
-                if (vecDistance(hatWorldPos, target) < HAT_DRAG_SNAP_DISTANCE_METERS) {
-                    snapHatOntoSantaLocked()
-                }
-            }
-
-            SantaHatState.RETURNING -> {
-                val dx = hatRestWorldPos.x - hatWorldPos.x
-                val dy = hatRestWorldPos.y - hatWorldPos.y
-                val dz = hatRestWorldPos.z - hatWorldPos.z
-                var vx = hatVelocity.x + (dx * HAT_RETURN_SPRING_STIFFNESS - hatVelocity.x * HAT_RETURN_SPRING_DAMPING) * dt
-                var vy = hatVelocity.y + (dy * HAT_RETURN_SPRING_STIFFNESS - hatVelocity.y * HAT_RETURN_SPRING_DAMPING) * dt
-                var vz = hatVelocity.z + (dz * HAT_RETURN_SPRING_STIFFNESS - hatVelocity.z * HAT_RETURN_SPRING_DAMPING) * dt
-                val speed = sqrt(vx * vx + vy * vy + vz * vz)
-                if (speed > HAT_RETURN_MAX_SPEED && speed > 1e-4f) {
-                    val scale = HAT_RETURN_MAX_SPEED / speed
-                    vx *= scale
-                    vy *= scale
-                    vz *= scale
-                }
-                hatVelocity = Vec3(vx, vy, vz)
-                hatWorldPos = Vec3(hatWorldPos.x + vx * dt, hatWorldPos.y + vy * dt, hatWorldPos.z + vz * dt)
-                if (vecDistance(hatWorldPos, hatRestWorldPos) < 0.004f && speed < 0.02f) {
-                    hatWorldPos = hatRestWorldPos
-                    hatVelocity = Vec3()
-                    hatState = SantaHatState.FLOATING_REST
-                }
-            }
-
-            SantaHatState.FLYING_TO_HEAD -> {
-                hatFlyProgress = (hatFlyProgress + dt / HAT_TAP_FLY_DURATION_SECONDS).coerceIn(0f, 1f)
-                val target = computeCurrentMiniSantaHeadTargetLocked()
-                val eased = easeInOutCubic(hatFlyProgress)
-                val arcLift = sin(hatFlyProgress * PI.toFloat()) * HAT_TAP_FLY_ARC_HEIGHT_METERS
-                hatWorldPos = Vec3(
-                    x = lerp(hatFlyStartPos.x, target.x, eased),
-                    y = lerp(hatFlyStartPos.y, target.y, eased) + arcLift,
-                    z = lerp(hatFlyStartPos.z, target.z, eased)
-                )
-                if (hatFlyProgress >= 1f) {
-                    snapHatOntoSantaLocked()
-                }
-            }
-
-            SantaHatState.SNAPPED -> Unit
-        }
-    }
-
-    private fun snapHatOntoSantaLocked() {
-        val headTarget = computeCurrentMiniSantaHeadTargetLocked()
-        hatState = SantaHatState.SNAPPED
-        hatWorldPos = headTarget
-        hatVelocity = Vec3()
-        hatDragGrabOffset = Vec3()
-        hatSnapBounceElapsed = 0f
-        hatSnapSparkleOrigin = headTarget
-        hatSnapSparkleProgress = 0.001f
-        santaCelebrationElapsed = 0f
-        ceilingAutoOpenTriggered = false
-        stargazePauseSeconds = 0f
-        pendingCues.addLast(RitualAudioCue.HAT_SNAP_CHIME)
-        setPhaseLocked(RitualPhase.CEILING_OPENING)
-    }
-
-    private fun evaluateSantaHoverPoseLocked(
-        forwardAxisYawOffsetDegrees: Float = 0f,
-        nominalSantaHeightMeters: Float = SANTA_NOMINAL_HEIGHT_METERS
-    ): SantaHoverPose {
-        val headPos = Vec3(headX, headY, headZ)
-        return when (phase) {
-            RitualPhase.PUT_ON_SANTA_HAT -> {
-                val bobY = sin(elapsedSeconds * 2.1f) * MINI_SANTA_BOB_AMPLITUDE_METERS
-                SantaHoverPose(
-                    position = Vec3(miniSantaAnchorPos.x, miniSantaAnchorPos.y + bobY, miniSantaAnchorPos.z),
-                    yawDegrees = miniSantaLockedYawDegrees + forwardAxisYawOffsetDegrees,
-                    scale = MINI_SANTA_SCALE
-                )
-            }
-
-            RitualPhase.CEILING_OPENING -> {
-                val celebT = (santaCelebrationElapsed / SANTA_CELEBRATION_DURATION_SECONDS).coerceIn(0f, 1f)
-                val hopY = sin(celebT * PI.toFloat()) * 0.14f * (1f - 0.15f * celebT)
-                val wiggleYaw = sin(celebT * 2f * PI.toFloat()) * 10f * (1f - celebT)
-                val postCelebT = ((santaCelebrationElapsed - SANTA_CELEBRATION_DURATION_SECONDS) / 2.6f)
-                    .coerceIn(0f, 1f)
-                val riseT = easeInOutCubic(maxOf(ceilingOpen, postCelebT))
-                val waitPos = computeSantaWaitingHoverPosition(
-                    miniSantaAnchorPos = miniSantaAnchorPos,
-                    launchForwardXZ = miniSantaAnchorForwardXZ,
-                    ceiling = ceilingPlacement,
-                    floorY = floorPlacement.yMeters,
-                    miniScale = MINI_SANTA_SCALE,
-                    nominalHeightMeters = nominalSantaHeightMeters
-                )
-                val pos = Vec3(
-                    x = lerp(miniSantaAnchorPos.x, waitPos.x, riseT),
-                    y = lerp(miniSantaAnchorPos.y, waitPos.y, riseT) + hopY + sin(elapsedSeconds * 2.0f) * 0.024f * riseT,
-                    z = lerp(miniSantaAnchorPos.z, waitPos.z, riseT)
-                )
-                val lockedYaw = miniSantaLockedYawDegrees + forwardAxisYawOffsetDegrees
-                val faceYaw = computeYawFacingUserDegrees(pos, headPos, forwardAxisYawOffsetDegrees)
-                val yaw = lockedYaw + shortestAngleDeltaDegrees(lockedYaw, faceYaw) * celebT + wiggleYaw
-                SantaHoverPose(position = pos, yawDegrees = yaw, scale = MINI_SANTA_SCALE)
-            }
-
-            RitualPhase.CHOOSE_TREE_LOCATION -> {
-                val waitPos = computeSantaWaitingHoverPosition(
-                    miniSantaAnchorPos = miniSantaAnchorPos,
-                    launchForwardXZ = miniSantaAnchorForwardXZ,
-                    ceiling = ceilingPlacement,
-                    floorY = floorPlacement.yMeters,
-                    miniScale = MINI_SANTA_SCALE,
-                    nominalHeightMeters = nominalSantaHeightMeters
-                )
-                val pos = Vec3(waitPos.x, waitPos.y + sin(elapsedSeconds * 1.85f) * 0.045f, waitPos.z)
-                SantaHoverPose(
-                    position = pos,
-                    yawDegrees = computeYawFacingUserDegrees(pos, headPos, forwardAxisYawOffsetDegrees),
-                    scale = MINI_SANTA_SCALE
-                )
-            }
-
-            RitualPhase.SANTA_HOVER_TREE_GROW,
-            RitualPhase.MYSTERY_GIFT_READY,
-            RitualPhase.GIFT_OPENED_PICO -> computeSantaHoverPose(
-                treePos = Vec3(floorPlacement.xMeters, floorPlacement.yMeters, floorPlacement.zMeters),
-                headPos = headPos,
-                ceiling = ceilingPlacement,
-                floorY = floorPlacement.yMeters,
-                arrivalProgress = santaArrivalProgress,
-                elapsedSeconds = elapsedSeconds,
-                sideReferenceHeadPos = santaSideReferenceHeadPos,
-                nominalSantaHeightMeters = nominalSantaHeightMeters,
-                forwardAxisYawOffsetDegrees = forwardAxisYawOffsetDegrees,
-                startPos = santaPlantStartPos,
-                startScale = santaPlantStartScale
-            )
-        }
-    }
-
-    private fun setPhaseLocked(newPhase: RitualPhase) {
-        phase = newPhase
-        act = when (newPhase) {
-            RitualPhase.PUT_ON_SANTA_HAT,
-            RitualPhase.CEILING_OPENING -> RitualAct.ACT1_CEILING_SKY
-            RitualPhase.CHOOSE_TREE_LOCATION -> RitualAct.ACT2_STAR_DESCENT
-            RitualPhase.SANTA_HOVER_TREE_GROW,
-            RitualPhase.MYSTERY_GIFT_READY,
-            RitualPhase.GIFT_OPENED_PICO -> RitualAct.ACT3_TREE_BLOOM
-        }
-    }
-
-    private fun enterChooseTreeLocationLocked() {
-        setPhaseLocked(RitualPhase.CHOOSE_TREE_LOCATION)
+    private fun seedReticleTargetLocked() {
         val rawX = headX + headForwardX * TREE_RETICLE_FALLBACK_DISTANCE_METERS
         val rawZ = headZ + headForwardZ * TREE_RETICLE_FALLBACK_DISTANCE_METERS
         val (seedX, seedZ) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
@@ -1551,61 +936,73 @@ class RitualEngine(
             ceiling = ceilingPlacement,
             wallMarginMeters = TREE_RETICLE_WALL_MARGIN_METERS
         )
+        reticleDesiredX = seedX
+        reticleDesiredZ = seedZ
         reticleTargetX = seedX
         reticleTargetZ = seedZ
         reticleSessionId++
+    }
+
+    private fun stepReticleAimDampingLocked(dt: Float) {
+        val dx = reticleDesiredX - reticleTargetX
+        val dz = reticleDesiredZ - reticleTargetZ
+        if (dx * dx + dz * dz > 1e-8f) {
+            val alpha = expDampAlpha(dt, RETICLE_AIM_DAMP_RATE)
+            reticleTargetX += dx * alpha
+            reticleTargetZ += dz * alpha
+        } else {
+            reticleTargetX = reticleDesiredX
+            reticleTargetZ = reticleDesiredZ
+        }
+    }
+
+    private fun stepReticleFadeOutLocked(dt: Float) {
+        if (reticleRevealAlpha <= 0f) return
+        reticleFadeOutElapsed = (reticleFadeOutElapsed + dt).coerceAtMost(RETICLE_FADE_OUT_DURATION_SECONDS)
+        val t = segmentProgress(reticleFadeOutElapsed, 0f, RETICLE_FADE_OUT_DURATION_SECONDS)
+        if (t >= 1f) {
+            reticleRevealAlpha = 0f
+            reticleFadeStartAlpha = 0f
+        } else {
+            reticleRevealAlpha = (reticleFadeStartAlpha * (1f - smootherstep(t))).coerceIn(0f, 1f)
+        }
+    }
+
+    private fun setPhaseLocked(newPhase: RitualPhase) {
+        phase = newPhase
+        act = when (newPhase) {
+            RitualPhase.CEILING_OPENING -> RitualAct.ACT1_CEILING_SKY
+            RitualPhase.CHOOSE_TREE_LOCATION -> RitualAct.ACT2_STAR_DESCENT
+            RitualPhase.TREE_BLOOM -> RitualAct.ACT3_TREE_BLOOM
+        }
+    }
+
+    private fun enterChooseTreeLocationLocked() {
+        setPhaseLocked(RitualPhase.CHOOSE_TREE_LOCATION)
+        reticleRevealAlpha = 1f
+        reticleFadeStartAlpha = 0f
+        reticleFadeOutElapsed = RETICLE_FADE_OUT_DURATION_SECONDS
+        if (!reticlePreSeeded) {
+            seedReticleTargetLocked()
+        }
+        reticlePreSeeded = false
         pendingCues.addLast(RitualAudioCue.RETICLE_READY)
     }
 
-    private fun startSantaAndTreeGrowthLocked() {
-        val currentPose = evaluateSantaHoverPoseLocked()
-        santaPlantStartPos = currentPose.position
-        santaPlantStartScale = currentPose.scale
-        hatState = SantaHatState.SNAPPED
-        santaSideReferenceHeadPos = Vec3(headX, headY, headZ)
-        resetFinaleProgressLocked()
-        setPhaseLocked(RitualPhase.SANTA_HOVER_TREE_GROW)
+    private fun startTreeBloomLocked() {
+        reticleFadeStartAlpha = reticleRevealAlpha
+        reticleFadeOutElapsed = 0f
+        reticlePreSeeded = false
+        resetTreeProgressLocked()
+        setPhaseLocked(RitualPhase.TREE_BLOOM)
         snowFlurryIntensity = maxOf(snowFlurryIntensity, 0.55f)
         pendingCues.addLast(RitualAudioCue.TREE_PLACED)
     }
 
-    private fun enterMysteryGiftReadyLocked() {
-        val santaPose = computeSantaHoverPose(
-            treePos = Vec3(floorPlacement.xMeters, floorPlacement.yMeters, floorPlacement.zMeters),
-            headPos = Vec3(headX, headY, headZ),
-            ceiling = ceilingPlacement,
-            floorY = floorPlacement.yMeters,
-            arrivalProgress = 1f,
-            elapsedSeconds = elapsedSeconds,
-            sideReferenceHeadPos = santaSideReferenceHeadPos
-        )
-        giftOriginPos = Vec3(santaPose.position.x, santaPose.position.y + 0.62f, santaPose.position.z)
-        giftAnchorPos = computeGiftAnchorPosition(
-            headPos = Vec3(headX, headY, headZ),
-            headForwardXZ = Vec3(headForwardX, 0f, headForwardZ),
-            ceiling = ceilingPlacement,
-            floorY = floorPlacement.yMeters
-        )
-        giftDriftProgress = 0f
-        giftOpenProgress = 0f
-        sparkleBurstProgress = 0f
-        giftArrivedCueEmitted = false
-        setPhaseLocked(RitualPhase.MYSTERY_GIFT_READY)
-    }
-
-    private fun resetFinaleProgressLocked() {
-        santaArrivalProgress = 0f
+    private fun resetTreeProgressLocked() {
         heroTreeGrowthProgress = 0f
         treeGrowthProgress = 0f
-        postTreePauseSeconds = 0f
-        giftDriftProgress = 0f
-        giftOpenProgress = 0f
-        sparkleBurstProgress = 0f
-        headsetRevealElapsedSeconds = 0f
-        headsetSpinAngleDegrees = 0f
-        headsetSpinVelocityBonus = 0f
-        santaBlessingCueEmitted = false
-        giftArrivedCueEmitted = false
+        treeShimmerIntensity = 0f
         resetBeatCuesLocked()
     }
 
@@ -1650,42 +1047,26 @@ class RitualEngine(
         const val MAX_DT_SECONDS: Float = 0.05f
         const val MAX_VALID_STAGE_COORD_METERS: Float = 50f
         const val SPRING_STIFFNESS: Float = 11.0f
-        const val SPRING_DAMPING: Float = 6.8f
-        const val MAX_CEILING_GLIDE_SPEED: Float = 0.42f
+        const val SPRING_DAMPING: Float = 7.0f
+        const val MAX_CEILING_GLIDE_SPEED: Float = 0.55f
         const val MAX_CEILING_GLIDE_ACCEL: Float = 1.50f
+        const val CEILING_GLIDE_DURATION_SECONDS: Float = 3.5f
+        const val MIN_CEILING_GLIDE_DURATION_SECONDS: Float = 0.45f
+        const val CEILING_JERK_SMOOTH_RATE: Float = 10.0f
 
+        const val SNOW_SWELL_START_OPEN: Float = 0.12f
+        const val SNOW_SWELL_END_OPEN: Float = 1.00f
+        const val RETICLE_REVEAL_START_OPEN: Float = 0.82f
+        const val RETICLE_FADE_OUT_DURATION_SECONDS: Float = 0.50f
+        const val RETICLE_AIM_DAMP_RATE: Float = 18.0f
+
+        const val INTRO_PROMPT_MAX_OPEN: Float = 0.02f
         const val SEAL_BREAK_THRESHOLD: Float = 0.06f
         const val CHOOSE_TREE_TRIGGER_OPEN_THRESHOLD: Float = 0.96f
-        const val STARGAZE_PAUSE_SECONDS: Float = 1.5f
-        const val SANTA_CELEBRATION_DURATION_SECONDS: Float = 0.8f
-        const val HAT_DRAG_SNAP_DISTANCE_METERS: Float = 0.18f
-        const val HAT_RELEASE_SNAP_DISTANCE_METERS: Float = 0.28f
-        const val HAT_PROXIMITY_GLOW_START_METERS: Float = 0.55f
-        const val HAT_DIRECT_PINCH_GRAB_RADIUS_METERS: Float = 0.18f
-        const val HAT_MAX_DIRECT_GRAB_OFFSET_METERS: Float = 0.08f
-        const val HAT_MAX_FRAME_DRAG_DELTA_METERS: Float = 0.60f
-        const val HAT_TAP_FLY_DURATION_SECONDS: Float = 0.65f
-        const val HAT_TAP_FLY_ARC_HEIGHT_METERS: Float = 0.22f
-        const val HAT_SNAP_BOUNCE_DURATION_SECONDS: Float = 0.42f
-        const val HAT_SNAP_SPARKLE_DURATION_SECONDS: Float = 1.35f
-        const val HAT_REST_BOB_AMPLITUDE_METERS: Float = 0.022f
-        const val MINI_SANTA_BOB_AMPLITUDE_METERS: Float = 0.016f
-        const val HAT_RETURN_SPRING_STIFFNESS: Float = 48.0f
-        const val HAT_RETURN_SPRING_DAMPING: Float = 13.8f
-        const val HAT_RETURN_MAX_SPEED: Float = 4.5f
-        const val SANTA_ARRIVAL_DURATION_SECONDS: Float = 3.2f
-        const val SANTA_BLESSING_SHOW_THRESHOLD: Float = 0.42f
-        const val SANTA_BLESSING_FULL_THRESHOLD: Float = 0.78f
-        const val HERO_TREE_GROWTH_DURATION_SECONDS: Float = 6.5f
-        const val POST_TREE_GIFT_DELAY_SECONDS: Float = 2.5f
-        const val GIFT_DRIFT_DURATION_SECONDS: Float = 2.0f
-        const val GIFT_OPEN_DURATION_SECONDS: Float = 1.4f
-        const val SPARKLE_BURST_DURATION_SECONDS: Float = 1.85f
-        const val HEADSET_SPIN_DELAY_SECONDS: Float = 0.55f
-        const val HEADSET_BASE_SPIN_DEG_PER_SEC: Float = 22f
-        const val HEADSET_TAP_SPIN_IMPULSE_DEG_PER_SEC: Float = 260f
-        const val HEADSET_MAX_SPIN_BONUS_DEG_PER_SEC: Float = 520f
-        const val HEADSET_SPIN_IMPULSE_DECAY_RATE: Float = 2.2f
+        const val STARGAZE_PAUSE_SECONDS: Float = 0.0f
+        const val HERO_TREE_GROWTH_DURATION_SECONDS: Float = 5.5f
+        const val TREE_SHOWCASE_READY_PROGRESS: Float = 0.98f
+        const val TREE_SHIMMER_DECAY_PER_SECOND: Float = 0.65f
 
         const val HERO_BEAT_BASE_START: Float = 0.00f
         const val HERO_BEAT_BASE_END: Float = 0.28f
@@ -1696,13 +1077,6 @@ class RitualEngine(
         const val HERO_BEAT_STAR_START: Float = 0.80f
         const val HERO_BEAT_STAR_END: Float = 1.00f
         const val HERO_PART_MIN_SCALE: Float = 0.01f
-
-        const val GIFT_LID_LIFT_METERS: Float = 0.32f
-        const val GIFT_LID_TILT_DEGREES: Float = 32f
-        const val GIFT_LID_SIDE_OFFSET_METERS: Float = 0.09f
-        const val HEADSET_RISE_ABOVE_RIM_METERS: Float = 0.28f
-        const val HEADSET_START_SCALE: Float = 0.40f
-        const val HEADSET_END_SCALE: Float = 1.25f
 
         const val ACT2_TRIGGER_OPEN_THRESHOLD: Float = 0.65f
         const val ACT2_DESCENT_DURATION_SECONDS: Float = 3.2f
@@ -1727,6 +1101,7 @@ class RitualEngine(
         const val BEAT_TOPPER_END: Float = 1.00f
 
         fun resolveHeroActiveBeat(progress: Float): TreeGrowthBeat {
+            if (progress.isNaN()) return TreeGrowthBeat.SEED_IMPACT
             val p = progress.coerceIn(0f, 1f)
             return when {
                 p <= 0f -> TreeGrowthBeat.SEED_IMPACT
@@ -1745,7 +1120,8 @@ class RitualEngine(
          * - `0.80–1.00`: star (`hero_tree_star.glb`) `0.01 -> 1.0`
          */
         fun evaluateHeroTreeGrowthAt(progress: Float, timeSeconds: Float = 0f): HeroTreeGrowthSnapshot {
-            val p = progress.coerceIn(0f, 1f)
+            val p = if (progress.isNaN()) 0f else progress.coerceIn(0f, 1f)
+            val safeTime = if (timeSeconds.isFinite()) timeSeconds else 0f
             if (p <= 0f) {
                 return HeroTreeGrowthSnapshot(
                     activeBeat = TreeGrowthBeat.SEED_IMPACT,
@@ -1762,13 +1138,18 @@ class RitualEngine(
             val decorT = segmentProgress(p, HERO_BEAT_DECOR_START, HERO_BEAT_DECOR_END)
             val starT = segmentProgress(p, HERO_BEAT_STAR_START, HERO_BEAT_STAR_END)
 
-            val baseScale = lerp(HERO_PART_MIN_SCALE, 1f, easeOutCubic(baseT))
-            val foliageScale = if (foliageT <= 0f) 0f else lerp(HERO_PART_MIN_SCALE, 1f, easeOutBack(foliageT, 0.25f))
-            val decorScale = if (decorT <= 0f) 0f else lerp(HERO_PART_MIN_SCALE, 1f, easeOutBack(decorT, 0.50f))
-            val starScale = if (starT <= 0f) 0f else lerp(HERO_PART_MIN_SCALE, 1f, easeOutBack(starT, 0.78f))
+            val baseEase = smootherstep(baseT)
+            val foliageEase = smootherstep(foliageT)
+            val decorEase = smootherstep(decorT)
+            val starEase = smootherstep(starT)
 
-            val pulse = 0.88f + 0.12f * sin(timeSeconds * 2.4f)
-            val lightsBase = easeOutCubic(decorT) * 0.65f + easeOutCubic(starT) * 0.35f
+            val baseScale = lerp(HERO_PART_MIN_SCALE, 1f, baseEase)
+            val foliageScale = if (foliageT <= 0f) 0f else lerp(HERO_PART_MIN_SCALE, 1f, easeOutBack(foliageEase, 0.22f))
+            val decorScale = if (decorT <= 0f) 0f else lerp(HERO_PART_MIN_SCALE, 1f, easeOutBack(decorEase, 0.40f))
+            val starScale = if (starT <= 0f) 0f else lerp(HERO_PART_MIN_SCALE, 1f, easeOutBack(starEase, 0.60f))
+
+            val pulse = 0.88f + 0.12f * sin(safeTime * 2.4f)
+            val lightsBase = decorEase * 0.65f + starEase * 0.35f
 
             return HeroTreeGrowthSnapshot(
                 activeBeat = resolveHeroActiveBeat(p),
@@ -1777,88 +1158,12 @@ class RitualEngine(
                 decorScale = decorScale,
                 starScale = starScale,
                 lightsIntensity = (lightsBase * pulse).coerceIn(0f, 1.15f),
-                seedImpactRingProgress = segmentProgress(p, 0f, 0.18f)
-            )
-        }
-
-        /**
-         * Pure evaluation of the mystery gift lid opening, fade-out, and rising PICO Space Pro
-         * reveal transform values.
-         */
-        fun evaluateGiftRevealAt(
-            giftVisible: Boolean,
-            isOpened: Boolean,
-            driftProgress: Float,
-            openProgress: Float,
-            sparkleBurstProgress: Float = 0f,
-            headsetSpinAngleDegrees: Float = 0f,
-            baseRimYMeters: Float = 0.1905f
-        ): GiftRevealSnapshot {
-            val safeDrift = driftProgress.coerceIn(0f, 1f)
-            val safeOpen = if (isOpened) openProgress.coerceIn(0f, 1f) else 0f
-            val safeSparkle = if (isOpened) sparkleBurstProgress.coerceIn(0f, 1f) else 0f
-            val startY = (baseRimYMeters - 0.065f).coerceAtLeast(0.06f)
-            if (!giftVisible) {
-                return GiftRevealSnapshot(
-                    giftVisible = false,
-                    driftProgress = 0f,
-                    openProgress = 0f,
-                    lidLiftMeters = 0f,
-                    lidTiltDegrees = 0f,
-                    lidSideOffsetMeters = 0f,
-                    lidOpacity = 1f,
-                    lidVisible = false,
-                    headsetVisible = false,
-                    headsetRiseMeters = startY,
-                    headsetScale = HEADSET_START_SCALE,
-                    headsetSpinAngleDegrees = 0f,
-                    sparkleBurstProgress = 0f,
-                    showcaseLightIntensity = 0f
-                )
-            }
-            val lidEase = easeOutCubic(safeOpen)
-            val lidLift = GIFT_LID_LIFT_METERS * lidEase
-            val lidTilt = GIFT_LID_TILT_DEGREES * lidEase
-            val lidSide = GIFT_LID_SIDE_OFFSET_METERS * lidEase
-            val lidOpacity = if (isOpened) {
-                (1f - easeOutCubic(segmentProgress(safeOpen, 0.20f, 1.0f))).coerceIn(0f, 1f)
-            } else {
-                1f
-            }
-            val lidVisible = !isOpened || lidOpacity > 0.02f
-
-            val headsetT = easeOutCubic(segmentProgress(safeOpen, 0.12f, 1.0f))
-            val endY = baseRimYMeters + HEADSET_RISE_ABOVE_RIM_METERS
-            val headsetRise = lerp(startY, endY, headsetT)
-            val headsetScale = if (isOpened) {
-                lerp(HEADSET_START_SCALE, HEADSET_END_SCALE, easeOutBack(headsetT, overshoot = 0.28f))
-            } else {
-                HEADSET_START_SCALE
-            }
-            val showcaseLight = if (isOpened) {
-                easeOutCubic(segmentProgress(safeOpen, 0.08f, 0.85f))
-            } else {
-                0f
-            }
-            return GiftRevealSnapshot(
-                giftVisible = true,
-                driftProgress = safeDrift,
-                openProgress = safeOpen,
-                lidLiftMeters = lidLift,
-                lidTiltDegrees = lidTilt,
-                lidSideOffsetMeters = lidSide,
-                lidOpacity = lidOpacity,
-                lidVisible = lidVisible,
-                headsetVisible = isOpened && safeOpen >= 0.05f,
-                headsetRiseMeters = headsetRise,
-                headsetScale = headsetScale,
-                headsetSpinAngleDegrees = if (isOpened) headsetSpinAngleDegrees else 0f,
-                sparkleBurstProgress = safeSparkle,
-                showcaseLightIntensity = showcaseLight
+                seedImpactRingProgress = smootherstep(segmentProgress(p, 0f, 0.18f))
             )
         }
 
         fun resolveActiveBeat(progress: Float): TreeGrowthBeat {
+            if (progress.isNaN()) return TreeGrowthBeat.SEED_IMPACT
             val p = progress.coerceIn(0f, 1f)
             return when {
                 p < BEAT_TRUNK_START -> TreeGrowthBeat.SEED_IMPACT
@@ -1870,7 +1175,8 @@ class RitualEngine(
         }
 
         fun evaluateTreeGrowthAt(progress: Float, timeSeconds: Float = 0f): TreeGrowthSnapshot {
-            val p = progress.coerceIn(0f, 1f)
+            val p = if (progress.isNaN()) 0f else progress.coerceIn(0f, 1f)
+            val safeTime = if (timeSeconds.isFinite()) timeSeconds else 0f
             if (p <= 0f) {
                 return TreeGrowthSnapshot(
                     activeBeat = TreeGrowthBeat.SEED_IMPACT,
@@ -1899,7 +1205,7 @@ class RitualEngine(
             val ornamentsT = segmentProgress(p, BEAT_ORNAMENTS_START, BEAT_ORNAMENTS_END)
             val topperT = segmentProgress(p, BEAT_TOPPER_START, BEAT_TOPPER_END)
 
-            val pulse = 0.88f + 0.12f * sin(timeSeconds * 2.6f)
+            val pulse = 0.88f + 0.12f * sin(safeTime * 2.6f)
             val lightsBase = easeOutCubic(ornamentsT) * 0.65f + easeOutCubic(topperT) * 0.35f
 
             return TreeGrowthSnapshot(
@@ -1921,16 +1227,53 @@ class RitualEngine(
         }
 
         fun segmentProgress(value: Float, start: Float, end: Float): Float {
+            if (value.isNaN()) return 0f
             if (end <= start) return if (value >= end) 1f else 0f
             return ((value - start) / (end - start)).coerceIn(0f, 1f)
         }
 
+        /** Ken Perlin C2-continuous quintic smootherstep (`6t^5 - 15t^4 + 10t^3`), zero slope & curvature at 0 and 1. */
+        fun smootherstep(t: Float): Float {
+            if (t.isNaN()) return 0f
+            val c = t.coerceIn(0f, 1f).toDouble()
+            return (c * c * c * (c * (c * 6.0 - 15.0) + 10.0)).toFloat().coerceIn(0f, 1f)
+        }
+
+        /** Analytic first derivative of [smootherstep]: `30 t^2 (1 - t)^2` (peaks at `1.875` when `t = 0.5`). */
+        fun smootherstepDerivative(t: Float): Float {
+            if (t.isNaN()) return 0f
+            val c = t.coerceIn(0f, 1f).toDouble()
+            val inv = 1.0 - c
+            return (30.0 * c * c * inv * inv).toFloat().coerceAtLeast(0f)
+        }
+
+        /** Analytic second derivative of [smootherstep]: `60 t (1 - t) (1 - 2t)`. */
+        fun smootherstepSecondDerivative(t: Float): Float {
+            if (t.isNaN()) return 0f
+            val c = t.coerceIn(0f, 1f).toDouble()
+            return (60.0 * c * (1.0 - c) * (1.0 - 2.0 * c)).toFloat()
+        }
+
+        /** Smooth `0..1` snowfall reveal envelope starting at [SNOW_SWELL_START_OPEN] (`0.12f`) to `1.0f` (`0f` when disabled). */
+        fun computeSnowSwell(ceilingOpenProgress: Float, snowEnabled: Boolean = true): Float {
+            if (!snowEnabled || ceilingOpenProgress.isNaN()) return 0f
+            return smootherstep(
+                segmentProgress(
+                    ceilingOpenProgress.coerceIn(0f, 1f),
+                    SNOW_SWELL_START_OPEN,
+                    SNOW_SWELL_END_OPEN
+                )
+            )
+        }
+
         fun easeOutCubic(t: Float): Float {
+            if (t.isNaN()) return 0f
             val c = t.coerceIn(0f, 1f)
             return 1f - (1f - c).pow(3)
         }
 
         fun easeInOutCubic(t: Float): Float {
+            if (t.isNaN()) return 0f
             val c = t.coerceIn(0f, 1f)
             return if (c < 0.5f) {
                 4f * c * c * c
@@ -1940,6 +1283,7 @@ class RitualEngine(
         }
 
         fun easeOutBack(t: Float, overshoot: Float = 1.5f): Float {
+            if (t.isNaN()) return 0f
             val c = t.coerceIn(0f, 1f)
             if (c <= 0f) return 0f
             if (c >= 1f) return 1f
@@ -1948,14 +1292,11 @@ class RitualEngine(
             return (1f + c3 * u * u * u + overshoot * u * u).coerceAtLeast(0f)
         }
 
-        private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
-
-        private fun vecLength(v: Vec3): Float = sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
-
-        private fun vecDistance(a: Vec3, b: Vec3): Float = vecLength(a - b)
-
-        private fun shortestAngleDeltaDegrees(fromDeg: Float, toDeg: Float): Float {
-            return ((toDeg - fromDeg) % 360f + 540f) % 360f - 180f
+        private fun expDampAlpha(dt: Float, rate: Float): Float {
+            if (!dt.isFinite() || dt <= 0f || rate <= 0f) return 0f
+            return (1f - exp(-dt * rate)).coerceIn(0f, 1f)
         }
+
+        private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
     }
 }

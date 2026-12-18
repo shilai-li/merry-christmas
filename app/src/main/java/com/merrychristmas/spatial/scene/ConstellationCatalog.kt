@@ -107,8 +107,8 @@ object ConstellationCatalog {
     /** Radius inside the 12 m sky dome so constellations have deep stereoscopic parallax behind the aurora. */
     const val CONSTELLATION_SPHERE_RADIUS: Float = 9.4f
 
-    /** Slender starlight-thin cylinder radius (meters) at 9.4 m dome distance (~0.15° apparent width at 4K/eye). */
-    const val CONSTELLATION_LINE_RADIUS_METERS: Float = 0.0125f
+    /** Slender starlight-thin cylinder radius (meters) at 9.4 m dome distance (~0.07° apparent width at 4K/eye). */
+    const val CONSTELLATION_LINE_RADIUS_METERS: Float = 0.0058f
 
     private const val DEG_TO_RAD: Float = (PI / 180.0).toFloat()
     private const val RAD_TO_DEG: Float = (180.0 / PI).toFloat()
@@ -219,24 +219,24 @@ object ConstellationCatalog {
     /** Core star orb radius (meters) scaled cleanly by apparent visual magnitude for 4K/eye crispness. */
     fun starCoreRadiusMeters(magnitude: Float): Float {
         val brightness = ((5.2f - magnitude) / 5.2f).coerceIn(0.18f, 1.0f)
-        return 0.038f + brightness * 0.044f
+        return 0.030f + brightness * 0.022f
     }
 
     /** Soft additive halo quad width/height (meters) around constellation stars. */
     fun starHaloSizeMeters(magnitude: Float, isHero: Boolean): Float {
         val brightness = ((5.2f - magnitude) / 5.2f).coerceIn(0.18f, 1.0f)
         return if (isHero) {
-            0.48f + brightness * 0.24f
+            0.36f + brightness * 0.18f
         } else {
-            0.21f + brightness * 0.12f
+            0.17f + brightness * 0.10f
         }
     }
 
-    /** Harmonious theme-aware starlight tint for connecting constellation lines. */
+    /** Harmonious theme-aware starlight-silver tint for delicate connecting constellation filaments. */
     fun lineColorForTheme(theme: SkyTheme): RgbColor = when (theme) {
-        SkyTheme.NORDIC_EMERALD_AURORA -> RgbColor(0.56f, 0.94f, 0.90f, 0.44f)
-        SkyTheme.CHRISTMAS_STARLIGHT_VEIL -> RgbColor(0.98f, 0.87f, 0.62f, 0.46f)
-        SkyTheme.SILENT_MIDNIGHT_CLEAR -> RgbColor(0.74f, 0.88f, 1.00f, 0.50f)
+        SkyTheme.NORDIC_EMERALD_AURORA -> RgbColor(0.70f, 0.94f, 0.92f, 0.26f)
+        SkyTheme.CHRISTMAS_STARLIGHT_VEIL -> RgbColor(0.99f, 0.89f, 0.68f, 0.28f)
+        SkyTheme.SILENT_MIDNIGHT_CLEAR -> RgbColor(0.78f, 0.90f, 1.00f, 0.34f)
     }
 
     private fun cross(a: Vec3f, b: Vec3f): Vec3f = Vec3f(
@@ -540,7 +540,7 @@ class ShootingStarMutableState {
 object ShootingStarCatalog {
     const val SHOOTING_STAR_COUNT: Int = 2
     const val SHOOTING_STAR_RADIUS_METERS: Float = 10.2f
-    const val SHOOTING_STAR_THICKNESS_METERS: Float = 0.013f
+    const val SHOOTING_STAR_THICKNESS_METERS: Float = 0.0085f
 
     private class MeteorArc(
         val startX: Float,

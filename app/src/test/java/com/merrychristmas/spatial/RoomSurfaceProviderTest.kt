@@ -18,11 +18,7 @@ import com.merrychristmas.spatial.spatial.WALL_BLEND_HEIGHT_METERS
 import com.merrychristmas.spatial.spatial.computeCeilingEdgeBlendLayout
 import com.merrychristmas.spatial.spatial.computeCeilingEdgeBlendOpacity
 import com.merrychristmas.spatial.spatial.computeCeilingPortalLayout
-import com.merrychristmas.spatial.spatial.computeGiftAnchorPosition
-import com.merrychristmas.spatial.spatial.computeGiftHoverPose
 import com.merrychristmas.spatial.spatial.computeHeroTreeScale
-import com.merrychristmas.spatial.spatial.computeSantaCeilingSafeScale
-import com.merrychristmas.spatial.spatial.computeSantaHoverPose
 import com.merrychristmas.spatial.spatial.computeTreeReticleTarget
 import com.merrychristmas.spatial.spatial.computeYawFacingUserDegrees
 import com.merrychristmas.spatial.spatial.intersectRayWithHorizontalPlane
@@ -988,56 +984,10 @@ class RoomSurfaceProviderTest {
     }
 
     @Test
-    fun santaHoverPoseRespectsCeilingClearanceScaleWallFlipAndUserFacingYaw() {
-        // Standard 2.80 m room: scale stays in 0.72..0.85 and hover sits cleanly in 0.65..0.95 above floor
-        val stdScale = computeSantaCeilingSafeScale(ceilingY = 2.80f, floorY = 0f)
-        assertTrue(stdScale in 0.72f..0.85f)
-
-        // Low 2.05 m room: scale dynamically clamps to <= (2.05 - 0 - 0.85) / 1.75
-        val lowScale = computeSantaCeilingSafeScale(ceilingY = 2.05f, floorY = 0f)
-        val expectedCap = (2.05f - 0.85f) / 1.75f
-        assertTrue("Expected $lowScale <= $expectedCap", lowScale <= expectedCap + 0.001f)
-
-        val ceiling = CeilingPlacement(0f, 2.80f, 0f, 0f, 5.0f, 5.0f, source = SurfaceSource.ROOM_CAPTURE_CEILING)
-        val head = Vec3(0f, 1.55f, 0f)
-        val tree = Vec3(0f, 0f, -1.80f)
-        val pose = computeSantaHoverPose(
-            treePos = tree,
-            headPos = head,
-            ceiling = ceiling,
-            floorY = 0f,
-            arrivalProgress = 1f,
-            elapsedSeconds = 0f
-        )
-        assertTrue("Santa hovers to user-right (+X) when unobstructed", pose.position.x > tree.x + 0.80f)
-        assertTrue("Santa hover height in 0.65..0.95 m", pose.position.y in 0.65f..0.95f)
-        assertTrue("Santa hat clears ceiling", pose.position.y + pose.scale * 1.75f <= ceiling.heightMeters - 0.05f)
-
-        // Verify local +Z points directly toward the user
-        val rot = Quat4.fromAxisAngleDegrees(Vec3(0f, 1f, 0f), pose.yawDegrees)
-        val facing = rot.rotate(Vec3(0f, 0f, 1f))
-        val toUserX = head.x - pose.position.x
-        val toUserZ = head.z - pose.position.z
-        val toUserLen = hypot(toUserX, toUserZ)
-        val dot = facing.x * (toUserX / toUserLen) + facing.z * (toUserZ / toUserLen)
-        assertTrue("Santa must face user (dot=$dot)", dot > 0.99f)
-
+    fun heroTreeScaleAndFacingYawRespectRoomClearance() {
         // Forward-axis offset 180 deg maps local -Z toward user
         val yawFlipped = computeYawFacingUserDegrees(Vec3(0f, 0f, -2f), Vec3(0f, 0f, 0f), 180f)
         assertEquals(180f, abs(yawFlipped), 0.1f)
-
-        // When tree is placed right beside the +X wall with user facing straight -Z, Santa flips to user-left
-        val rightWallTree = Vec3(1.65f, 0f, -1.50f)
-        val rightWallHead = Vec3(1.65f, 1.55f, 0.50f)
-        val flippedPose = computeSantaHoverPose(
-            treePos = rightWallTree,
-            headPos = rightWallHead,
-            ceiling = ceiling,
-            floorY = 0f,
-            arrivalProgress = 1f,
-            elapsedSeconds = 0f
-        )
-        assertTrue("Santa flips to user-left near right wall", flippedPose.position.x < rightWallTree.x - 0.80f)
 
         // Hero tree stays 1.0x in tall room and scales down cleanly under low ceiling
         assertEquals(1f, computeHeroTreeScale(2.80f, 0f, ChristmasSceneController.HERO_TREE_NOMINAL_HEIGHT_METERS), 0.001f)
@@ -1046,37 +996,8 @@ class RoomSurfaceProviderTest {
                 ChristmasSceneController.HERO_TREE_NOMINAL_HEIGHT_METERS <= 2.05f - 0.10f
         )
 
-        // Exporter-verified GLB calibration constants match Phase 2 handoffs
-        assertEquals(2.148f, ChristmasSceneController.HERO_TREE_NOMINAL_HEIGHT_METERS, 0.0005f)
-        assertEquals(2.020f, ChristmasSceneController.HERO_TREE_STAR_PIVOT_Y_METERS, 0.0005f)
-        assertEquals(1.750f, ChristmasSceneController.HERO_SANTA_NOMINAL_HEIGHT_METERS, 0.0005f)
-        assertEquals(0f, ChristmasSceneController.HERO_SANTA_FORWARD_YAW_OFFSET_DEG, 0.001f)
-        assertEquals(0f, ChristmasSceneController.PICO_HEADSET_FORWARD_YAW_OFFSET_DEG, 0.001f)
-        assertEquals(0.1905f, ChristmasSceneController.GIFT_BASE_RIM_Y_METERS, 0.0005f)
-        assertEquals(0.195f, ChristmasSceneController.GIFT_LID_PIVOT_Y_METERS, 0.0005f)
-    }
-
-    @Test
-    fun giftAnchorAndHoverPoseDriftSmoothlyAndStayInsideRoom() {
-        val ceiling = CeilingPlacement(0f, 2.80f, 0f, 0f, 4.0f, 4.0f, source = SurfaceSource.ROOM_CAPTURE_CEILING)
-        val head = Vec3(0f, 1.55f, 0f)
-        val anchor = computeGiftAnchorPosition(head, Vec3(0f, 0f, -1f), ceiling, floorY = 0f)
-        assertEquals(0f, anchor.x, 0.001f)
-        assertEquals(1.39f, anchor.y, 0.001f)
-        assertEquals(-1.05f, anchor.z, 0.001f)
-
-        val santa = Vec3(0.95f, 0.78f, -1.80f)
-        val start = computeGiftHoverPose(santa, head, Vec3(0f, 0f, -1f), ceiling, 0f, driftProgress = 0f, elapsedSeconds = 0f)
-        val mid = computeGiftHoverPose(santa, head, Vec3(0f, 0f, -1f), ceiling, 0f, driftProgress = 0.5f, elapsedSeconds = 1f)
-        val end = computeGiftHoverPose(santa, head, Vec3(0f, 0f, -1f), ceiling, 0f, driftProgress = 1f, elapsedSeconds = 0f)
-        assertEquals(santa.x, start.position.x, 0.01f)
-        assertEquals(anchor.x, end.position.x, 0.01f)
-        assertEquals(anchor.z, end.position.z, 0.01f)
-        assertTrue("Mid-drift includes gentle upward arc", mid.position.y > 0.5f * (start.position.y + end.position.y))
-
-        // Near wall: gift anchor clamps cleanly inside room (0.35 m margin)
-        val nearWallHead = Vec3(0f, 1.55f, -1.50f)
-        val clampedAnchor = computeGiftAnchorPosition(nearWallHead, Vec3(0f, 0f, -1f), ceiling, floorY = 0f)
-        assertEquals(-1.65f, clampedAnchor.z, 0.01f)
+        // Exporter-verified hero tree GLB calibration constants
+        assertEquals(2.073f, ChristmasSceneController.HERO_TREE_NOMINAL_HEIGHT_METERS, 0.0005f)
+        assertEquals(1.965f, ChristmasSceneController.HERO_TREE_STAR_PIVOT_Y_METERS, 0.0005f)
     }
 }

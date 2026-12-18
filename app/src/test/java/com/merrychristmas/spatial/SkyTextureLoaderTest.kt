@@ -1,6 +1,7 @@
 package com.merrychristmas.spatial
 
 import com.merrychristmas.spatial.model.SkyTheme
+import com.merrychristmas.spatial.scene.AuroraCurtainProfile
 import com.merrychristmas.spatial.scene.BackgroundStarCatalog
 import com.merrychristmas.spatial.scene.BackgroundStarSpectralClass
 import com.merrychristmas.spatial.scene.ChristmasSceneController
@@ -436,6 +437,69 @@ class SkyTextureLoaderTest {
         assertTrue("Ceiling feather junction should blend warm wall tone (r > b)", featherSeam.r > featherSeam.b)
         val featherInner = EdgeBlendProfile.ceilingFeatherColorAt(1f)
         assertTrue("Inner ceiling feather should melt into deep night-sky indigo (b > r)", featherInner.b > featherInner.r)
+    }
+
+    @Test
+    fun auroraCurtainProfileFadesToExactZeroOnAllBordersAndPeaksAtLowerRim() {
+        val width = SkyTextureGenerator.AURORA_TEX_WIDTH
+        assertEquals(256, SkyTextureGenerator.GLOW_ORB_TEX_SIZE)
+        assertTrue(AuroraCurtainProfile.RAY_COUNT >= 120)
+
+        var nordicPeak = 0f
+        var midnightPeak = 0f
+        for (theme in SkyTheme.entries) {
+            val cols = AuroraCurtainProfile.buildColumns(width, theme)
+            val pal = AuroraCurtainProfile.paletteForTheme(theme)
+
+            // Exact 0.0 alpha on all 4 borders (including 2-pixel CLAMP_TO_EDGE guard)
+            assertEquals(0f, cols.edgeU[0], 0f)
+            assertEquals(0f, cols.edgeU[1], 0f)
+            assertEquals(0f, cols.edgeU[width - 2], 0f)
+            assertEquals(0f, cols.edgeU[width - 1], 0f)
+            for (i in 0..16) {
+                val t = i / 16f
+                assertEquals(0f, AuroraCurtainProfile.sampleAlpha(0f, t, cols, pal), 0f)
+                assertEquals(0f, AuroraCurtainProfile.sampleAlpha(1f, t, cols, pal), 0f)
+                assertEquals(0f, AuroraCurtainProfile.sampleAlpha(t, 0f, cols, pal), 0f)
+                assertEquals(0f, AuroraCurtainProfile.sampleAlpha(t, 1f, cols, pal), 0f)
+            }
+
+            // Find global peak alpha across interior (u, v) -> must sit in lower ionization rim (v ~ 0.68..0.90)
+            var peakAlpha = 0f
+            var peakV = 0f
+            for (ui in 160..860 step 12) {
+                val u = ui / (width - 1f)
+                for (vi in 20..490 step 6) {
+                    val v = vi / 511f
+                    val a = AuroraCurtainProfile.sampleAlpha(u, v, cols, pal)
+                    if (a > peakAlpha) {
+                        peakAlpha = a
+                        peakV = v
+                    }
+                }
+            }
+            assertTrue("${theme.name} peak alpha must be > 0", peakAlpha > 0.08f)
+            assertTrue("${theme.name} bright rim should sit near bottom (peakV=$peakV)", peakV in 0.68f..0.90f)
+
+            // Verify vertical striation contrast across interior u (non-flat smooth rays)
+            val horizontalSamples = mutableListOf<Float>()
+            for (ui in 200..820 step 5) {
+                horizontalSamples.add(AuroraCurtainProfile.sampleAlpha(ui / (width - 1f), peakV, cols, pal))
+            }
+            val spread = horizontalSamples.max() - horizontalSamples.min()
+            assertTrue("${theme.name} should exhibit distinct vertical striation spread=$spread", spread > peakAlpha * 0.25f)
+
+            // Packed ARGB respects 0 on zero-alpha borders
+            assertEquals(0, AuroraCurtainProfile.samplePackedArgb(512, 0, 0f, 0f, cols, pal))
+            assertEquals(0, AuroraCurtainProfile.samplePackedArgb(0, 400, 0.78f, 1f, cols, pal))
+
+            if (theme == SkyTheme.NORDIC_EMERALD_AURORA) nordicPeak = peakAlpha
+            if (theme == SkyTheme.SILENT_MIDNIGHT_CLEAR) midnightPeak = peakAlpha
+        }
+        assertTrue(
+            "SILENT_MIDNIGHT_CLEAR aurora ($midnightPeak) must stay whisper-subtle vs NORDIC ($nordicPeak)",
+            midnightPeak < nordicPeak * 0.35f
+        )
     }
 
     @Test

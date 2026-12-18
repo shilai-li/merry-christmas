@@ -4,14 +4,11 @@ import android.content.res.AssetManager
 import android.util.Log
 import com.merrychristmas.spatial.model.CeilingPlacement
 import com.merrychristmas.spatial.model.FloorPlacement
-import com.merrychristmas.spatial.model.GiftRevealSnapshot
 import com.merrychristmas.spatial.model.HeroTreeGrowthSnapshot
 import com.merrychristmas.spatial.model.RgbColor
 import com.merrychristmas.spatial.model.RitualEngine
 import com.merrychristmas.spatial.model.RitualPhase
-import com.merrychristmas.spatial.model.SantaAnimationSnapshot
-import com.merrychristmas.spatial.model.SantaHatSnapshot
-import com.merrychristmas.spatial.model.SantaHatState
+import com.merrychristmas.spatial.model.RitualUiState
 import com.merrychristmas.spatial.model.SkyTheme
 import com.merrychristmas.spatial.model.TreeTheme
 import com.merrychristmas.spatial.spatial.CEILING_BOUNDARY_HALF_THICKNESS_METERS
@@ -19,13 +16,8 @@ import com.merrychristmas.spatial.spatial.CEILING_FEATHER_CROSS_DROP_METERS
 import com.merrychristmas.spatial.spatial.CEILING_FEATHER_DEPTH_METERS
 import com.merrychristmas.spatial.spatial.CEILING_FEATHER_DROP_METERS
 import com.merrychristmas.spatial.spatial.CeilingPortalLayout
-import com.merrychristmas.spatial.spatial.GiftHoverPose
-import com.merrychristmas.spatial.spatial.MINI_SANTA_SCALE
+import com.merrychristmas.spatial.spatial.DefaultRoomSurfaceProvider
 import com.merrychristmas.spatial.spatial.Quat4
-import com.merrychristmas.spatial.spatial.SANTA_HAT_SNAP_X_METERS
-import com.merrychristmas.spatial.spatial.SANTA_HAT_SNAP_Y_METERS
-import com.merrychristmas.spatial.spatial.SANTA_HAT_SNAP_Z_METERS
-import com.merrychristmas.spatial.spatial.SantaHoverPose
 import com.merrychristmas.spatial.spatial.Vec3
 import com.merrychristmas.spatial.spatial.WALL_BLEND_HEIGHT_METERS
 import com.merrychristmas.spatial.spatial.WALL_BLEND_INSET_METERS
@@ -33,14 +25,11 @@ import com.merrychristmas.spatial.spatial.computeBillboardFacingUser
 import com.merrychristmas.spatial.spatial.computeCeilingEdgeBlendOpacity
 import com.merrychristmas.spatial.spatial.computeCeilingPortalLayout
 import com.merrychristmas.spatial.spatial.computeHeroTreeScale
-import com.merrychristmas.spatial.spatial.computeYawFacingUserDegrees
 import com.pico.spatial.core.ecs.CollisionComponent
 import com.pico.spatial.core.ecs.DirectionalLightComponent
 import com.pico.spatial.core.ecs.Entity
-import com.pico.spatial.core.ecs.HoverEffectComponent
 import com.pico.spatial.core.ecs.InteractableComponent
 import com.pico.spatial.core.ecs.ModelComponent
-import com.pico.spatial.core.ecs.OpacityControllerComponent
 import com.pico.spatial.core.ecs.PointLightComponent
 import com.pico.spatial.core.ecs.PortalComponent
 import com.pico.spatial.core.ecs.PortalWorldComponent
@@ -71,29 +60,36 @@ import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.sin
-import kotlin.random.Random
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 
 /**
- * Owns the pre-allocated PICO Spatial ECS scene graph for the 3-Act Mixed Reality Christmas ritual:
+ * Owns the pre-allocated PICO Spatial ECS scene graph for the streamlined 3-phase Mixed Reality
+ * Christmas sky & tree ritual:
  *
- * - **Act 1:** Full-ceiling `PortalComponent` + `PortalWorldComponent` revealing a panoramic winter
- *   night sky dome, flowing additive aurora curtains, and crescent moon while closed ceiling areas
- *   remain 100% clean real VST passthrough, framed by 4 architectural `ceiling_trim_panel.glb`
- *   boundary rails (Left, Right/Leading, Front, Back) once opened.
- * - **Act 2:** A 36-crystal pre-allocated `snowflake_crystal.glb` snowfall pool, and a glowing
- *   descending `star_topper.glb` star-seed with an expanding floor/table landing ripple.
- * - **Act 3:** Modular Blender Christmas tree (`tree_trunk.glb`, `tree_tier_1..4.glb`,
- *   `tree_ornaments.glb`, `star_topper.glb`) unfolding in spring-eased beats with dynamic themed
- *   lighting and twinkling fairy-light aura orbs.
+ * - **Phase 1 (`CEILING_OPENING`):** Full-ceiling `PortalComponent` + `PortalWorldComponent`
+ *   revealing a 6K panoramic winter night sky dome, 3D flowing additive aurora curtains,
+ *   planetarium constellations, background stars, and shooting stars while closed ceiling areas
+ *   remain 100% clean real VST passthrough, framed by soft 4-edge gradient veils once opened.
+ * - **Phase 2 (`CHOOSE_TREE_LOCATION`):** A pre-allocated 180-sprite 3-tier billboard snowfall
+ *   pool (1 shared 2-tri plane mesh, 3 procedural textures, 3 shared unlit transparent materials)
+ *   and a glowing floor placement reticle.
+ * - **Phase 3 (`TREE_BLOOM`):** 4-part hero Nordmann fir (`hero_tree_{base,foliage,decor,star}.glb`)
+ *   blooming in smooth overlapping beats with a dual `PointLightComponent` rig (warm golden core +
+ *   cool sky rim-fill), 18 shared-material additive fairy-light glow halos, and a billboarded
+ *   golden star topper halo.
  */
 class ChristmasSceneController(
     private val assetRenderer: SpatialAssetRenderer,
@@ -101,12 +97,9 @@ class ChristmasSceneController(
     externalScope: CoroutineScope? = null
 ) {
     val sceneRoot: Entity = Entity().apply { setName("merry_christmas_root") }
-    val santaHatInteractEntity: Entity = Entity().apply { setName(ENTITY_SANTA_HAT_INTERACT) }
     val ceilingInteractEntity: Entity = Entity().apply { setName(ENTITY_CEILING_INTERACT) }
     val reticleInteractEntity: Entity = Entity().apply { setName(ENTITY_RETICLE_INTERACT) }
     val treeInteractEntity: Entity = Entity().apply { setName(ENTITY_TREE_INTERACT) }
-    val giftInteractEntity: Entity = Entity().apply { setName(ENTITY_GIFT_INTERACT) }
-    val headsetInteractEntity: Entity = Entity().apply { setName(ENTITY_HEADSET_INTERACT) }
 
     // Bridges SpatialView local origin -> exact Stage world coordinate space (meters, Y-up, ground=0)
     // via sceneRoot.convertPositionFrom/convertRotationFrom/convertScaleFrom(..., null).
@@ -123,10 +116,16 @@ class ChristmasSceneController(
     }
     private val sceneScope: CoroutineScope = externalScope ?: ownedScope!!
     private var skyTextureLoadJob: Job? = null
-    private var finaleAssetLoadJob: Job? = null
-    private val finaleAssetsLoadStarted = AtomicBoolean(false)
+    private var treeAssetLoadJob: Job? = null
+    private val authoredAssetsLoadStarted = AtomicBoolean(false)
+    private val treeAssetsLoadStarted = AtomicBoolean(false)
+    private val skyPrewarmDone = CompletableDeferred<Unit>()
+    private val mountedAssets = HashSet<SpatialAssetId>()
+    @Volatile
+    private var prewarmUrgent: Boolean = false
 
     private val disposableMeshes = mutableListOf<MeshResource>()
+    private val disposableTextures = mutableListOf<TextureResource>()
     private val disposableMaterials = mutableListOf<Material>()
 
     private val clampTrilinearSampler = MaterialTextureSampler().apply {
@@ -182,17 +181,22 @@ class ChristmasSceneController(
     private val auroraMaterials = mutableListOf<UnlitMaterial>()
     private var portalComponent: PortalComponent? = null
 
-    // Beat 2: Snowfall Pool, Tree Placement Reticle & Sprout Landing Ripple
+    // Beat 2: 180-Sprite 3-Tier Snowfall Pool, Tree Placement Reticle & Sprout Landing Ripple
     private val snowfallRoot = Entity().apply { setName("snowfall_pool_root") }
-    private val snowflakes = mutableListOf<SnowflakeSlot>()
+    private val snowfallField = SnowfallField()
+    private val snowflakeSlots = ArrayList<SnowflakeSpriteSlot>(SnowfallField.DEFAULT_FLAKE_COUNT)
+    private val scratchHeadLocal = FloatArray(3)
+    private val scratchSnowQuat = FloatArray(4)
 
     private val treeReticleRoot = Entity().apply { setName("tree_placement_reticle_root") }
     private val treeReticleRingEntity = Entity().apply { setName("tree_placement_reticle_ring") }
     private val treeReticleDotEntity = Entity().apply { setName("tree_placement_reticle_dot") }
     private var treeReticleRingMaterial: UnlitMaterial? = null
     private var treeReticleDotMaterial: UnlitMaterial? = null
-    private var lastReticleRingAlpha: Float = -1f
-    private var lastReticleDotAlpha: Float = -1f
+    private var lastReticleRingAlpha: Float = 0f
+    private var lastReticleDotAlpha: Float = 0f
+    private var wasReticleVisuallyVisible: Boolean = false
+    private var lastReticlePromptPivotScale: Float = -1f
     private var lastReticleSessionId: Int = -1
     private var smoothedReticleX: Float = 0f
     private var smoothedReticleZ: Float = FloorPlacement.DEFAULT_TREE_DISTANCE_Z_METERS
@@ -200,7 +204,7 @@ class ChristmasSceneController(
     private val landingRingEntity = Entity().apply { setName("star_landing_ripple") }
     private var landingRingMaterial: UnlitMaterial? = null
 
-    // Beat 3: 4-Part Real Botanical Hero Christmas Tree & Dynamic Themed Lights
+    // Phase 3: 4-Part Hero Nordmann Fir, Dual PointLight Rig & Soft Additive Fairy-Light Halos
     private val treeRoot = Entity().apply { setName("christmas_tree_root") }
     private val heroTreeBasePivot = Entity().apply { setName("hero_tree_base_pivot") }
     private val heroTreeFoliagePivot = Entity().apply { setName("hero_tree_foliage_pivot") }
@@ -209,11 +213,20 @@ class ChristmasSceneController(
     private val heroTreeStarOffset = Entity().apply { setName("hero_tree_star_offset") }
     private val topperHaloEntity = Entity().apply { setName("tree_topper_halo") }
     private var topperHaloMaterial: UnlitMaterial? = null
+    private val fairyHalosRoot = Entity().apply { setName("tree_fairy_halos_root") }
+    private var fairyHaloMaterial: UnlitMaterial? = null
+    private val fairyHaloSlots = ArrayList<FairyHaloSlot>(FAIRY_HALO_COUNT)
+    private var lastFairyHaloUpdateTime: Float = -1f
 
+    // Exactly 2 PointLightComponents in the entire scene (warm interior core + cool sky rim-fill)
     private val crownPointLightEntity = Entity().apply { setName("tree_crown_light") }
     private var crownPointLight: PointLightComponent? = null
     private var lastCrownLightTheme: TreeTheme? = null
     private var lastCrownLightIntensity: Float = -1f
+    private val rimPointLightEntity = Entity().apply { setName("tree_rim_light") }
+    private var rimPointLight: PointLightComponent? = null
+    private var lastRimLightSkyTheme: SkyTheme? = null
+    private var lastRimLightIntensity: Float = -1f
     private var skyDirectionalLight: DirectionalLightComponent? = null
     private var lastLandingRingAlpha: Float = -1f
     private var lastTreeRootX: Float = Float.NaN
@@ -224,77 +237,19 @@ class ChristmasSceneController(
     private var lastHeroFoliageScale: Float = Float.NaN
     private var lastHeroDecorScale: Float = Float.NaN
     private var lastHeroStarScale: Float = Float.NaN
-
-    // Continuous Santa Claus (mini hatless -> snaps hat -> scales up beside planted tree)
-    private val santaRoot = Entity().apply { setName("hero_santa_root") }
-    private val santaModelPivot = Entity().apply { setName("hero_santa_model_pivot") }
-    private val santaHatDockPivot = Entity().apply { setName("hero_santa_hat_dock_pivot") }
-    private val santaHaloEntity = Entity().apply { setName("hero_santa_halo") }
-    private var santaHaloMaterial: UnlitMaterial? = null
-    private val santaKeyLightEntity = Entity().apply { setName("hero_santa_key_light") }
-    private var santaKeyLight: PointLightComponent? = null
-    private var lastSantaLightIntensity: Float = -1f
-    private var lastSantaHaloAlpha: Float = -1f
-    private var lastSantaPos: Vec3? = null
-    private var lastSantaYaw: Float = Float.NaN
-    private var lastSantaScale: Float = Float.NaN
-
-    // Tactile floating Santa hat, pulsing head target halo & snap sparkle burst
-    private val santaHatFloatingRoot = Entity().apply { setName("santa_hat_floating_root") }
-    private val santaHatModelPivot = Entity().apply { setName("santa_hat_model_pivot") }
-    private val santaHatHaloEntity = Entity().apply { setName("santa_hat_shimmer_halo") }
-    private var santaHatHaloMaterial: UnlitMaterial? = null
-    private val santaHeadTargetHaloEntity = Entity().apply { setName("santa_head_target_halo") }
-    private var santaHeadTargetHaloMaterial: UnlitMaterial? = null
-    private val santaHeadTargetOrbEntity = Entity().apply { setName("santa_head_target_orb") }
-    private var santaHeadTargetOrbMaterial: UnlitMaterial? = null
-    private var isHatModelDocked: Boolean = false
-    private var hatInteractableAttached: Boolean = false
     private var ceilingInteractableAttached: Boolean = true
-    private var lastHatDockBounceScale: Float = -1f
-    private var lastHatHaloAlpha: Float = -1f
-    private var lastHeadTargetAlpha: Float = -1f
-    private var lastHeadTargetProximity: Float = -1f
-    private val hatSparkleBurstRoot = Entity().apply { setName("hat_snap_sparkle_burst_root") }
-    private val hatSparkleSlots = mutableListOf<SparkleBurstSlot>()
-    private var lastHatSparkleAlpha: Float = -1f
-    private var sharedSparkleMesh: MeshResource? = null
-
-    // Beat 4: Floating Mystery Gift Box, PICO Space Pro Showcase & Sparkle Burst
-    private val giftRoot = Entity().apply { setName("mystery_gift_root") }
-    private val giftBoxSpinPivot = Entity().apply { setName("mystery_gift_spin_pivot") }
-    private val giftBasePivot = Entity().apply { setName("mystery_gift_base_pivot") }
-    private val giftLidPivot = Entity().apply { setName("mystery_gift_lid_pivot") }
-    private val giftLidOffset = Entity().apply { setName("mystery_gift_lid_offset") }
-    private val giftLidOpacity = OpacityControllerComponent(1f)
-    private var lastAppliedLidOpacity: Float = -1f
-    private var lastSealedGiftBoxYaw: Float = 0f
-    private val giftHaloEntity = Entity().apply { setName("mystery_gift_halo") }
-    private var giftHaloMaterial: UnlitMaterial? = null
-    private var lastGiftHaloAlpha: Float = -1f
-
-    private val headsetRevealPivot = Entity().apply { setName("pico_headset_reveal_pivot") }
-    private val headsetModelPivot = Entity().apply { setName("pico_headset_model_pivot") }
-    private val headsetShowcaseLightEntity = Entity().apply { setName("pico_headset_showcase_light") }
-    private var headsetShowcaseLight: PointLightComponent? = null
-    private var lastHeadsetLightIntensity: Float = -1f
-    private var lastHeadsetLightX: Float = Float.NaN
-    private var lastHeadsetLightZ: Float = Float.NaN
-    private var lastAppliedGiftBoxYaw: Float = Float.NaN
-
-    private val sparkleBurstRoot = Entity().apply { setName("gift_sparkle_burst_root") }
-    private val sparkleSlots = mutableListOf<SparkleBurstSlot>()
-    private var sparkleGoldMaterial: UnlitMaterial? = null
-    private var sparkleWhiteMaterial: UnlitMaterial? = null
-    private var lastSparkleAlpha: Float = -1f
 
     // Floating Cloud Crystal diegetic AttachmentPanels (NO OpacityControllerComponent on
     // AttachmentPanel pivots — use enabled on both pivot & child + subtle scale easing).
-    private val hatPromptPivot = Entity().apply { setName("hat_prompt_panel_pivot") }
-    private var attachedHatPromptEntity: Entity? = null
-    private var lastAppliedHatPromptScale: Float = -1f
-    private var lastHatPromptPos: Vec3? = null
-    private var lastHatPromptRot: Quat4? = null
+    private val introPromptPivot = Entity().apply { setName("intro_prompt_panel_pivot") }
+    private var attachedIntroPromptEntity: Entity? = null
+    private var lastAppliedIntroPromptScale: Float = -1f
+    private var lastIntroPromptPivotScale: Float = -1f
+    private var lastIntroPromptPos: Vec3? = null
+    private var lastIntroPromptRot: Quat4? = null
+    private var introPromptAnchorFwdXZ: Vec3? = null
+    private var hasSmoothedIntroPromptPos: Boolean = false
+    private var smoothedIntroPromptPos: Vec3 = Vec3()
 
     private val reticlePromptPivot = Entity().apply { setName("reticle_prompt_panel_pivot") }
     private var attachedReticlePromptEntity: Entity? = null
@@ -302,17 +257,17 @@ class ChristmasSceneController(
     private var lastReticlePromptPos: Vec3? = null
     private var lastReticlePromptRot: Quat4? = null
 
-    private val blessingCardPivot = Entity().apply { setName("gift_blessing_card_pivot") }
-    private var attachedBlessingCardEntity: Entity? = null
-    private var lastAppliedBlessingCardScale: Float = -1f
-    private var lastBlessingCardPivotScale: Float = -1f
-    private var lastBlessingCardPos: Vec3? = null
-    private var lastBlessingCardRot: Quat4? = null
-    private var hasSmoothedBlessingCardPos: Boolean = false
-    private var smoothedBlessingCardPos: Vec3 = Vec3()
+    private val showcaseDockPivot = Entity().apply { setName("tree_showcase_dock_pivot") }
+    private var attachedShowcaseDockEntity: Entity? = null
+    private var lastAppliedShowcaseDockScale: Float = -1f
+    private var lastShowcaseDockPivotScale: Float = -1f
+    private var lastShowcaseDockPos: Vec3? = null
+    private var lastShowcaseDockRot: Quat4? = null
+    private var showcaseDockReveal: Float = 0f
+    private var hasSmoothedShowcaseDockPos: Boolean = false
+    private var smoothedShowcaseDockPos: Vec3 = Vec3()
 
     private var appliedSkyTheme: SkyTheme? = null
-    private var appliedTreeTheme: TreeTheme? = null
     private val lastAuroraAlpha = FloatArray(3) { -1f }
     private var lastConstellationLineTheme: SkyTheme? = null
     private var lastConstellationLineAlpha: Float = -1f
@@ -343,8 +298,8 @@ class ChristmasSceneController(
     private var lastSnowRootX: Float = Float.NaN
     private var lastSnowRootZ: Float = Float.NaN
     private var lastSnowRootYaw: Float = Float.NaN
-    private var lastAppliedFlurryScaleBoost: Float = -1f
     private var built: Boolean = false
+    @Volatile
     private var released: Boolean = false
 
     /**
@@ -363,11 +318,9 @@ class ChristmasSceneController(
 
         setupLighting()
         setupCeilingSkyPortal()
+        setupSnowfallSpritePool()
         setupReticleAndRipple()
         setupTreeHierarchy()
-        setupSantaHierarchy()
-        setupGiftAndHeadsetHierarchy()
-        setupSantaHatHierarchy()
 
         // Portal & its sibling PortalWorld live under portalRoot so they align flush with the
         // captured room ceiling's exact 3D center, yaw, and wall-to-wall dimensions.
@@ -392,132 +345,117 @@ class ChristmasSceneController(
         stageSpaceRoot.addChild(treeReticleRoot)
         stageSpaceRoot.addChild(landingRingEntity)
         stageSpaceRoot.addChild(treeRoot)
-        stageSpaceRoot.addChild(santaRoot)
-        stageSpaceRoot.addChild(santaHatFloatingRoot)
-        stageSpaceRoot.addChild(santaHeadTargetHaloEntity)
-        stageSpaceRoot.addChild(santaHeadTargetOrbEntity)
-        stageSpaceRoot.addChild(hatSparkleBurstRoot)
-        stageSpaceRoot.addChild(giftRoot)
 
-        // Pre-allocate floating Cloud Crystal card pivots under stageSpaceRoot
-        hatPromptPivot.components.set(TransformComponent())
-        hatPromptPivot.enabled = false
-        stageSpaceRoot.addChild(hatPromptPivot)
+        // Pre-allocate floating Cloud Crystal pill pivots under stageSpaceRoot
+        introPromptPivot.components.set(TransformComponent())
+        introPromptPivot.enabled = false
+        stageSpaceRoot.addChild(introPromptPivot)
 
         reticlePromptPivot.components.set(TransformComponent())
         reticlePromptPivot.enabled = false
         stageSpaceRoot.addChild(reticlePromptPivot)
 
-        blessingCardPivot.components.set(TransformComponent())
-        blessingCardPivot.enabled = false
-        stageSpaceRoot.addChild(blessingCardPivot)
+        showcaseDockPivot.components.set(TransformComponent())
+        showcaseDockPivot.enabled = false
+        stageSpaceRoot.addChild(showcaseDockPivot)
 
         sceneRoot.addChild(stageSpaceRoot)
 
         applySkyThemeMaterials(SkyTheme.NORDIC_EMERALD_AURORA)
-        applyTreeThemeLighting(TreeTheme.WARM_CLASSIC_GOLD, 0f)
+        applyTreeThemeLighting(
+            theme = TreeTheme.WARM_CLASSIC_GOLD,
+            skyTheme = SkyTheme.NORDIC_EMERALD_AURORA,
+            lightsIntensity = 0f,
+            foliageScale = 0f,
+            ceilingOpen = 0f,
+            shimmerIntensity = 0f,
+            time = 0f
+        )
     }
 
     /**
-     * Asynchronously loads authored `.glb` assets from `app/src/main/assets/models/` via
-     * [SpatialAssetRenderer] (with graceful procedural fallback if any file is absent) and
-     * mounts them into the pre-allocated scene pivots.
+     * Staggered asynchronous GLB pre-warmer that mounts authored `.glb` assets from
+     * `app/src/main/assets/models/` via [SpatialAssetRenderer] (with graceful procedural fallback
+     * if any file is absent) while keeping 90 FPS frame times smooth:
      *
-     * When [skyOnlyMode] is true, tree and star-seed meshes remain unspawned to keep memory and
-     * startup overhead minimal while preserving full Act 2/3 loading support for later.
+     * - **Stage 0 (Immediate parallel):** `sky_hemisphere.glb` + `aurora_curtain_1..3.glb` in
+     *   parallel alongside the active 6K sky dome texture so the sky is 100% ready before the
+     *   user slides the ceiling open.
+     * - **Stage 1 (Staggered idle pre-warm):** `hero_tree_{base,foliage,decor,star}.glb` with
+     *   `120–160 ms` gaps + `yield()` after the sky settles (tightened to `24 ms` once the ceiling
+     *   opens `>= 0.25f` or enters `CHOOSE_TREE_LOCATION` / `TREE_BLOOM`).
+     *
+     * `snowflake_crystal.glb` and all retired GLBs on disk are never loaded at runtime.
+     * When [skyOnlyMode] is true, Stage 1 tree meshes remain unspawned.
      */
     suspend fun loadAuthoredAssetsAsync(skyOnlyMode: Boolean = false) {
-        if (released) return
-
-        // 0. Load miniature hatless Santa & floating Santa hat FIRST in parallel so the opening
-        //    3D tactile ritual appears right away on launch alongside the sky preload.
-        if (!skyOnlyMode) {
-            coroutineScope {
-                val santaDeferred = async { assetRenderer.loadAssetOrNull(SpatialAssetId.HERO_SANTA_HATLESS) }
-                val hatDeferred = async { assetRenderer.loadAssetOrNull(SpatialAssetId.SANTA_HAT) }
-                val skyDeferred = async { assetRenderer.loadAssetOrNull(SpatialAssetId.SKY_HEMISPHERE) }
-
-                mountIntroAsset(SpatialAssetId.HERO_SANTA_HATLESS, santaModelPivot, santaDeferred.await())
-                mountIntroAsset(SpatialAssetId.SANTA_HAT, santaHatModelPivot, hatDeferred.await())
-                skyDeferred.await()?.let { mountSkyDome(it) }
+        if (released || !authoredAssetsLoadStarted.compareAndSet(false, true)) return
+        try {
+            // Stage 0: Sky dome & 3 curved 3D aurora curtains in parallel (6K texture already queued in buildBaseScene)
+            if (skyTextureLoadJob == null) {
+                requestSkyDomeTextureAsync(appliedSkyTheme ?: SkyTheme.NORDIC_EMERALD_AURORA)
             }
-        } else {
-            assetRenderer.loadAssetOrNull(SpatialAssetId.SKY_HEMISPHERE)?.let { mountSkyDome(it) }
-        }
-
-        // 2. Load 3 curved 3D Blender aurora curtain meshes (aurora_curtain_1..3.glb)
-        SpatialAssetCatalog.auroraCurtains.forEachIndexed { idx, assetId ->
-            val authoredCurtain = assetRenderer.loadAssetOrNull(assetId)
-            if (authoredCurtain != null) {
-                withContext(Dispatchers.Main.immediate) {
-                    if (released) {
-                        runCatching { authoredCurtain.destroy(true) }
-                    } else {
-                        val mat = auroraMaterials.getOrNull(idx)
-                        if (mat != null) {
-                            val boundCount = applyMaterialRecursively(authoredCurtain, mat)
-                            Log.i(
-                                TAG,
-                                "Bound runtime additive UnlitMaterial to ${assetId.fileName} (meshes=$boundCount)"
-                            )
+            coroutineScope {
+                launch {
+                    val authoredSky = assetRenderer.loadAssetOrNull(SpatialAssetId.SKY_HEMISPHERE)
+                    if (authoredSky != null) {
+                        mountSkyDome(authoredSky)
+                    }
+                }
+                SpatialAssetCatalog.auroraCurtains.forEachIndexed { idx, assetId ->
+                    launch {
+                        val authoredCurtain = assetRenderer.loadAssetOrNull(assetId)
+                        if (authoredCurtain != null) {
+                            mountAuroraCurtain(idx, assetId, authoredCurtain)
                         }
-                        auroraAuthoredPivots[idx].addChild(authoredCurtain)
-                        auroraAuthoredPivots[idx].enabled = true
-                        auroraFallbackEntities[idx].enabled = false
-                        auroraUsingAuthored[idx] = true
                     }
                 }
             }
+        } finally {
+            skyPrewarmDone.complete(Unit)
         }
 
-        // 3. Opaque solid ceiling trim bars are intentionally omitted so the 4 open-sky edges
-        //    use only soft blurred gradient veils (wallBlend* + ceilingFeather*) with zero hard line.
-
-        // Pre-allocated 36-entity 3D snowflake pool cloned from one loaded template
-        val snowflakeTemplate = assetRenderer.loadOrCreateFallback(SpatialAssetId.SNOWFLAKE_CRYSTAL)
-        if (!released) {
-            withContext(Dispatchers.Main.immediate) {
-                if (!released) {
-                    populateSnowflakePool(snowflakeTemplate)
-                } else {
-                    runCatching { snowflakeTemplate.destroy(true) }
-                }
-            }
-        } else {
-            runCatching { snowflakeTemplate.destroy(true) }
-        }
-
-        // Note: Hero finale .glb assets (real tree, Santa, mystery gift, PICO Space Pro) are loaded
-        // lazily via ensureFinaleAssetsLoading() as soon as the ceiling begins opening so startup
-        // stays instant even in full 4-beat mode.
+        if (released || !currentCoroutineContext().isActive) return
         if (skyOnlyMode) {
-            Log.i(TAG, "Sky-only mode active; skipping hero finale asset preload")
+            Log.i(TAG, "Sky-only mode active; skipping hero tree asset preload")
+            return
+        }
+
+        // Stage 1: Staggered idle pre-warm of the 4 hero tree parts after sky settles
+        delay(if (prewarmUrgent) PREWARM_URGENT_STEP_DELAY_MS else PREWARM_BEFORE_TREE_DELAY_MS)
+        yield()
+        if (!released && currentCoroutineContext().isActive) {
+            ensureTreeAssetsLoading()
         }
     }
 
-    private suspend fun mountIntroAsset(assetId: SpatialAssetId, pivot: Entity, authored: Entity?) {
-        if (released) {
-            runCatching { authored?.destroy(true) }
-            return
-        }
+    private suspend fun mountAssetOrFallback(
+        assetId: SpatialAssetId,
+        pivot: Entity,
+        authored: Entity?,
+        logMeshCount: Boolean = true
+    ) {
+        val callerJob = currentCoroutineContext()[Job]
         val isAuthored = authored != null
-        val entity = authored ?: assetRenderer.createProceduralFallback(assetId)
-        withContext(Dispatchers.Main.immediate) {
-            if (released) {
-                runCatching { entity.destroy(true) }
+        withContext(NonCancellable + Dispatchers.Main.immediate) {
+            if (released || callerJob?.isCancelled == true || !mountedAssets.add(assetId)) {
+                runCatching { authored?.destroy(true) }
             } else {
+                val entity = authored ?: assetRenderer.createProceduralFallback(assetId)
                 pivot.addChild(entity)
+                val meshNote = if (logMeshCount) ", meshes=${countModelComponents(entity)}" else ""
                 Log.i(
                     TAG,
-                    "Mounted ${assetId.fileName} (${if (isAuthored) "authored GLB" else "procedural fallback"}, meshes=${countModelComponents(entity)})"
+                    "Mounted ${assetId.fileName} (${if (isAuthored) "authored GLB" else "procedural fallback"}$meshNote)"
                 )
             }
         }
     }
 
     private suspend fun mountSkyDome(authoredSkyDome: Entity) {
-        withContext(Dispatchers.Main.immediate) {
-            if (released) {
+        val callerJob = currentCoroutineContext()[Job]
+        withContext(NonCancellable + Dispatchers.Main.immediate) {
+            if (released || callerJob?.isCancelled == true || !mountedAssets.add(SpatialAssetId.SKY_HEMISPHERE)) {
                 runCatching { authoredSkyDome.destroy(true) }
             } else {
                 val mat = skyDomeMaterial
@@ -535,66 +473,86 @@ class ChristmasSceneController(
         }
     }
 
-    /**
-     * Triggers lazy asynchronous loading of the deferred finale `.glb` assets (`hero_tree_*`,
-     * `mystery_gift_*`, `pico_space_pro`) once the opening hat ritual completes or the ceiling
-     * starts opening (hatless Santa & hat are already loaded eagerly at startup).
-     */
-    fun ensureFinaleAssetsLoading() {
-        if (released || !finaleAssetsLoadStarted.compareAndSet(false, true)) return
-        finaleAssetLoadJob = sceneScope.launch {
-            loadFinaleAssetsAsync()
-        }
-    }
-
-    private suspend fun loadFinaleAssetsAsync() {
-        if (released) return
-        val mountPlan = listOf(
-            SpatialAssetId.HERO_TREE_BASE to heroTreeBasePivot,
-            SpatialAssetId.HERO_TREE_FOLIAGE to heroTreeFoliagePivot,
-            SpatialAssetId.HERO_TREE_DECOR to heroTreeDecorPivot,
-            SpatialAssetId.HERO_TREE_STAR to heroTreeStarOffset,
-            SpatialAssetId.MYSTERY_GIFT_BASE to giftBasePivot,
-            SpatialAssetId.MYSTERY_GIFT_LID to giftLidOffset,
-            SpatialAssetId.PICO_SPACE_PRO to headsetModelPivot
-        )
-        for ((assetId, pivot) in mountPlan) {
-            if (released) return
-            val authored = assetRenderer.loadAssetOrNull(assetId)
-            val isAuthored = authored != null
-            val entity = authored ?: assetRenderer.createProceduralFallback(assetId)
-            withContext(Dispatchers.Main.immediate) {
-                if (released) {
-                    runCatching { entity.destroy(true) }
-                } else {
-                    pivot.addChild(entity)
-                    val meshNote = if (assetId == SpatialAssetId.HERO_TREE_FOLIAGE ||
-                        assetId == SpatialAssetId.PICO_SPACE_PRO
-                    ) {
-                        ", meshes=${countModelComponents(entity)}"
-                    } else {
-                        ""
-                    }
+    private suspend fun mountAuroraCurtain(idx: Int, assetId: SpatialAssetId, authoredCurtain: Entity) {
+        val callerJob = currentCoroutineContext()[Job]
+        withContext(NonCancellable + Dispatchers.Main.immediate) {
+            if (released || callerJob?.isCancelled == true || !mountedAssets.add(assetId)) {
+                runCatching { authoredCurtain.destroy(true) }
+            } else {
+                val mat = auroraMaterials.getOrNull(idx)
+                if (mat != null) {
+                    val boundCount = applyMaterialRecursively(authoredCurtain, mat)
                     Log.i(
                         TAG,
-                        "Mounted ${assetId.fileName} (${if (isAuthored) "authored GLB" else "procedural fallback"}$meshNote)"
+                        "Bound runtime additive UnlitMaterial to ${assetId.fileName} (meshes=$boundCount)"
                     )
                 }
+                auroraAuthoredPivots[idx].addChild(authoredCurtain)
+                auroraAuthoredPivots[idx].enabled = true
+                auroraFallbackEntities[idx].enabled = false
+                auroraUsingAuthored[idx] = true
             }
         }
     }
 
     /**
+     * Triggers idempotent, staggered asynchronous loading of the 4 hero tree `.glb` assets
+     * (`hero_tree_{base,foliage,decor,star}.glb`). Normally invoked automatically from
+     * [loadAuthoredAssetsAsync] after the sky settles; awaits [skyPrewarmDone] so tree loads
+     * never contend with Stage 0 startup sky loads.
+     */
+    fun ensureTreeAssetsLoading() {
+        if (released || !treeAssetsLoadStarted.compareAndSet(false, true)) return
+        treeAssetLoadJob = sceneScope.launch {
+            if (authoredAssetsLoadStarted.get() && !skyPrewarmDone.isCompleted) {
+                skyPrewarmDone.await()
+            }
+            loadTreeAssetsAsync()
+        }
+    }
+
+    private suspend fun loadTreeAssetsAsync() {
+        if (released || !currentCoroutineContext().isActive) return
+        val mountPlan = listOf(
+            SpatialAssetId.HERO_TREE_BASE to heroTreeBasePivot,
+            SpatialAssetId.HERO_TREE_FOLIAGE to heroTreeFoliagePivot,
+            SpatialAssetId.HERO_TREE_DECOR to heroTreeDecorPivot,
+            SpatialAssetId.HERO_TREE_STAR to heroTreeStarOffset
+        )
+        mountPlan.forEachIndexed { index, (assetId, pivot) ->
+            if (released || !currentCoroutineContext().isActive) return
+            if (index > 0) {
+                val prevAsset = mountPlan[index - 1].first
+                val stepDelay = when {
+                    prewarmUrgent -> PREWARM_URGENT_STEP_DELAY_MS
+                    prevAsset == SpatialAssetId.HERO_TREE_FOLIAGE -> PREWARM_HEAVY_STEP_DELAY_MS
+                    else -> PREWARM_TREE_STEP_DELAY_MS
+                }
+                delay(stepDelay)
+                yield()
+                if (released || !currentCoroutineContext().isActive) return
+            }
+            val authored = assetRenderer.loadAssetOrNull(assetId)
+            val logMeshes = assetId == SpatialAssetId.HERO_TREE_FOLIAGE ||
+                assetId == SpatialAssetId.HERO_TREE_DECOR
+            mountAssetOrFallback(assetId, pivot, authored, logMeshCount = logMeshes)
+        }
+    }
+
+    /**
      * Synchronizes every ECS entity transform, portal opening width, aurora drift, snowfall
-     * crystal kinematics, floor placement reticle, hovering Santa, real botanical tree growth,
-     * mystery gift box, and PICO Space Pro showcase for the current frame.
+     * sprite kinematics, floor placement reticle, hero Christmas tree bloom, dual-light rig,
+     * fairy-light glow halos, and floating Cloud Crystal pills for the current frame.
      */
     fun syncFrame(
         engine: RitualEngine,
         dt: Float,
-        headPos: Vec3 = Vec3(0f, CeilingPlacement.DEFAULT_HEAD_Y_METERS, 0f)
+        headPos: Vec3 = Vec3(0f, CeilingPlacement.DEFAULT_HEAD_Y_METERS, 0f),
+        headForwardXZ: Vec3 = Vec3(0f, 0f, -1f),
+        uiState: RitualUiState = engine.snapshotUiState()
     ) {
         if (!built || released) return
+        val safeDt = if (dt.isFinite()) dt.coerceIn(0f, RitualEngine.MAX_DT_SECONDS) else 0f
 
         // 0. Keep stageSpaceRoot locked 1:1 to Stage world space inside SpatialView
         syncStageCoordinateFrame()
@@ -602,40 +560,50 @@ class ChristmasSceneController(
         val time = engine.elapsedSeconds
         val ceiling = engine.ceilingPlacement
         val floor = engine.floorPlacement
-        val open = engine.ceilingOpen
+        val open = uiState.ceilingOpenProgress
 
         // 1. Update theme textures/colors only when changed
         if (appliedSkyTheme != engine.skyTheme) {
             applySkyThemeMaterials(engine.skyTheme)
         }
-        if (appliedTreeTheme != engine.treeTheme) {
-            appliedTreeTheme = engine.treeTheme
-        }
 
-        // 2. Act 1 — Full-Ceiling Left-to-Right Portal, Constellations & 4 Boundary Veils
+        // 2. Phase 1 — Full-Ceiling Left-to-Right Portal, Constellations & 4 Soft-Blur Boundary Veils
+        //    Keep ceiling interaction always enabled so users can swipe open/close anytime.
         val portalLayout = updateCeilingPortal(
             ceiling = ceiling,
             open = open,
             time = time,
             constellationsVisible = engine.constellationsEnabled,
             skyTheme = engine.skyTheme,
-            interactEnabled = engine.skyOnlyMode || open >= CEILING_INTERACT_MIN_OPEN
+            interactEnabled = true
         )
 
-        // 3. Snowfall Pool (scoped to the currently open left->right span)
+        // 3. 180-Sprite 3-Tier Snowfall Pool (masked cleanly along the open left->right edge)
         updateSnowfallPool(
             ceiling = ceiling,
             floor = floor,
             layout = portalLayout,
-            open = open,
-            snowEnabled = engine.snowEnabled,
-            flurryIntensity = engine.snowFlurryIntensity,
-            dt = dt,
+            headPos = headPos,
+            snowEnabled = uiState.snowEnabled,
+            snowSwell = uiState.snowSwell,
+            flurryIntensity = uiState.snowFlurryIntensity,
+            dt = safeDt,
             time = time
         )
 
+        // 3b. Gentle closed-ceiling intro pill (visible only while ceilingOpenProgress <= 0.02f)
+        updateIntroPrompt(
+            visible = uiState.introPromptVisible && !uiState.hudHidden,
+            ceilingOpen = open,
+            ceiling = ceiling,
+            floor = floor,
+            headPos = headPos,
+            headForwardXZ = headForwardXZ,
+            dt = safeDt
+        )
+
         if (engine.skyOnlyMode) {
-            // Sky-only mode: guarantee reticle, ripple, tree, Santa, gift, and cards stay disabled
+            // Sky-only mode: guarantee reticle, ripple, tree, point lights & showcase dock stay disabled
             if (!skyOnlyFinaleSuppressed) {
                 skyOnlyFinaleSuppressed = true
                 suppressAllFinaleEntities()
@@ -644,162 +612,124 @@ class ChristmasSceneController(
         }
         skyOnlyFinaleSuppressed = false
 
-        val phase = engine.phase
-        if (open >= FINALE_PRELOAD_OPEN_THRESHOLD || phase != RitualPhase.PUT_ON_SANTA_HAT) {
-            ensureFinaleAssetsLoading()
+        val phase = uiState.phase
+        prewarmUrgent = open >= PREWARM_URGENT_OPEN_THRESHOLD ||
+            phase == RitualPhase.CHOOSE_TREE_LOCATION ||
+            phase == RitualPhase.TREE_BLOOM
+        if (prewarmUrgent) {
+            ensureTreeAssetsLoading()
         }
 
-        // 4. Beat 2 — Glowing Floor Tree Placement Reticle & Floating Prompt
+        // 4. Phase 2 — Glowing Floor Tree Placement Reticle & Compact Prompt (smooth overlap reveal)
         updateTreePlacementReticle(
             phase = phase,
+            reticleRevealAlpha = uiState.reticleRevealAlpha,
+            hudHidden = uiState.hudHidden,
             engine = engine,
             floor = floor,
             headPos = headPos,
-            dt = dt,
+            dt = safeDt,
             time = time
         )
 
-        // 5. Beat 3 — 4-Part Real Botanical Christmas Tree Growth & Dynamic Lights
+        // 5. Phase 3 — 4-Part Hero Nordmann Fir Bloom, Dual PointLight Rig & Fairy-Light Halos
         val heroGrowth = engine.evaluateHeroTreeGrowth()
-        updateHeroChristmasTree(
+        val treeScale = updateHeroChristmasTree(
             phase = phase,
             ceiling = ceiling,
             floor = floor,
             growth = heroGrowth,
             treeTheme = engine.treeTheme,
-            time = time
-        )
-
-        // 7. Beat 4 — Floating Mystery Gift Box, Lid Reveal, Sparkles & PICO Space Pro Showcase
-        val giftReveal = engine.evaluateGiftReveal(baseRimYMeters = GIFT_BASE_RIM_Y_METERS)
-        val giftPose = if (giftReveal.giftVisible) engine.evaluateGiftHoverPose() else null
-        val showcaseLightTakesAccentSlot = giftPose != null &&
-            giftReveal.headsetVisible &&
-            giftReveal.showcaseLightIntensity > 0.05f
-
-        // 6. Beat 3/4 — Hovering Santa Claus (yields accent PointLight slot when headset showcase is active
-        //    so total simultaneous PointLightComponents never exceeds 2)
-        val santaAnim = engine.evaluateSantaAnimation()
-        val santaPose = if (santaAnim.visible) {
-            engine.evaluateSantaHoverPose(
-                forwardAxisYawOffsetDegrees = 0f,
-                nominalSantaHeightMeters = HERO_SANTA_NOMINAL_HEIGHT_METERS
-            )
-        } else {
-            null
-        }
-        updateSantaClaus(
-            anim = santaAnim,
-            pose = santaPose,
-            time = time,
-            allowKeyLight = !showcaseLightTakesAccentSlot
-        )
-
-        // 6b. Tactile Floating / Docked Santa Hat, Pulsing Head Target Halo & Snap Sparkles
-        val hatSnap = engine.evaluateSantaHat(forwardAxisYawOffsetDegrees = HERO_SANTA_FORWARD_YAW_OFFSET_DEG)
-        updateSantaHat(
-            phase = phase,
-            hat = hatSnap,
-            miniSantaAnchorPos = engine.getMiniSantaAnchorPosition(),
-            floorY = floor.yMeters,
+            skyTheme = engine.skyTheme,
+            ceilingOpen = open,
+            shimmerIntensity = engine.treeShimmerIntensity,
             headPos = headPos,
             time = time
         )
 
-        updateMysteryGiftAndHeadset(
-            phase = phase,
-            reveal = giftReveal,
-            pose = giftPose,
-            headsetBaseYawDegrees = engine.headsetRevealBaseYawDegrees,
+        // 6. Whisper-quiet Cloud Crystal showcase dock (fades in once treeGrowthProgress >= 0.98f)
+        updateTreeShowcaseDock(
+            visible = uiState.treeShowcaseReady && !uiState.hudHidden,
+            treeScale = treeScale,
+            ceiling = ceiling,
+            floor = floor,
             headPos = headPos,
-            time = time,
-            allowShowcaseLight = showcaseLightTakesAccentSlot
-        )
-
-        // 8. Floating Cloud Crystal Blessing / Gift Reveal Card
-        updateBlessingAndGiftCard(
-            phase = phase,
-            santaAnim = santaAnim,
-            santaPose = santaPose,
-            giftPose = giftPose,
-            floorY = floor.yMeters,
-            headPos = headPos,
-            dt = dt
+            dt = safeDt
         )
     }
 
     fun release() {
         if (released) return
         released = true
+        skyPrewarmDone.complete(Unit)
         skyTextureLoadJob?.cancel()
         skyTextureLoadJob = null
-        finaleAssetLoadJob?.cancel()
-        finaleAssetLoadJob = null
+        treeAssetLoadJob?.cancel()
+        treeAssetLoadJob = null
         ownedScope?.cancel()
-        snowflakes.clear()
-        sparkleSlots.clear()
-        hatSparkleSlots.clear()
+        mountedAssets.clear()
+        snowflakeSlots.clear()
+        fairyHaloSlots.clear()
         constellationStars.clear()
         constellationLineMaterial = null
         wallBlendMaterial = null
         ceilingFeatherMaterial = null
         treeReticleRingMaterial = null
         treeReticleDotMaterial = null
-        santaHaloMaterial = null
-        santaHatHaloMaterial = null
-        santaHeadTargetHaloMaterial = null
-        santaHeadTargetOrbMaterial = null
-        giftHaloMaterial = null
-        sparkleGoldMaterial = null
-        sparkleWhiteMaterial = null
-        sharedSparkleMesh = null
+        fairyHaloMaterial = null
+        topperHaloMaterial = null
+        crownPointLight = null
+        rimPointLight = null
+        skyDirectionalLight = null
         shootingStarMaterials.clear()
         auroraMaterials.clear()
-        runCatching { attachedHatPromptEntity?.removeFromParent() }
+        runCatching { attachedIntroPromptEntity?.removeFromParent() }
         runCatching { attachedReticlePromptEntity?.removeFromParent() }
-        runCatching { attachedBlessingCardEntity?.removeFromParent() }
-        attachedHatPromptEntity = null
+        runCatching { attachedShowcaseDockEntity?.removeFromParent() }
+        attachedIntroPromptEntity = null
         attachedReticlePromptEntity = null
-        attachedBlessingCardEntity = null
+        attachedShowcaseDockEntity = null
         runCatching { sceneRoot.destroy(true) }
         disposableMeshes.forEach { mesh -> runCatching { mesh.close() } }
         disposableMeshes.clear()
         disposableMaterials.forEach { mat -> runCatching { mat.close() } }
         disposableMaterials.clear()
+        disposableTextures.forEach { tex -> runCatching { tex.close() } }
+        disposableTextures.clear()
         textureGen.closeAll()
     }
 
     /**
      * Attaches the `SpatialView`-owned floating Cloud Crystal `AttachmentPanel` entities for the
-     * opening hat prompt, floor reticle placement prompt, and Santa's blessing / PICO Space Pro
-     * gift reveal card under [stageSpaceRoot]'s pre-allocated pivots with exact physical scales.
+     * closed-ceiling intro pill, floor reticle placement pill, and tree showcase dock under
+     * [stageSpaceRoot]'s pre-allocated pivots with exact physical scales.
      *
      * Safe to invoke from both `SpatialView.initial` and `SpatialView.update` — only touches ECS
      * when an entity is newly attached or its computed physical scale changes meaningfully.
      */
     fun attachDiegeticPanels(
-        hatPromptEntity: Entity?,
+        introPromptEntity: Entity?,
         reticlePromptEntity: Entity?,
-        blessingCardEntity: Entity?,
-        hatPromptScale: Float,
+        showcaseDockEntity: Entity?,
+        introPromptScale: Float,
         reticlePromptScale: Float,
-        blessingCardScale: Float
+        showcaseDockScale: Float
     ) {
         if (released) return
-        val safeHatScale = hatPromptScale.takeIf { it.isFinite() }?.coerceIn(0.05f, 4.0f) ?: 1f
+        val safeIntroScale = introPromptScale.takeIf { it.isFinite() }?.coerceIn(0.05f, 4.0f) ?: 1f
         val safeReticleScale = reticlePromptScale.takeIf { it.isFinite() }?.coerceIn(0.05f, 4.0f) ?: 1f
-        val safeCardScale = blessingCardScale.takeIf { it.isFinite() }?.coerceIn(0.05f, 4.0f) ?: 1f
+        val safeDockScale = showcaseDockScale.takeIf { it.isFinite() }?.coerceIn(0.05f, 4.0f) ?: 1f
 
-        if (hatPromptEntity != null) {
-            if (attachedHatPromptEntity !== hatPromptEntity) {
-                runCatching { attachedHatPromptEntity?.removeFromParent() }
-                attachPanelEntitySafely(hatPromptPivot, hatPromptEntity, safeHatScale)
-                attachedHatPromptEntity = hatPromptEntity
-                lastAppliedHatPromptScale = safeHatScale
-            } else if (abs(safeHatScale - lastAppliedHatPromptScale) > 0.005f) {
-                hatPromptEntity.components[TransformComponent::class.java]
-                    ?.setScaleVector(Vector3(safeHatScale, safeHatScale, safeHatScale))
-                lastAppliedHatPromptScale = safeHatScale
+        if (introPromptEntity != null) {
+            if (attachedIntroPromptEntity !== introPromptEntity) {
+                runCatching { attachedIntroPromptEntity?.removeFromParent() }
+                attachPanelEntitySafely(introPromptPivot, introPromptEntity, safeIntroScale)
+                attachedIntroPromptEntity = introPromptEntity
+                lastAppliedIntroPromptScale = safeIntroScale
+            } else if (abs(safeIntroScale - lastAppliedIntroPromptScale) > 0.005f) {
+                introPromptEntity.components[TransformComponent::class.java]
+                    ?.setScaleVector(Vector3(safeIntroScale, safeIntroScale, safeIntroScale))
+                lastAppliedIntroPromptScale = safeIntroScale
             }
         }
 
@@ -816,16 +746,16 @@ class ChristmasSceneController(
             }
         }
 
-        if (blessingCardEntity != null) {
-            if (attachedBlessingCardEntity !== blessingCardEntity) {
-                runCatching { attachedBlessingCardEntity?.removeFromParent() }
-                attachPanelEntitySafely(blessingCardPivot, blessingCardEntity, safeCardScale)
-                attachedBlessingCardEntity = blessingCardEntity
-                lastAppliedBlessingCardScale = safeCardScale
-            } else if (abs(safeCardScale - lastAppliedBlessingCardScale) > 0.005f) {
-                blessingCardEntity.components[TransformComponent::class.java]
-                    ?.setScaleVector(Vector3(safeCardScale, safeCardScale, safeCardScale))
-                lastAppliedBlessingCardScale = safeCardScale
+        if (showcaseDockEntity != null) {
+            if (attachedShowcaseDockEntity !== showcaseDockEntity) {
+                runCatching { attachedShowcaseDockEntity?.removeFromParent() }
+                attachPanelEntitySafely(showcaseDockPivot, showcaseDockEntity, safeDockScale)
+                attachedShowcaseDockEntity = showcaseDockEntity
+                lastAppliedShowcaseDockScale = safeDockScale
+            } else if (abs(safeDockScale - lastAppliedShowcaseDockScale) > 0.005f) {
+                showcaseDockEntity.components[TransformComponent::class.java]
+                    ?.setScaleVector(Vector3(safeDockScale, safeDockScale, safeDockScale))
+                lastAppliedShowcaseDockScale = safeDockScale
             }
         }
     }
@@ -849,25 +779,6 @@ class ChristmasSceneController(
         if (!wasEnabled) {
             pivot.enabled = false
             panelEntity.enabled = false
-        }
-    }
-
-    /**
-     * Converts a 3D meter delta vector from `SpatialView` local spatial space ([sceneRoot]) into
-     * Stage world meters (`null`), subtracting converted endpoints so origin offset cancels cleanly.
-     */
-    fun convertViewDeltaToStage(viewDeltaMeters: Vector3): Vec3 {
-        if (!viewDeltaMeters.x.isFinite() || !viewDeltaMeters.y.isFinite() || !viewDeltaMeters.z.isFinite()) {
-            return Vec3()
-        }
-        return runCatching {
-            val origin = sceneRoot.convertPositionTo(Vector3.ZERO, null)
-            val end = sceneRoot.convertPositionTo(viewDeltaMeters, null)
-            Vec3(end.x - origin.x, end.y - origin.y, end.z - origin.z)
-        }.getOrElse {
-            val r = stageToViewRotation
-            val inv = Quat4(-r.x, -r.y, -r.z, r.w)
-            inv.rotate(Vec3(viewDeltaMeters.x, viewDeltaMeters.y, viewDeltaMeters.z))
         }
     }
 
@@ -947,8 +858,8 @@ class ChristmasSceneController(
         val dirEntity = Entity().apply {
             setName("sky_directional_light")
             val light = DirectionalLightComponent(
-                color = Color4(0.92f, 0.94f, 0.98f, 1f),
-                intensity = 1050f,
+                color = Color4(0.84f, 0.93f, 0.98f, 1f),
+                intensity = 880f,
                 castsShadowEnabled = false
             )
             skyDirectionalLight = light
@@ -1086,8 +997,59 @@ class ChristmasSceneController(
             CeilingPlacement.DEFAULT_ROOM_SPAN_METERS,
             CeilingPlacement.DEFAULT_ROOM_SPAN_METERS
         )
+    }
 
+    /**
+     * Pre-allocates the 180-entity 3-tier billboard snowfall pool (27 near bokeh, 81 mid 6-point
+     * crystals, 72 far veil specks) sharing 1 unit plane mesh (`360` tris total), 3 procedural
+     * textures, and 3 `UnlitMaterial(BlendingMode.TRANSPARENT)` materials (zero per-flake
+     * `setBaseColor` calls at runtime).
+     */
+    private fun setupSnowfallSpritePool() {
         snowfallRoot.components.set(TransformComponent())
+        snowfallRoot.enabled = false
+
+        val quadMesh = trackMesh(MeshResource.createPlane(width = 1f, height = 1f))
+        val tierTextures = SnowSpriteTextures.createAllTierTextures()
+        for (tex in tierTextures) {
+            trackTexture(tex)
+        }
+        val tierMaterials = Array(SnowTier.ALL.size) { tierIdx ->
+            val tier = SnowTier.ALL[tierIdx]
+            trackMaterial(
+                UnlitMaterial.create(BlendingMode.TRANSPARENT).apply {
+                    setCullingMode(MaterialCullingMode.NONE)
+                    setDepthWrite(false)
+                    setApplyToneMapping(false)
+                    // Fixed per-tier translucency set once at creation; runtime fade uses quad scale.
+                    setBaseColor(Color4(1f, 1f, 1f, tier.materialAlpha))
+                }
+            ).also { mat ->
+                bindClampedTexture(mat, tierTextures[tierIdx])
+            }
+        }
+
+        for (i in 0 until snowfallField.flakeCount) {
+            val tierIdx = snowfallField.tierIndices[i]
+            val transform = TransformComponent().apply {
+                setPosition(Vector3.ZERO)
+                setQuaternion(Quat.identity())
+                setScaleVector(Vector3(MIN_SCALE, MIN_SCALE, 1f))
+            }
+            val entity = Entity().apply {
+                setName("snowflake_$i")
+                components.set(ModelComponent(quadMesh, tierMaterials[tierIdx]))
+                components.set(transform)
+                enabled = false
+            }
+            snowfallRoot.addChild(entity)
+            snowflakeSlots.add(SnowflakeSpriteSlot(entity = entity, transform = transform))
+        }
+        Log.i(
+            TAG,
+            "Initialized ${snowfallField.flakeCount}-flake 3-tier billboard snow pool " +
+                "(1 plane mesh = ${snowfallField.flakeCount * 2} tris, ${tierTextures.size} textures, ${tierMaterials.size} materials)"
+        )
     }
 
     /**
@@ -1249,7 +1211,7 @@ class ChristmasSceneController(
                 val posVec = pos.toVector3()
                 val coreRadius = ConstellationCatalog.starCoreRadiusMeters(star.magnitude)
                 val haloSize = ConstellationCatalog.starHaloSizeMeters(star.magnitude, star.isHero)
-                val baseHaloAlpha = if (star.isHero) 0.90f else 0.56f
+                val baseHaloAlpha = if (star.isHero) 0.82f else 0.48f
 
                 val orbMat = trackMaterial(
                     UnlitMaterial.create(BlendingMode.OPAQUE).apply {
@@ -1273,7 +1235,7 @@ class ChristmasSceneController(
                         setCullingMode(MaterialCullingMode.NONE)
                         setDepthWrite(false)
                         setApplyToneMapping(false)
-                        setBaseColorTexture(glowOrbTex)
+                        bindClampedTexture(this, glowOrbTex)
                         setBaseColor(star.color.toColor4(baseHaloAlpha))
                     }
                 )
@@ -1341,7 +1303,7 @@ class ChristmasSceneController(
                 setDepthWrite(false)
                 setApplyToneMapping(false)
                 bindClampedTexture(this, reticleTex)
-                setBaseColor(Color4(1.0f, 0.94f, 0.78f, 0.85f))
+                setBaseColor(Color4(1.0f, 0.94f, 0.78f, 0f))
             }
         )
         treeReticleRingMaterial = ringMat
@@ -1358,7 +1320,7 @@ class ChristmasSceneController(
                 setDepthWrite(false)
                 setApplyToneMapping(false)
                 setBaseColorTexture(glowTex)
-                setBaseColor(Color4(1.0f, 0.90f, 0.56f, 0.92f))
+                setBaseColor(Color4(1.0f, 0.90f, 0.56f, 0f))
             }
         )
         treeReticleDotMaterial = dotMat
@@ -1462,7 +1424,7 @@ class ChristmasSceneController(
         heroTreeDecorPivot.enabled = false
         treeRoot.addChild(heroTreeDecorPivot)
 
-        // Pivot-compensated star wrapper so hero_tree_star.glb scales & rotates right around the crown
+        // Star wrapper seated at the exact crown pivot; hero_tree_star.glb is centered at local (0, 0, 0)
         heroTreeStarPivot.components.set(TransformComponent().apply {
             setPosition(
                 Vector3(
@@ -1474,388 +1436,117 @@ class ChristmasSceneController(
             setScaleVector(Vector3(MIN_SCALE))
         })
         heroTreeStarOffset.components.set(TransformComponent().apply {
-            setPosition(
-                Vector3(
-                    -HERO_TREE_STAR_PIVOT_X_METERS,
-                    -HERO_TREE_STAR_PIVOT_Y_METERS,
-                    -HERO_TREE_STAR_PIVOT_Z_METERS
-                )
-            )
+            setPosition(Vector3.ZERO)
         })
         heroTreeStarPivot.addChild(heroTreeStarOffset)
 
         val orbTex = textureGen.createGlowOrbTexture()
-        val topperHaloMesh = trackMesh(MeshResource.createPlane(width = 0.48f, height = 0.48f))
+        val unitHaloPlane = trackMesh(MeshResource.createPlane(width = 1f, height = 1f))
         val topperHaloMat = trackMaterial(
             UnlitMaterial.create(BlendingMode.ADD).apply {
                 setCullingMode(MaterialCullingMode.NONE)
                 setDepthWrite(false)
                 setApplyToneMapping(false)
-                setBaseColorTexture(orbTex)
+                bindClampedTexture(this, orbTex)
                 setBaseColor(Color4(1.0f, 0.88f, 0.50f, 0.85f))
             }
         )
         topperHaloMaterial = topperHaloMat
-        topperHaloEntity.components.set(ModelComponent(topperHaloMesh, topperHaloMat))
-        topperHaloEntity.components.set(TransformComponent())
-        heroTreeStarPivot.addChild(topperHaloEntity)
+        topperHaloEntity.components.set(ModelComponent(unitHaloPlane, topperHaloMat))
+        topperHaloEntity.components.set(TransformComponent().apply {
+            setPosition(
+                Vector3(
+                    HERO_TREE_STAR_PIVOT_X_METERS,
+                    HERO_TREE_STAR_PIVOT_Y_METERS,
+                    HERO_TREE_STAR_PIVOT_Z_METERS
+                )
+            )
+            setScaleVector(Vector3(0.46f, 0.46f, 1f))
+        })
+        topperHaloEntity.enabled = false
+        // Attach topper halo directly to treeRoot so it billboards cleanly instead of rotating edge-on
+        treeRoot.addChild(topperHaloEntity)
         heroTreeStarPivot.enabled = false
         treeRoot.addChild(heroTreeStarPivot)
 
-        // Single broad warm PointLight for the botanical foliage, baubles & star (keeps total active
-        // PointLightComponents <= 2 across the entire scene alongside 1 shared Santa/headset accent light)
-        val crownLight = PointLightComponent(Color4(1f, 0.88f, 0.52f, 1f), 0f, 3.8f)
+        // 18 soft subtle additive fairy-light glow halos sharing 1 unit plane mesh + 1 shared
+        // UnlitMaterial(BlendingMode.ADD) with fixed color (zero per-frame setBaseColor churn).
+        val fairyMat = trackMaterial(
+            UnlitMaterial.create(BlendingMode.ADD).apply {
+                setCullingMode(MaterialCullingMode.NONE)
+                setDepthWrite(false)
+                setApplyToneMapping(false)
+                bindClampedTexture(this, orbTex)
+                setBaseColor(Color4(1.00f, 0.84f, 0.48f, 0.58f))
+            }
+        )
+        fairyHaloMaterial = fairyMat
+        fairyHalosRoot.components.set(TransformComponent())
+        fairyHalosRoot.enabled = false
+        for (i in 0 until FAIRY_HALO_COUNT) {
+            val hFrac = (i + 0.5f) / FAIRY_HALO_COUNT.toFloat()
+            val y = 0.36f + hFrac * 1.44f
+            val envelopeRadius = (1f - hFrac * 0.82f) * 0.56f
+            val depthFactor = when (i % 3) {
+                0 -> 0.62f
+                1 -> 0.86f
+                else -> 0.98f
+            }
+            val r = envelopeRadius * depthFactor
+            val angle = i * GOLDEN_ANGLE_RAD
+            val localPos = Vec3(cos(angle) * r, y, sin(angle) * r)
+            val baseSize = (0.068f + (1f - hFrac) * 0.032f) * if (i % 3 == 0) 1.22f else 0.88f
+            val transform = TransformComponent().apply {
+                setPosition(Vector3(localPos.x, localPos.y, localPos.z))
+                setScaleVector(Vector3(MIN_SCALE, MIN_SCALE, 1f))
+            }
+            val entity = Entity().apply {
+                setName("tree_fairy_halo_$i")
+                components.set(ModelComponent(unitHaloPlane, fairyMat))
+                components.set(transform)
+                enabled = false
+            }
+            fairyHalosRoot.addChild(entity)
+            fairyHaloSlots.add(
+                FairyHaloSlot(
+                    entity = entity,
+                    transform = transform,
+                    localPos = localPos,
+                    baseSize = baseSize,
+                    twinkleSpeed = 1.6f + (i % 5) * 0.42f,
+                    phase = i * 1.37f,
+                    heightFrac = hFrac
+                )
+            )
+        }
+        treeRoot.addChild(fairyHalosRoot)
+
+        // Dual PointLightComponent rig dedicated to the tree (2 active lights total):
+        // Light 1: Warm golden 2700K (#FFD28A) interior/crown fairy-light glow
+        val crownLight = PointLightComponent(Color4(1.00f, 0.824f, 0.541f, 1f), 0f, 3.5f)
         crownPointLight = crownLight
         crownPointLightEntity.apply {
             components.set(crownLight)
             components.set(TransformComponent().apply {
-                setPosition(Vector3(0.30f, 1.38f, 0.72f))
+                setPosition(Vector3(0.16f, 1.08f, 0.34f))
             })
             enabled = false
         }
         treeRoot.addChild(crownPointLightEntity)
 
-        treeRoot.enabled = false
-    }
-
-    private fun setupSantaHierarchy() {
-        santaRoot.components.set(TransformComponent())
-
-        // Applies hero_santa_hatless.glb's forward-axis calibration so santaRoot local +Z faces user
-        santaModelPivot.components.set(TransformComponent().apply {
-            setEulerAngles(EulerAngles(0f, HERO_SANTA_FORWARD_YAW_OFFSET_DEG, 0f))
-        })
-        // Exact snap anchor for santa_hat.glb (glTF Y-up meters at 1.0x scale)
-        santaHatDockPivot.components.set(TransformComponent().apply {
-            setPosition(
-                Vector3(
-                    HERO_SANTA_HAT_SNAP_X_METERS,
-                    HERO_SANTA_HAT_SNAP_Y_METERS,
-                    HERO_SANTA_HAT_SNAP_Z_METERS
-                )
-            )
-        })
-        santaModelPivot.addChild(santaHatDockPivot)
-        santaRoot.addChild(santaModelPivot)
-
-        // Soft warm glowing cloud/snow-halo disc beneath Santa while hovering
-        val glowTex = textureGen.createGlowOrbTexture()
-        val haloMesh = trackMesh(MeshResource.createPlane(width = 0.96f, height = 0.96f))
-        val haloMat = trackMaterial(
-            UnlitMaterial.create(BlendingMode.ADD).apply {
-                setCullingMode(MaterialCullingMode.NONE)
-                setDepthWrite(false)
-                setApplyToneMapping(false)
-                setBaseColorTexture(glowTex)
-                setBaseColor(Color4(1.0f, 0.94f, 0.80f, 0.34f))
-            }
-        )
-        santaHaloMaterial = haloMat
-        santaHaloEntity.components.set(ModelComponent(haloMesh, haloMat))
-        santaHaloEntity.components.set(TransformComponent().apply {
-            setPosition(Vector3(0f, 0.04f, 0f))
-            setEulerAngles(EulerAngles(-90f, 0f, 0f))
-        })
-        santaRoot.addChild(santaHaloEntity)
-
-        // Warm portrait key light positioned in Santa's user-facing local +Z frame (shares the 2nd
-        // PointLight slot with headsetShowcaseLightEntity so active PointLights never exceed 2)
-        val keyLight = PointLightComponent(
-            color = Color4(1.0f, 0.94f, 0.86f, 1f),
-            intensity = 0f,
-            attenuationRadius = 2.8f
-        )
-        santaKeyLight = keyLight
-        santaKeyLightEntity.apply {
-            components.set(keyLight)
+        // Light 2: Soft cool sky/moonlight upper rim-fill (tinted by active SkyTheme aurora/moon)
+        val rimLight = PointLightComponent(Color4(0.64f, 0.92f, 0.94f, 1f), 0f, 4.2f)
+        rimPointLight = rimLight
+        rimPointLightEntity.apply {
+            components.set(rimLight)
             components.set(TransformComponent().apply {
-                setPosition(Vector3(0.26f, 1.58f, 0.95f))
+                setPosition(Vector3(-0.62f, 2.24f, 0.56f))
             })
             enabled = false
         }
-        santaRoot.addChild(santaKeyLightEntity)
+        treeRoot.addChild(rimPointLightEntity)
 
-        santaRoot.enabled = false
-    }
-
-    private fun setupGiftAndHeadsetHierarchy() {
-        giftRoot.components.set(TransformComponent())
-
-        giftBoxSpinPivot.components.set(TransformComponent())
-        giftBasePivot.components.set(TransformComponent())
-        giftBoxSpinPivot.addChild(giftBasePivot)
-
-        // Pivot-compensated lid wrapper so the 32 deg tilt rotates cleanly around the lid body
-        giftLidPivot.components.set(TransformComponent().apply {
-            setPosition(Vector3(0f, GIFT_LID_PIVOT_Y_METERS, 0f))
-        })
-        giftLidPivot.components.set(giftLidOpacity)
-        giftLidOffset.components.set(TransformComponent().apply {
-            setPosition(Vector3(0f, -GIFT_LID_PIVOT_Y_METERS + GIFT_LID_REST_Y_OFFSET_METERS, 0f))
-        })
-        giftLidPivot.addChild(giftLidOffset)
-        giftBoxSpinPivot.addChild(giftLidPivot)
-        giftRoot.addChild(giftBoxSpinPivot)
-
-        // Subtle warm golden halo behind the floating mysterious gift box
-        val glowTex = textureGen.createGlowOrbTexture()
-        val giftHaloMesh = trackMesh(MeshResource.createPlane(width = 0.70f, height = 0.70f))
-        val giftHaloMat = trackMaterial(
-            UnlitMaterial.create(BlendingMode.ADD).apply {
-                setCullingMode(MaterialCullingMode.NONE)
-                setDepthWrite(false)
-                setApplyToneMapping(false)
-                setBaseColorTexture(glowTex)
-                setBaseColor(Color4(1.0f, 0.86f, 0.48f, 0.42f))
-            }
-        )
-        giftHaloMaterial = giftHaloMat
-        giftHaloEntity.components.set(ModelComponent(giftHaloMesh, giftHaloMat))
-        giftHaloEntity.components.set(TransformComponent().apply {
-            setPosition(Vector3(0f, 0.12f, 0f))
-        })
-        giftRoot.addChild(giftHaloEntity)
-
-        // Direct tap/pinch hitbox for opening the mysterious gift box
-        giftInteractEntity.components.set(InteractableComponent())
-        giftInteractEntity.components.set(
-            CollisionComponent(
-                collisionShape = listOf(ShapeResource.createBox(Vector3(0.42f, 0.34f, 0.42f))),
-                physicsMaterial = PhysicsMaterialResource()
-            )
-        )
-        giftInteractEntity.components.set(TransformComponent().apply {
-            setPosition(Vector3(0f, 0.15f, 0f))
-        })
-        giftInteractEntity.enabled = false
-        giftRoot.addChild(giftInteractEntity)
-
-        // Rising PICO Space Pro headset reveal pivot (independent of box spin so visor faces user)
-        headsetRevealPivot.components.set(TransformComponent())
-        headsetModelPivot.components.set(TransformComponent().apply {
-            setEulerAngles(EulerAngles(0f, PICO_HEADSET_FORWARD_YAW_OFFSET_DEG, 0f))
-        })
-        headsetRevealPivot.addChild(headsetModelPivot)
-
-        headsetInteractEntity.components.set(InteractableComponent())
-        headsetInteractEntity.components.set(
-            CollisionComponent(
-                collisionShape = listOf(ShapeResource.createSphere(0.18f)),
-                physicsMaterial = PhysicsMaterialResource()
-            )
-        )
-        headsetInteractEntity.components.set(TransformComponent())
-        headsetInteractEntity.enabled = false
-        headsetRevealPivot.addChild(headsetInteractEntity)
-        headsetRevealPivot.enabled = false
-        giftRoot.addChild(headsetRevealPivot)
-
-        // Dedicated soft warm showcase point light illuminating the rising PICO Space Pro
-        val showcaseLight = PointLightComponent(
-            color = Color4(1.0f, 0.96f, 0.90f, 1f),
-            intensity = 0f,
-            attenuationRadius = 2.2f
-        )
-        headsetShowcaseLight = showcaseLight
-        headsetShowcaseLightEntity.components.set(showcaseLight)
-        headsetShowcaseLightEntity.components.set(TransformComponent().apply {
-            setPosition(Vector3(0.20f, GIFT_BASE_RIM_Y_METERS + 0.56f, 0.48f))
-        })
-        headsetShowcaseLightEntity.enabled = false
-        giftRoot.addChild(headsetShowcaseLightEntity)
-
-        // Pre-allocated 24-orb celebratory golden sparkle burst (zero per-frame allocations)
-        sparkleBurstRoot.components.set(TransformComponent().apply {
-            setPosition(Vector3(0f, GIFT_BASE_RIM_Y_METERS, 0f))
-        })
-        val sparkleMesh = trackMesh(MeshResource.createSphere(radius = 0.012f))
-        sharedSparkleMesh = sparkleMesh
-        val goldMat = trackMaterial(
-            UnlitMaterial.create(BlendingMode.ADD).apply {
-                setDepthWrite(false)
-                setApplyToneMapping(false)
-                setBaseColor(Color4(1.0f, 0.86f, 0.40f, 0f))
-            }
-        )
-        val whiteMat = trackMaterial(
-            UnlitMaterial.create(BlendingMode.ADD).apply {
-                setDepthWrite(false)
-                setApplyToneMapping(false)
-                setBaseColor(Color4(1.0f, 0.97f, 0.88f, 0f))
-            }
-        )
-        sparkleGoldMaterial = goldMat
-        sparkleWhiteMaterial = whiteMat
-
-        val rng = Random(20261224)
-        for (i in 0 until SPARKLE_BURST_COUNT) {
-            val angle = (i.toFloat() / SPARKLE_BURST_COUNT) * (2f * PI.toFloat()) + rng.nextFloat() * 0.25f
-            val horizSpeed = 0.18f + rng.nextFloat() * 0.34f
-            val upSpeed = 0.48f + rng.nextFloat() * 0.48f
-            val entity = Entity().apply {
-                setName("gift_sparkle_$i")
-                components.set(ModelComponent(sparkleMesh, if (i % 3 == 0) whiteMat else goldMat))
-                components.set(TransformComponent())
-            }
-            sparkleBurstRoot.addChild(entity)
-            sparkleSlots.add(
-                SparkleBurstSlot(
-                    entity = entity,
-                    vx = cos(angle) * horizSpeed,
-                    vy = upSpeed,
-                    vz = sin(angle) * horizSpeed,
-                    baseScale = 0.65f + rng.nextFloat() * 0.90f,
-                    phase = rng.nextFloat() * (2f * PI.toFloat())
-                )
-            )
-        }
-        sparkleBurstRoot.enabled = false
-        giftRoot.addChild(sparkleBurstRoot)
-
-        giftRoot.enabled = false
-    }
-
-    private fun setupSantaHatHierarchy() {
-        // Keep santaHatFloatingRoot at identity scale so santaHatInteractEntity's 0.24 m sphere
-        // collider is an exact 0.24 m in Stage world meters (only santaHatModelPivot scales to 0.36x).
-        santaHatFloatingRoot.components.set(TransformComponent())
-        santaHatModelPivot.components.set(TransformComponent().apply {
-            setScaleVector(Vector3(MINI_SANTA_SCALE))
-        })
-        santaHatFloatingRoot.addChild(santaHatModelPivot)
-        isHatModelDocked = false
-
-        val glowTex = textureGen.createGlowOrbTexture()
-        val rippleTex = textureGen.createLandingRippleTexture()
-        val unitPlane = trackMesh(MeshResource.createPlane(width = 1f, height = 1f))
-
-        // Soft warm golden shimmer halo around the floating hat
-        val hatHaloMat = trackMaterial(
-            UnlitMaterial.create(BlendingMode.ADD).apply {
-                setCullingMode(MaterialCullingMode.NONE)
-                setDepthWrite(false)
-                setApplyToneMapping(false)
-                setBaseColorTexture(glowTex)
-                setBaseColor(Color4(1.0f, 0.86f, 0.44f, 0.46f))
-            }
-        )
-        santaHatHaloMaterial = hatHaloMat
-        santaHatHaloEntity.components.set(ModelComponent(unitPlane, hatHaloMat))
-        santaHatHaloEntity.components.set(TransformComponent().apply {
-            setPosition(Vector3(0f, 0.025f, 0f))
-            setScaleVector(Vector3(0.28f, 0.28f, 1f))
-        })
-        santaHatFloatingRoot.addChild(santaHatHaloEntity)
-
-        // Generous 0.24 m sphere collider for eye-pinch-drag, ray-drag, controller-drag & tap
-        santaHatInteractEntity.components.set(
-            CollisionComponent(
-                collisionShape = listOf(ShapeResource.createSphere(SANTA_HAT_COLLIDER_RADIUS_METERS)),
-                physicsMaterial = PhysicsMaterialResource()
-            )
-        )
-        santaHatInteractEntity.components.set(TransformComponent().apply {
-            setPosition(Vector3(0f, 0.025f, 0f))
-        })
-        santaHatInteractEntity.enabled = false
-        hatInteractableAttached = false
-        santaHatFloatingRoot.addChild(santaHatInteractEntity)
-        santaHatFloatingRoot.enabled = false
-
-        // Pulsing golden target halo ring hovering directly at mini Santa's bare head top
-        val targetRingMat = trackMaterial(
-            UnlitMaterial.create(BlendingMode.ADD).apply {
-                setCullingMode(MaterialCullingMode.NONE)
-                setDepthWrite(false)
-                setApplyToneMapping(false)
-                setBaseColorTexture(rippleTex)
-                setBaseColor(Color4(1.0f, 0.88f, 0.40f, 0.56f))
-            }
-        )
-        santaHeadTargetHaloMaterial = targetRingMat
-        santaHeadTargetHaloEntity.components.set(ModelComponent(unitPlane, targetRingMat))
-        santaHeadTargetHaloEntity.components.set(TransformComponent().apply {
-            setEulerAngles(EulerAngles(-90f, 0f, 0f))
-            setScaleVector(Vector3(0.20f, 0.20f, 1f))
-        })
-        santaHeadTargetHaloEntity.enabled = false
-
-        // Subtle billboarded warm golden core orb so the head target reads cleanly at eye level
-        val targetOrbMat = trackMaterial(
-            UnlitMaterial.create(BlendingMode.ADD).apply {
-                setCullingMode(MaterialCullingMode.NONE)
-                setDepthWrite(false)
-                setApplyToneMapping(false)
-                setBaseColorTexture(glowTex)
-                setBaseColor(Color4(1.0f, 0.90f, 0.48f, 0.34f))
-            }
-        )
-        santaHeadTargetOrbMaterial = targetOrbMat
-        santaHeadTargetOrbEntity.components.set(ModelComponent(unitPlane, targetOrbMat))
-        santaHeadTargetOrbEntity.components.set(TransformComponent().apply {
-            setScaleVector(Vector3(0.11f, 0.11f, 1f))
-        })
-        santaHeadTargetOrbEntity.enabled = false
-
-        // Pre-allocated 16-orb golden sparkle burst sharing the gift sparkle mesh & materials
-        hatSparkleBurstRoot.components.set(TransformComponent())
-        val sMesh = sharedSparkleMesh ?: trackMesh(MeshResource.createSphere(radius = 0.012f))
-        val goldMat = sparkleGoldMaterial
-        val whiteMat = sparkleWhiteMaterial
-        if (goldMat != null && whiteMat != null) {
-            val rng = Random(20261223)
-            for (i in 0 until HAT_SPARKLE_BURST_COUNT) {
-                val angle = (i.toFloat() / HAT_SPARKLE_BURST_COUNT) * (2f * PI.toFloat()) + rng.nextFloat() * 0.28f
-                val horizSpeed = 0.14f + rng.nextFloat() * 0.24f
-                val upSpeed = 0.18f + rng.nextFloat() * 0.34f
-                val entity = Entity().apply {
-                    setName("hat_sparkle_$i")
-                    components.set(ModelComponent(sMesh, if (i % 3 == 0) whiteMat else goldMat))
-                    components.set(TransformComponent())
-                }
-                hatSparkleBurstRoot.addChild(entity)
-                hatSparkleSlots.add(
-                    SparkleBurstSlot(
-                        entity = entity,
-                        vx = cos(angle) * horizSpeed,
-                        vy = upSpeed,
-                        vz = sin(angle) * horizSpeed,
-                        baseScale = 0.50f + rng.nextFloat() * 0.65f,
-                        phase = rng.nextFloat() * (2f * PI.toFloat())
-                    )
-                )
-            }
-        }
-        hatSparkleBurstRoot.enabled = false
-    }
-
-    private fun populateSnowflakePool(template: Entity) {
-        val rng = Random(20261225)
-        for (i in 0 until SNOWFLAKE_POOL_SIZE) {
-            val entity = if (i == 0) template else (template.clone() ?: continue)
-            entity.setName("snowflake_$i")
-            entity.enabled = false
-            snowfallRoot.addChild(entity)
-            snowflakes.add(
-                SnowflakeSlot(
-                    entity = entity,
-                    // Normalized [-1..+1] coordinates inside the real room ceiling footprint
-                    normU = rng.nextFloat() * 2f - 1f,
-                    normW = rng.nextFloat() * 2f - 1f,
-                    yNormalized = rng.nextFloat(),
-                    fallSpeed = SNOW_FALL_SPEED_MIN_MPS +
-                        rng.nextFloat() * (SNOW_FALL_SPEED_MAX_MPS - SNOW_FALL_SPEED_MIN_MPS),
-                    swayAmp = SNOW_SWAY_AMP_MIN_METERS +
-                        rng.nextFloat() * (SNOW_SWAY_AMP_MAX_METERS - SNOW_SWAY_AMP_MIN_METERS),
-                    swayFreq = SNOW_SWAY_FREQ_MIN_RAD_S +
-                        rng.nextFloat() * (SNOW_SWAY_FREQ_MAX_RAD_S - SNOW_SWAY_FREQ_MIN_RAD_S),
-                    spinSpeed = SNOW_SPIN_SPEED_MIN_DEG_S +
-                        rng.nextFloat() * (SNOW_SPIN_SPEED_MAX_DEG_S - SNOW_SPIN_SPEED_MIN_DEG_S),
-                    scale = 0.65f + rng.nextFloat() * 0.85f,
-                    phase = rng.nextFloat() * (2f * PI.toFloat())
-                )
-            )
-        }
+        treeRoot.enabled = false
     }
 
     private fun applySkyThemeMaterials(theme: SkyTheme) {
@@ -1863,16 +1554,25 @@ class ChristmasSceneController(
         requestSkyDomeTextureAsync(theme)
 
         val auroraTex = textureGen.getAuroraCurtainTexture(theme)
+        val themeMult = auroraBaseAlphaForTheme(theme)
         auroraMaterials.forEachIndexed { idx, mat ->
+            val initialAuroraAlpha = (themeMult * AURORA_CURTAIN_WEIGHTS[idx]).coerceIn(AURORA_MIN_ALPHA, 1f)
             bindClampedTexture(mat, auroraTex)
-            mat.setBaseColor(Color4(1f, 1f, 1f, theme.auroraVisibility))
-            lastAuroraAlpha[idx] = theme.auroraVisibility
+            mat.setBaseColor(Color4(1f, 1f, 1f, initialAuroraAlpha))
+            lastAuroraAlpha[idx] = initialAuroraAlpha
         }
 
         val lineTint = ConstellationCatalog.lineColorForTheme(theme)
         constellationLineMaterial?.setBaseColor(lineTint.toColor4())
         lastConstellationLineTheme = theme
         lastConstellationLineAlpha = lineTint.a
+
+        // Harmonize overhead moonlight/starlight directional color with the active 6K sky mood
+        skyDirectionalLight?.color = when (theme) {
+            SkyTheme.NORDIC_EMERALD_AURORA -> Color4(0.84f, 0.93f, 0.98f, 1f)
+            SkyTheme.CHRISTMAS_STARLIGHT_VEIL -> Color4(0.98f, 0.91f, 0.84f, 1f)
+            SkyTheme.SILENT_MIDNIGHT_CLEAR -> Color4(0.84f, 0.90f, 1.00f, 1f)
+        }
     }
 
     private fun requestSkyDomeTextureAsync(theme: SkyTheme) {
@@ -1919,28 +1619,66 @@ class ChristmasSceneController(
         return applied
     }
 
-    private fun applyTreeThemeLighting(theme: TreeTheme, intensity: Float) {
-        val top = theme.topperGlowColor
-        val targetIntensity = (340f * intensity).coerceAtLeast(0f)
-        val lightActive = targetIntensity > 1f
-        setEnabledIfChanged(crownPointLightEntity, lightActive)
+    private fun applyTreeThemeLighting(
+        theme: TreeTheme,
+        skyTheme: SkyTheme,
+        lightsIntensity: Float,
+        foliageScale: Float,
+        ceilingOpen: Float,
+        shimmerIntensity: Float,
+        time: Float
+    ) {
+        val warmBase = (foliageScale * 0.20f + lightsIntensity * 0.80f).coerceIn(0f, 1.15f)
+        val breathe = 0.91f + 0.09f * sin(time * 1.45f)
+        val shimmerBoost = 1f + 0.28f * shimmerIntensity.coerceIn(0f, 1f)
+        val warmIntensity = (TREE_WARM_LIGHT_PEAK_INTENSITY * warmBase * breathe * shimmerBoost).coerceAtLeast(0f)
+        setEnabledIfChanged(crownPointLightEntity, warmIntensity > 1f)
         if (lastCrownLightTheme != theme) {
-            crownPointLight?.color = top.toColor4(1f)
+            crownPointLight?.color = warmCoreColorForTheme(theme).toColor4(1f)
             lastCrownLightTheme = theme
         }
-        if (abs(targetIntensity - lastCrownLightIntensity) >= LIGHT_INTENSITY_EPSILON ||
-            (targetIntensity == 0f && lastCrownLightIntensity != 0f)
+        if (abs(warmIntensity - lastCrownLightIntensity) >= LIGHT_INTENSITY_EPSILON ||
+            (warmIntensity == 0f && lastCrownLightIntensity != 0f)
         ) {
-            crownPointLight?.intensity = targetIntensity
-            lastCrownLightIntensity = targetIntensity
+            crownPointLight?.intensity = warmIntensity
+            lastCrownLightIntensity = warmIntensity
         }
 
-        val topperAlpha = (0.86f * intensity).coerceIn(0f, 1f)
+        val skyFactor = 0.35f + 0.65f * RitualEngine.smootherstep(ceilingOpen)
+        val rimBase = (foliageScale * 0.55f + lightsIntensity * 0.45f).coerceIn(0f, 1f)
+        val rimIntensity = (TREE_RIM_LIGHT_PEAK_INTENSITY * rimBase * skyFactor).coerceAtLeast(0f)
+        setEnabledIfChanged(rimPointLightEntity, rimIntensity > 1f)
+        if (lastRimLightSkyTheme != skyTheme) {
+            rimPointLight?.color = coolRimColorForSkyTheme(skyTheme).toColor4(1f)
+            lastRimLightSkyTheme = skyTheme
+        }
+        if (abs(rimIntensity - lastRimLightIntensity) >= LIGHT_INTENSITY_EPSILON ||
+            (rimIntensity == 0f && lastRimLightIntensity != 0f)
+        ) {
+            rimPointLight?.intensity = rimIntensity
+            lastRimLightIntensity = rimIntensity
+        }
+
+        val top = theme.topperGlowColor
+        val topperAlpha = ((0.76f + 0.14f * sin(time * 2.1f) + 0.18f * shimmerIntensity) * lightsIntensity)
+            .coerceIn(0f, 1f)
         if (lastTopperHaloTheme != theme || abs(topperAlpha - lastTopperHaloAlpha) >= COLOR_EPSILON) {
             topperHaloMaterial?.setBaseColor(top.toColor4(topperAlpha))
             lastTopperHaloTheme = theme
             lastTopperHaloAlpha = topperAlpha
         }
+    }
+
+    private fun warmCoreColorForTheme(theme: TreeTheme): RgbColor = when (theme) {
+        TreeTheme.WARM_CLASSIC_GOLD -> RgbColor(1.00f, 0.824f, 0.541f) // ~2700K #FFD28A
+        TreeTheme.NORDIC_AURORA_GLOW -> RgbColor(0.76f, 0.90f, 0.72f)
+        TreeTheme.FESTIVE_CANDY_ROSE -> RgbColor(1.00f, 0.70f, 0.62f)
+    }
+
+    private fun coolRimColorForSkyTheme(skyTheme: SkyTheme): RgbColor = when (skyTheme) {
+        SkyTheme.NORDIC_EMERALD_AURORA -> RgbColor(0.64f, 0.92f, 0.94f)
+        SkyTheme.CHRISTMAS_STARLIGHT_VEIL -> RgbColor(0.84f, 0.78f, 0.98f)
+        SkyTheme.SILENT_MIDNIGHT_CLEAR -> RgbColor(0.74f, 0.86f, 1.00f)
     }
 
     private fun updateCeilingColliderIfNeeded(widthMeters: Float, depthMeters: Float) {
@@ -2038,7 +1776,7 @@ class ChristmasSceneController(
 
         // Only animate the sky dome, background stars, shooting stars, constellations, aurora
         // curtains, and portal while open (zero work & zero material churn when closed!)
-        val skyYaw = (time * 0.55f) % 360f
+        val skyYaw = (time * SKY_SIDEREAL_YAW_DEG_PER_SEC) % 360f
         setEnabledIfChanged(backgroundStarsRoot, portalActive)
         setEnabledIfChanged(shootingStarsRoot, portalActive)
         if (portalActive) {
@@ -2050,16 +1788,17 @@ class ChristmasSceneController(
             )
 
             for (idx in 0 until 3) {
+                val themeMult = auroraBaseAlphaForTheme(skyTheme)
                 if (auroraUsingAuthored[idx]) {
-                    val swayYaw = sin(time * (0.18f + idx * 0.05f) + idx * 1.9f) * (3.6f + idx * 0.8f)
-                    val swayPitch = cos(time * (0.14f + idx * 0.04f) + idx * 2.3f) * 1.1f
-                    val floatY = SKY_CENTER_Y_OFFSET + sin(time * (0.22f + idx * 0.06f) + idx * 1.4f) * 0.14f
+                    val swayYaw = sin(time * (0.11f + idx * 0.03f) + idx * 1.9f) * (2.8f + idx * 0.6f)
+                    val swayPitch = cos(time * (0.09f + idx * 0.025f) + idx * 2.3f) * 0.85f
+                    val floatY = SKY_CENTER_Y_OFFSET + sin(time * (0.14f + idx * 0.04f) + idx * 1.4f) * 0.10f
                     auroraAuthoredPivots[idx].components[TransformComponent::class.java]?.apply {
                         setPosition(Vector3(0f, floatY, 0f))
                         setEulerAngles(EulerAngles(swayPitch, swayYaw, 0f))
                     }
                 } else {
-                    val waveX = sin(time * (0.28f + idx * 0.09f) + idx * 1.7f) * 0.65f
+                    val waveX = sin(time * (0.16f + idx * 0.05f) + idx * 1.7f) * 0.55f
                     val basePos = when (idx) {
                         0 -> Vector3(waveX, 4.2f, -3.4f)
                         1 -> Vector3(-1.4f + waveX * 0.8f, 5.1f, -2.0f)
@@ -2068,9 +1807,11 @@ class ChristmasSceneController(
                     auroraFallbackEntities[idx].components[TransformComponent::class.java]?.setPosition(basePos)
                 }
 
-                val pulse = ((0.76f + 0.24f * sin(time * (0.68f + idx * 0.16f) + idx * 2.1f)) * skyTheme.auroraVisibility)
-                    .coerceIn(0.12f, 1f)
-                if (abs(pulse - lastAuroraAlpha[idx]) >= COLOR_EPSILON) {
+                val pulse = ((0.82f + 0.18f * sin(time * (0.48f + idx * 0.11f) + idx * 2.1f)) *
+                    themeMult * AURORA_CURTAIN_WEIGHTS[idx]).coerceIn(AURORA_MIN_ALPHA, 1f)
+                if (abs(pulse - lastAuroraAlpha[idx]) >= AURORA_ALPHA_EPSILON ||
+                    (pulse <= AURORA_MIN_ALPHA + 0.002f && lastAuroraAlpha[idx] > AURORA_MIN_ALPHA + 0.002f)
+                ) {
                     auroraMaterials.getOrNull(idx)?.setBaseColor(Color4(1f, 1f, 1f, pulse))
                     lastAuroraAlpha[idx] = pulse
                 }
@@ -2107,7 +1848,8 @@ class ChristmasSceneController(
         // Solid opaque trim bars stay permanently disabled to guarantee zero hard geometric cutoff.
         // Completely hidden when closed (open <= 0.005f) and faded in smoothly over [0.005 .. 0.14].
         val showBoundaries = layout.showBoundaries
-        val edgeFade = computeCeilingEdgeBlendOpacity(open)
+        val edgeFade = (computeCeilingEdgeBlendOpacity(open) * EDGE_BLEND_MAX_ALPHA)
+            .coerceIn(0f, EDGE_BLEND_MAX_ALPHA)
         updateCeilingEdgeBlends(
             layout = layout,
             visible = showBoundaries && edgeFade > 0f,
@@ -2134,7 +1876,7 @@ class ChristmasSceneController(
         if (!visible) return
 
         // Deduplicated theme-harmonized opacity updates (zero native churn at rest)
-        val atEndpoint = fadeAlpha <= 0.001f || fadeAlpha >= 0.999f
+        val atEndpoint = fadeAlpha <= 0.001f || fadeAlpha >= EDGE_BLEND_MAX_ALPHA - 0.001f
         if (lastWallBlendTheme != skyTheme ||
             abs(fadeAlpha - lastWallBlendAlpha) >= COLOR_EPSILON ||
             (atEndpoint && abs(fadeAlpha - lastWallBlendAlpha) > 0.001f)
@@ -2225,7 +1967,7 @@ class ChristmasSceneController(
             val state = shootingStarStates[idx]
             ShootingStarCatalog.evaluateInto(idx, time, state)
             val entity = shootingStarEntities[idx]
-            entity.enabled = state.visible
+            setEnabledIfChanged(entity, state.visible)
             if (!state.visible) continue
 
             entity.components[TransformComponent::class.java]?.apply {
@@ -2258,11 +2000,11 @@ class ChristmasSceneController(
             EulerAngles(0f, skyYaw, 0f)
         )
 
-        // Single shared material update for all connecting lines (quantized to COLOR_EPSILON = 0.06f)
+        // Single shared material update for all connecting lines (quantized to CONSTELLATION_ALPHA_EPSILON)
         val lineBase = ConstellationCatalog.lineColorForTheme(skyTheme)
-        val lineAlpha = (lineBase.a * (0.88f + 0.12f * sin(time * 0.75f))).coerceIn(0.18f, 0.72f)
+        val lineAlpha = (lineBase.a * (0.88f + 0.12f * sin(time * 0.75f))).coerceIn(0.16f, 0.42f)
         if (lastConstellationLineTheme != skyTheme ||
-            abs(lineAlpha - lastConstellationLineAlpha) >= COLOR_EPSILON
+            abs(lineAlpha - lastConstellationLineAlpha) >= CONSTELLATION_ALPHA_EPSILON
         ) {
             constellationLineMaterial?.setBaseColor(lineBase.toColor4(lineAlpha))
             lastConstellationLineTheme = skyTheme
@@ -2290,22 +2032,49 @@ class ChristmasSceneController(
         ceiling: CeilingPlacement,
         floor: FloorPlacement,
         layout: CeilingPortalLayout,
-        open: Float,
+        headPos: Vec3,
         snowEnabled: Boolean,
+        snowSwell: Float,
         flurryIntensity: Float,
         dt: Float,
         time: Float
     ) {
-        val activeFraction = when {
-            !snowEnabled -> 0f
-            flurryIntensity > 0.05f -> maxOf(open, flurryIntensity)
-            else -> ((open - 0.12f) / 0.60f).coerceIn(0f, 1f)
+        val active = snowEnabled && snowSwell.isFinite() && snowSwell > SnowfallField.MIN_ACTIVE_SWELL
+        if (!active) {
+            val turnedOff = setEnabledIfChanged(snowfallRoot, false)
+            if (turnedOff || snowfallField.activeVisibleCount > 0) {
+                snowfallField.step(
+                    ceilingY = ceiling.heightMeters,
+                    floorY = floor.yMeters,
+                    fullWidthMeters = layout.fullWidthMeters,
+                    fullDepthMeters = layout.fullDepthMeters,
+                    openRightLocalX = layout.leadingEdgeLocalX,
+                    snowEnabled = false,
+                    snowSwell = 0f,
+                    flurryIntensity = 0f,
+                    dt = 0f,
+                    timeSeconds = time
+                )
+            }
+            return
         }
-        val activeCount = (snowflakes.size * activeFraction).toInt().coerceIn(0, snowflakes.size)
-        setEnabledIfChanged(snowfallRoot, activeCount > 0)
-        if (activeCount == 0) return
 
-        // Align snowfall volume directly beneath the currently open left -> right ceiling window
+        val visibleCount = snowfallField.step(
+            ceilingY = ceiling.heightMeters,
+            floorY = floor.yMeters,
+            fullWidthMeters = layout.fullWidthMeters,
+            fullDepthMeters = layout.fullDepthMeters,
+            openRightLocalX = layout.leadingEdgeLocalX,
+            snowEnabled = true,
+            snowSwell = snowSwell,
+            flurryIntensity = flurryIntensity,
+            dt = dt,
+            timeSeconds = time
+        )
+        setEnabledIfChanged(snowfallRoot, visibleCount > 0)
+        if (visibleCount == 0) return
+
+        // Align snowfall volume directly beneath the room ceiling footprint (only write when changed)
         if (abs(ceiling.centerXMeters - lastSnowRootX) > 0.001f ||
             abs(ceiling.centerZMeters - lastSnowRootZ) > 0.001f ||
             abs(ceiling.yawDegrees - lastSnowRootYaw) > 0.02f ||
@@ -2320,43 +2089,71 @@ class ChristmasSceneController(
             lastSnowRootYaw = ceiling.yawDegrees
         }
 
-        val topY = ceiling.heightMeters - 0.06f
-        val bottomY = floor.yMeters + 0.04f
-        val spanY = (topY - bottomY).coerceAtLeast(1.0f)
-        val speedBoost = 1f + flurryIntensity * SNOW_FLURRY_SPEED_BOOST_FACTOR
-        val flurryScaleBoost = 1f + flurryIntensity * SNOW_FLURRY_SCALE_BOOST_FACTOR
-        val openSpanX = (layout.fullWidthMeters * maxOf(open, 0.15f)).coerceAtLeast(0.40f)
-        val openCenterLocalX = layout.leftEdgeLocalX + openSpanX * 0.5f
-        val halfOpenX = openSpanX * 0.5f * 0.92f
-        val halfDepthZ = (layout.fullDepthMeters * 0.5f * 0.90f).coerceAtLeast(0.45f)
+        // Convert head position into ceiling-local space once per frame for billboard orientation
+        SnowfallField.worldToCeilingLocalInto(
+            worldX = headPos.x,
+            worldY = headPos.y,
+            worldZ = headPos.z,
+            ceilingCenterX = ceiling.centerXMeters,
+            ceilingCenterZ = ceiling.centerZMeters,
+            ceilingYawDeg = ceiling.yawDegrees,
+            outXyz = scratchHeadLocal
+        )
+        val headLX = scratchHeadLocal[0]
+        val headLY = scratchHeadLocal[1]
+        val headLZ = scratchHeadLocal[2]
 
-        val updateFlakeScale = abs(flurryScaleBoost - lastAppliedFlurryScaleBoost) > 0.005f
-        if (updateFlakeScale) {
-            lastAppliedFlurryScaleBoost = flurryScaleBoost
-        }
-        snowflakes.forEachIndexed { idx, flake ->
-            if (idx >= activeCount) {
-                setEnabledIfChanged(flake.entity, false)
-                return@forEachIndexed
-            }
-            val newlyEnabled = setEnabledIfChanged(flake.entity, true)
-            flake.yNormalized -= (flake.fallSpeed * speedBoost * dt) / spanY
-            if (flake.yNormalized < 0f) {
-                flake.yNormalized += 1f
-            }
+        val posX = snowfallField.posX
+        val posY = snowfallField.posY
+        val posZ = snowfallField.posZ
+        val rollDeg = snowfallField.rollDegrees
+        val scales = snowfallField.scaleMeters
+        val simVisible = snowfallField.visible
+        val slots = snowflakeSlots
+        val quatOut = scratchSnowQuat
+        val count = slots.size
 
-            val y = bottomY + flake.yNormalized * spanY
-            val x = openCenterLocalX + flake.normU * halfOpenX +
-                sin(time * flake.swayFreq + flake.phase) * flake.swayAmp
-            val z = flake.normW * halfDepthZ + cos(time * flake.swayFreq * 0.78f + flake.phase) * flake.swayAmp
-            val spin = (time * flake.spinSpeed + flake.phase * 57f) % 360f
+        for (i in 0 until count) {
+            val slot = slots[i]
+            var wantVisible = simVisible[i]
+            var renderScale = 0f
+            var fx = 0f
+            var fy = 0f
+            var fz = 0f
 
-            flake.entity.components[TransformComponent::class.java]?.apply {
-                setPosition(Vector3(x, y, z))
-                setEulerAngles(EulerAngles(spin * 0.6f, spin, spin * 0.4f))
-                if (updateFlakeScale || newlyEnabled) {
-                    setScaleVector(Vector3(flake.scale * flurryScaleBoost))
+            if (wantVisible) {
+                fx = posX[i]
+                fy = posY[i]
+                fz = posZ[i]
+                renderScale = scales[i] * SnowfallField.computeNearEyeFade(headLX - fx, headLY - fy, headLZ - fz)
+                if (renderScale < SnowfallField.MIN_VISIBLE_SCALE_METERS) {
+                    wantVisible = false
                 }
+            }
+
+            val visibilityChanged = slot.lastEnabled != wantVisible
+            if (visibilityChanged) {
+                slot.entity.enabled = wantVisible
+                slot.lastEnabled = wantVisible
+            }
+            if (!wantVisible) continue
+
+            SnowfallField.computeBillboardWithRollInto(
+                fromX = fx,
+                fromY = fy,
+                fromZ = fz,
+                targetX = headLX,
+                targetY = headLY,
+                targetZ = headLZ,
+                rollDegrees = rollDeg[i],
+                outXyzw = quatOut
+            )
+            val tc = slot.transform
+            tc.setPosition(Vector3(fx, fy, fz))
+            tc.setQuaternion(Quat(quatOut[0], quatOut[1], quatOut[2], quatOut[3]))
+            if (visibilityChanged || abs(renderScale - slot.lastScale) > SNOW_SCALE_EPSILON) {
+                tc.setScaleVector(Vector3(renderScale, renderScale, 1f))
+                slot.lastScale = renderScale
             }
         }
     }
@@ -2366,50 +2163,139 @@ class ChristmasSceneController(
         reticleInteractEntity.enabled = false
         reticlePromptPivot.enabled = false
         attachedReticlePromptEntity?.let { setEnabledIfChanged(it, false) }
-        hatPromptPivot.enabled = false
-        attachedHatPromptEntity?.let { setEnabledIfChanged(it, false) }
         landingRingEntity.enabled = false
         treeRoot.enabled = false
         treeInteractEntity.enabled = false
-        santaRoot.enabled = false
-        santaHatFloatingRoot.enabled = false
-        setHatInteractable(false)
-        santaHeadTargetHaloEntity.enabled = false
-        santaHeadTargetOrbEntity.enabled = false
-        hatSparkleBurstRoot.enabled = false
-        giftRoot.enabled = false
-        giftInteractEntity.enabled = false
-        headsetRevealPivot.enabled = false
-        headsetInteractEntity.enabled = false
-        sparkleBurstRoot.enabled = false
-        blessingCardPivot.enabled = false
-        attachedBlessingCardEntity?.let { setEnabledIfChanged(it, false) }
-        hasSmoothedBlessingCardPos = false
+        topperHaloEntity.enabled = false
+        fairyHalosRoot.enabled = false
+        lastFairyHaloUpdateTime = -1f
+        showcaseDockPivot.enabled = false
+        attachedShowcaseDockEntity?.let { setEnabledIfChanged(it, false) }
+        showcaseDockReveal = 0f
+        hasSmoothedShowcaseDockPos = false
+        wasReticleVisuallyVisible = false
+        lastReticlePromptPivotScale = -1f
+        if (lastReticleRingAlpha > 0f) {
+            treeReticleRingMaterial?.setBaseColor(Color4(1.0f, 0.94f, 0.78f, 0f))
+            lastReticleRingAlpha = 0f
+        }
+        if (lastReticleDotAlpha > 0f) {
+            treeReticleDotMaterial?.setBaseColor(Color4(1.0f, 0.90f, 0.56f, 0f))
+            lastReticleDotAlpha = 0f
+        }
         setEnabledIfChanged(crownPointLightEntity, false)
-        setEnabledIfChanged(santaKeyLightEntity, false)
-        setEnabledIfChanged(headsetShowcaseLightEntity, false)
+        setEnabledIfChanged(rimPointLightEntity, false)
         crownPointLight?.intensity = 0f
-        santaKeyLight?.intensity = 0f
-        headsetShowcaseLight?.intensity = 0f
+        rimPointLight?.intensity = 0f
         lastCrownLightIntensity = 0f
-        lastSantaLightIntensity = 0f
-        lastHeadsetLightIntensity = 0f
+        lastRimLightIntensity = 0f
+    }
+
+    private fun updateIntroPrompt(
+        visible: Boolean,
+        ceilingOpen: Float,
+        ceiling: CeilingPlacement,
+        floor: FloorPlacement,
+        headPos: Vec3,
+        headForwardXZ: Vec3,
+        dt: Float
+    ) {
+        setEnabledIfChanged(introPromptPivot, visible)
+        attachedIntroPromptEntity?.let { setEnabledIfChanged(it, visible) }
+        if (!visible) {
+            introPromptAnchorFwdXZ = null
+            hasSmoothedIntroPromptPos = false
+            lastIntroPromptPivotScale = -1f
+            return
+        }
+
+        val fwdLen = hypot(headForwardXZ.x, headForwardXZ.z)
+        val curFwd = if (fwdLen.isFinite() && fwdLen > 0.1f) {
+            Vec3(headForwardXZ.x / fwdLen, 0f, headForwardXZ.z / fwdLen)
+        } else {
+            Vec3(0f, 0f, -1f)
+        }
+        val prevFwd = introPromptAnchorFwdXZ
+        val anchorFwd = if (prevFwd == null || (prevFwd.x * curFwd.x + prevFwd.z * curFwd.z) < INTRO_RECENTER_COS) {
+            introPromptAnchorFwdXZ = curFwd
+            curFwd
+        } else {
+            prevFwd
+        }
+
+        val rawX = headPos.x + anchorFwd.x * INTRO_PROMPT_DISTANCE_METERS
+        val rawZ = headPos.z + anchorFwd.z * INTRO_PROMPT_DISTANCE_METERS
+        val (clampedX, clampedZ) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+            x = rawX,
+            z = rawZ,
+            ceiling = ceiling,
+            wallMarginMeters = 0.40f
+        )
+        val minY = floor.yMeters + 0.90f
+        val maxY = maxOf(minY, ceiling.heightMeters - 0.28f)
+        val targetPos = Vec3(clampedX, (headPos.y + INTRO_PROMPT_EYE_OFFSET_Y_METERS).coerceIn(minY, maxY), clampedZ)
+
+        if (!hasSmoothedIntroPromptPos) {
+            hasSmoothedIntroPromptPos = true
+            smoothedIntroPromptPos = targetPos
+        } else {
+            val alpha = (1f - exp(-dt * CARD_SMOOTH_RATE)).coerceIn(0f, 1f)
+            smoothedIntroPromptPos = Vec3(
+                x = smoothedIntroPromptPos.x + (targetPos.x - smoothedIntroPromptPos.x) * alpha,
+                y = smoothedIntroPromptPos.y + (targetPos.y - smoothedIntroPromptPos.y) * alpha,
+                z = smoothedIntroPromptPos.z + (targetPos.z - smoothedIntroPromptPos.z) * alpha
+            )
+        }
+
+        val rot = computeBillboardFacingUser(smoothedIntroPromptPos, headPos, maxPitchDegrees = 18f)
+        val openFrac = (ceilingOpen / RitualEngine.INTRO_PROMPT_MAX_OPEN).coerceIn(0f, 1f)
+        val pivotScale = 0.88f + 0.12f * (1f - RitualEngine.smootherstep(openFrac))
+        applyPanelTransformIfChanged(
+            pivot = introPromptPivot,
+            pos = smoothedIntroPromptPos,
+            rot = rot,
+            scale = pivotScale,
+            lastPos = lastIntroPromptPos,
+            lastRot = lastIntroPromptRot,
+            lastScale = lastIntroPromptPivotScale,
+            onUpdated = { p, r, s ->
+                lastIntroPromptPos = p
+                lastIntroPromptRot = r
+                lastIntroPromptPivotScale = s
+            }
+        )
     }
 
     private fun updateTreePlacementReticle(
         phase: RitualPhase,
+        reticleRevealAlpha: Float,
+        hudHidden: Boolean,
         engine: RitualEngine,
         floor: FloorPlacement,
         headPos: Vec3,
         dt: Float,
         time: Float
     ) {
-        val visible = phase == RitualPhase.CHOOSE_TREE_LOCATION
-        setEnabledIfChanged(treeReticleRoot, visible)
-        setEnabledIfChanged(reticleInteractEntity, visible)
-        setEnabledIfChanged(reticlePromptPivot, visible)
-        attachedReticlePromptEntity?.let { setEnabledIfChanged(it, visible) }
-        if (!visible) {
+        val reveal = if (reticleRevealAlpha.isFinite()) reticleRevealAlpha.coerceIn(0f, 1f) else 0f
+        val visualVisible = reveal > RETICLE_MIN_VISIBLE_ALPHA
+        val interactive = phase == RitualPhase.CHOOSE_TREE_LOCATION && visualVisible
+        val promptVisible = interactive && !hudHidden
+
+        setEnabledIfChanged(treeReticleRoot, visualVisible)
+        setEnabledIfChanged(reticleInteractEntity, interactive)
+        setEnabledIfChanged(reticlePromptPivot, promptVisible)
+        attachedReticlePromptEntity?.let { setEnabledIfChanged(it, promptVisible) }
+        if (!visualVisible) {
+            if (lastReticleRingAlpha > 0f) {
+                treeReticleRingMaterial?.setBaseColor(Color4(1.0f, 0.94f, 0.78f, 0f))
+                lastReticleRingAlpha = 0f
+            }
+            if (lastReticleDotAlpha > 0f) {
+                treeReticleDotMaterial?.setBaseColor(Color4(1.0f, 0.90f, 0.56f, 0f))
+                lastReticleDotAlpha = 0f
+            }
+            wasReticleVisuallyVisible = false
+            lastReticlePromptPivotScale = -1f
             return
         }
 
@@ -2418,8 +2304,12 @@ class ChristmasSceneController(
         val sessionId = engine.reticleSessionId
         if (sessionId != lastReticleSessionId) {
             lastReticleSessionId = sessionId
+        }
+        if (!wasReticleVisuallyVisible) {
+            // Snap cleanly while emerging from invisible so there is never a mid-fade teleport.
             smoothedReticleX = targetX
             smoothedReticleZ = targetZ
+            wasReticleVisuallyVisible = true
         } else {
             val alpha = (1f - exp(-dt * RETICLE_SMOOTH_RATE)).coerceIn(0f, 1f)
             smoothedReticleX += (targetX - smoothedReticleX) * alpha
@@ -2431,8 +2321,10 @@ class ChristmasSceneController(
             Vector3(smoothedReticleX, reticleY, smoothedReticleZ)
         )
 
+        val revealScale = 0.72f + 0.28f * reveal
+        val atEndpoint = reveal <= 0.01f || reveal >= 0.995f
         val pulse = 0.5f + 0.5f * sin(time * 2.4f)
-        val ringScale = RETICLE_RADIUS_METERS * 2f * (0.975f + 0.035f * pulse)
+        val ringScale = RETICLE_RADIUS_METERS * 2f * (0.975f + 0.035f * pulse) * revealScale
         val ringSpin = Quat4.multiply(
             Quat4.fromAxisAngleDegrees(Vec3(0f, 1f, 0f), (time * 9f) % 360f),
             RETICLE_PITCH_UP
@@ -2441,22 +2333,28 @@ class ChristmasSceneController(
             setQuaternion(Quat(ringSpin.x, ringSpin.y, ringSpin.z, ringSpin.w))
             setScaleVector(Vector3(ringScale, ringScale, 1f))
         }
-        val ringAlpha = (0.72f + 0.24f * pulse).coerceIn(0f, 1f)
-        if (abs(ringAlpha - lastReticleRingAlpha) >= COLOR_EPSILON) {
+        val ringAlpha = ((0.72f + 0.24f * pulse) * reveal).coerceIn(0f, 1f)
+        if (abs(ringAlpha - lastReticleRingAlpha) >= RETICLE_ALPHA_EPSILON ||
+            (atEndpoint && abs(ringAlpha - lastReticleRingAlpha) > 0.002f)
+        ) {
             treeReticleRingMaterial?.setBaseColor(Color4(1.0f, 0.94f, 0.78f, ringAlpha))
             lastReticleRingAlpha = ringAlpha
         }
 
         val dotPulse = 0.5f + 0.5f * sin(time * 3.1f + 0.9f)
-        val dotSize = 0.28f + 0.08f * dotPulse
+        val dotSize = (0.28f + 0.08f * dotPulse) * revealScale
         treeReticleDotEntity.components[TransformComponent::class.java]?.setScaleVector(
             Vector3(dotSize, dotSize, 1f)
         )
-        val dotAlpha = (0.68f + 0.28f * dotPulse).coerceIn(0f, 1f)
-        if (abs(dotAlpha - lastReticleDotAlpha) >= COLOR_EPSILON) {
+        val dotAlpha = ((0.68f + 0.28f * dotPulse) * reveal).coerceIn(0f, 1f)
+        if (abs(dotAlpha - lastReticleDotAlpha) >= RETICLE_ALPHA_EPSILON ||
+            (atEndpoint && abs(dotAlpha - lastReticleDotAlpha) > 0.002f)
+        ) {
             treeReticleDotMaterial?.setBaseColor(Color4(1.0f, 0.90f, 0.56f, dotAlpha))
             lastReticleDotAlpha = dotAlpha
         }
+
+        if (!promptVisible) return
 
         val promptPos = Vec3(
             smoothedReticleX,
@@ -2464,6 +2362,7 @@ class ChristmasSceneController(
             smoothedReticleZ
         )
         val promptRot = computeBillboardFacingUser(promptPos, headPos, maxPitchDegrees = 24f)
+        val promptScale = 0.88f + 0.12f * reveal
         val posChanged = lastReticlePromptPos?.let { prev ->
             abs(prev.x - promptPos.x) > PANEL_POS_EPSILON ||
                 abs(prev.y - promptPos.y) > PANEL_POS_EPSILON ||
@@ -2473,7 +2372,8 @@ class ChristmasSceneController(
             abs(prev.x * promptRot.x + prev.y * promptRot.y + prev.z * promptRot.z + prev.w * promptRot.w) <
                 PANEL_QUAT_DOT_THRESHOLD
         } ?: true
-        if (posChanged || rotChanged) {
+        val scaleChanged = abs(promptScale - lastReticlePromptPivotScale) > 0.002f
+        if (posChanged || rotChanged || scaleChanged) {
             reticlePromptPivot.components[TransformComponent::class.java]?.apply {
                 if (posChanged) {
                     setPosition(Vector3(promptPos.x, promptPos.y, promptPos.z))
@@ -2482,6 +2382,10 @@ class ChristmasSceneController(
                 if (rotChanged) {
                     setQuaternion(Quat(promptRot.x, promptRot.y, promptRot.z, promptRot.w))
                     lastReticlePromptRot = promptRot
+                }
+                if (scaleChanged) {
+                    setScaleVector(Vector3(promptScale, promptScale, promptScale))
+                    lastReticlePromptPivotScale = promptScale
                 }
             }
         }
@@ -2493,11 +2397,18 @@ class ChristmasSceneController(
         floor: FloorPlacement,
         growth: HeroTreeGrowthSnapshot,
         treeTheme: TreeTheme,
+        skyTheme: SkyTheme,
+        ceilingOpen: Float,
+        shimmerIntensity: Float,
+        headPos: Vec3,
         time: Float
-    ) {
-        val visible = phase == RitualPhase.SANTA_HOVER_TREE_GROW ||
-            phase == RitualPhase.MYSTERY_GIFT_READY ||
-            phase == RitualPhase.GIFT_OPENED_PICO
+    ): Float {
+        val visible = phase == RitualPhase.TREE_BLOOM
+        val treeScale = computeHeroTreeScale(
+            ceilingY = ceiling.heightMeters,
+            floorY = floor.yMeters,
+            nominalTreeHeightMeters = HERO_TREE_NOMINAL_HEIGHT_METERS
+        )
         setEnabledIfChanged(treeRoot, visible)
         setEnabledIfChanged(treeInteractEntity, visible && growth.foliageScale > 0.35f)
 
@@ -2511,7 +2422,9 @@ class ChristmasSceneController(
                 setPosition(Vector3(floor.xMeters, floor.yMeters + 0.015f, floor.zMeters))
                 setScaleVector(Vector3(diameter, diameter, 1f))
             }
-            if (abs(alpha - lastLandingRingAlpha) >= COLOR_EPSILON || alpha <= 0.01f) {
+            if (abs(alpha - lastLandingRingAlpha) >= COLOR_EPSILON ||
+                (alpha <= 0.01f && lastLandingRingAlpha > 0.01f)
+            ) {
                 landingRingMaterial?.setBaseColor(treeTheme.auraColor.toColor4(alpha))
                 lastLandingRingAlpha = alpha
             }
@@ -2522,19 +2435,22 @@ class ChristmasSceneController(
             setEnabledIfChanged(heroTreeFoliagePivot, false)
             setEnabledIfChanged(heroTreeDecorPivot, false)
             setEnabledIfChanged(heroTreeStarPivot, false)
+            setEnabledIfChanged(topperHaloEntity, false)
+            setEnabledIfChanged(fairyHalosRoot, false)
+            lastFairyHaloUpdateTime = -1f
             setEnabledIfChanged(crownPointLightEntity, false)
+            setEnabledIfChanged(rimPointLightEntity, false)
             if (lastCrownLightIntensity != 0f) {
                 crownPointLight?.intensity = 0f
                 lastCrownLightIntensity = 0f
             }
-            return
+            if (lastRimLightIntensity != 0f) {
+                rimPointLight?.intensity = 0f
+                lastRimLightIntensity = 0f
+            }
+            return treeScale
         }
 
-        val treeScale = computeHeroTreeScale(
-            ceilingY = ceiling.heightMeters,
-            floorY = floor.yMeters,
-            nominalTreeHeightMeters = HERO_TREE_NOMINAL_HEIGHT_METERS
-        )
         if (abs(floor.xMeters - lastTreeRootX) > 0.001f ||
             abs(floor.yMeters - lastTreeRootY) > 0.001f ||
             abs(floor.zMeters - lastTreeRootZ) > 0.001f ||
@@ -2581,524 +2497,214 @@ class ChristmasSceneController(
             }
         }
 
+        val safeScale = treeScale.coerceAtLeast(0.1f)
+        val headLocal = Vec3(
+            (headPos.x - floor.xMeters) / safeScale,
+            (headPos.y - floor.yMeters) / safeScale,
+            (headPos.z - floor.zMeters) / safeScale
+        )
+
         val starActive = growth.starScale > 0.005f
         setEnabledIfChanged(heroTreeStarPivot, starActive)
+        setEnabledIfChanged(topperHaloEntity, starActive)
         if (starActive) {
             val s = growth.starScale.coerceAtLeast(MIN_SCALE)
             val bob = sin(time * 2.1f) * 0.008f * growth.starScale
+            val starY = HERO_TREE_STAR_PIVOT_Y_METERS + bob
             heroTreeStarPivot.components[TransformComponent::class.java]?.apply {
-                setPosition(
-                    Vector3(
-                        HERO_TREE_STAR_PIVOT_X_METERS,
-                        HERO_TREE_STAR_PIVOT_Y_METERS + bob,
-                        HERO_TREE_STAR_PIVOT_Z_METERS
-                    )
-                )
+                setPosition(Vector3(HERO_TREE_STAR_PIVOT_X_METERS, starY, HERO_TREE_STAR_PIVOT_Z_METERS))
                 setEulerAngles(EulerAngles(0f, (time * 18f) % 360f, 0f))
                 if (abs(s - lastHeroStarScale) > 0.0005f || lastHeroStarScale.isNaN()) {
                     setScaleVector(Vector3(s))
                     lastHeroStarScale = s
                 }
             }
-        }
-
-        // Bring subtle ambient illumination up as soon as the base & foliage sprout so PBR needles read clearly
-        val sproutLight = (growth.foliageScale * 0.28f + growth.lightsIntensity * 0.72f).coerceIn(0f, 1.15f)
-        applyTreeThemeLighting(treeTheme, sproutLight)
-    }
-
-    private fun updateSantaClaus(
-        anim: SantaAnimationSnapshot,
-        pose: SantaHoverPose?,
-        time: Float,
-        allowKeyLight: Boolean
-    ) {
-        val activePose = if (anim.visible) pose else null
-        setEnabledIfChanged(santaRoot, activePose != null)
-        if (activePose == null) {
-            setEnabledIfChanged(santaKeyLightEntity, false)
-            if (lastSantaLightIntensity != 0f) {
-                santaKeyLight?.intensity = 0f
-                lastSantaLightIntensity = 0f
-            }
-            return
-        }
-
-        val s = activePose.scale.coerceAtLeast(MIN_SCALE)
-        val posChanged = lastSantaPos?.let { prev ->
-            abs(prev.x - activePose.position.x) > 0.0005f ||
-                abs(prev.y - activePose.position.y) > 0.0005f ||
-                abs(prev.z - activePose.position.z) > 0.0005f
-        } ?: true
-        val yawChanged = lastSantaYaw.isNaN() || abs(activePose.yawDegrees - lastSantaYaw) > 0.02f
-        val scaleChanged = lastSantaScale.isNaN() || abs(s - lastSantaScale) > 0.0005f
-        if (posChanged || yawChanged || scaleChanged) {
-            santaRoot.components[TransformComponent::class.java]?.apply {
-                if (posChanged) {
-                    setPosition(Vector3(activePose.position.x, activePose.position.y, activePose.position.z))
-                    lastSantaPos = activePose.position
-                }
-                if (yawChanged) {
-                    setEulerAngles(EulerAngles(0f, activePose.yawDegrees, 0f))
-                    lastSantaYaw = activePose.yawDegrees
-                }
-                if (scaleChanged) {
-                    setScaleVector(Vector3(s))
-                    lastSantaScale = s
-                }
+            val haloPos = Vec3(HERO_TREE_STAR_PIVOT_X_METERS, starY, HERO_TREE_STAR_PIVOT_Z_METERS)
+            val haloRot = computeBillboardFacingUser(haloPos, headLocal, maxPitchDegrees = 40f)
+            val haloScale = (0.44f + 0.05f * sin(time * 2.3f) + 0.14f * shimmerIntensity) * s
+            topperHaloEntity.components[TransformComponent::class.java]?.apply {
+                setPosition(Vector3(haloPos.x, haloPos.y, haloPos.z))
+                setQuaternion(Quat(haloRot.x, haloRot.y, haloRot.z, haloRot.w))
+                setScaleVector(Vector3(haloScale, haloScale, 1f))
             }
         }
-        val targetLight = if (allowKeyLight) 240f * anim.keyLightFactor.coerceIn(0f, 1f) else 0f
-        setEnabledIfChanged(santaKeyLightEntity, targetLight > 1f)
-        if (abs(targetLight - lastSantaLightIntensity) >= LIGHT_INTENSITY_EPSILON ||
-            (targetLight == 0f && lastSantaLightIntensity != 0f)
-        ) {
-            santaKeyLight?.intensity = targetLight
-            lastSantaLightIntensity = targetLight
-        }
 
-        val haloAlpha = (0.28f + 0.09f * sin(time * 2.2f)) * anim.haloIntensity.coerceIn(0f, 1f)
-        if (abs(haloAlpha - lastSantaHaloAlpha) >= COLOR_EPSILON) {
-            santaHaloMaterial?.setBaseColor(Color4(1.0f, 0.94f, 0.80f, haloAlpha))
-            lastSantaHaloAlpha = haloAlpha
-        }
+        updateFairyLightHalos(
+            decorScale = growth.decorScale,
+            lightsIntensity = growth.lightsIntensity,
+            shimmerIntensity = shimmerIntensity,
+            headLocal = headLocal,
+            time = time
+        )
+
+        applyTreeThemeLighting(
+            theme = treeTheme,
+            skyTheme = skyTheme,
+            lightsIntensity = growth.lightsIntensity,
+            foliageScale = growth.foliageScale,
+            ceilingOpen = ceilingOpen,
+            shimmerIntensity = shimmerIntensity,
+            time = time
+        )
+        return treeScale
     }
 
-    private fun setHatInteractable(enabled: Boolean) {
-        setEnabledIfChanged(santaHatInteractEntity, enabled)
-        if (enabled && !hatInteractableAttached) {
-            santaHatInteractEntity.components.set(InteractableComponent())
-            santaHatInteractEntity.components.set(HoverEffectComponent())
-            hatInteractableAttached = true
-        } else if (!enabled && hatInteractableAttached) {
-            santaHatInteractEntity.components.remove(HoverEffectComponent::class.java)
-            santaHatInteractEntity.components.remove(InteractableComponent::class.java)
-            hatInteractableAttached = false
-        }
-    }
-
-    private fun updateSantaHat(
-        phase: RitualPhase,
-        hat: SantaHatSnapshot,
-        miniSantaAnchorPos: Vec3,
-        floorY: Float,
-        headPos: Vec3,
+    private fun updateFairyLightHalos(
+        decorScale: Float,
+        lightsIntensity: Float,
+        shimmerIntensity: Float,
+        headLocal: Vec3,
         time: Float
     ) {
-        val wantDocked = hat.visible && hat.state == SantaHatState.SNAPPED
-        if (wantDocked != isHatModelDocked) {
-            isHatModelDocked = wantDocked
-            if (wantDocked) {
-                runCatching { santaHatModelPivot.removeFromParent() }
-                santaHatModelPivot.components[TransformComponent::class.java]?.apply {
-                    setPosition(Vector3.ZERO)
-                    setQuaternion(Quat.identity())
-                    setScaleVector(Vector3.ONE)
-                }
-                setEnabledIfChanged(santaHatDockPivot, true)
-                setEnabledIfChanged(santaHatModelPivot, true)
-                santaHatDockPivot.addChild(santaHatModelPivot)
-                lastHatDockBounceScale = -1f
-                Log.i(TAG, "Santa hat docked flush onto hero_santa_hatless snap anchor")
-            } else {
-                runCatching { santaHatModelPivot.removeFromParent() }
-                if (hat.visible) setEnabledIfChanged(santaHatFloatingRoot, true)
-                setEnabledIfChanged(santaHatModelPivot, true)
-                santaHatFloatingRoot.addChild(santaHatModelPivot)
-            }
-        }
-
-        val showFloating = hat.visible && !wantDocked
-        setEnabledIfChanged(santaHatFloatingRoot, showFloating)
-        setEnabledIfChanged(santaHatDockPivot, hat.visible && wantDocked)
-        val interactive = showFloating &&
-            phase == RitualPhase.PUT_ON_SANTA_HAT &&
-            (hat.state == SantaHatState.FLOATING_REST ||
-                hat.state == SantaHatState.DRAGGING ||
-                hat.state == SantaHatState.RETURNING)
-        setHatInteractable(interactive)
-
-        if (wantDocked) {
-            val bs = hat.dockBounceScale.coerceAtLeast(MIN_SCALE)
-            if (abs(bs - lastHatDockBounceScale) > 0.001f || lastHatDockBounceScale < 0f) {
-                santaHatDockPivot.components[TransformComponent::class.java]?.setScaleVector(Vector3(bs))
-                lastHatDockBounceScale = bs
-            }
-        } else if (showFloating) {
-            val wp = hat.worldPosition
-            santaHatFloatingRoot.components[TransformComponent::class.java]?.setPosition(
-                Vector3(wp.x, wp.y, wp.z)
-            )
-            val rot = Quat4.multiply(
-                Quat4.fromAxisAngleDegrees(Vec3(0f, 1f, 0f), hat.yawDegrees),
-                Quat4.fromAxisAngleDegrees(Vec3(0f, 0f, 1f), hat.tiltZDegrees)
-            )
-            val hs = hat.scale.coerceAtLeast(MIN_SCALE)
-            santaHatModelPivot.components[TransformComponent::class.java]?.apply {
-                setPosition(Vector3.ZERO)
-                setQuaternion(Quat(rot.x, rot.y, rot.z, rot.w))
-                setScaleVector(Vector3(hs))
-            }
-
-            setEnabledIfChanged(santaHatHaloEntity, hat.showHatHalo)
-            if (hat.showHatHalo) {
-                val haloRot = computeBillboardFacingUser(wp, headPos, maxPitchDegrees = 28f)
-                val pulse = 0.5f + 0.5f * sin(time * 3.0f)
-                val haloSize = if (hat.state == SantaHatState.DRAGGING) 0.32f else 0.25f + 0.04f * pulse
-                santaHatHaloEntity.components[TransformComponent::class.java]?.apply {
-                    setQuaternion(Quat(haloRot.x, haloRot.y, haloRot.z, haloRot.w))
-                    setScaleVector(Vector3(haloSize, haloSize, 1f))
-                }
-                val haloAlpha = if (hat.state == SantaHatState.DRAGGING) {
-                    0.66f
-                } else {
-                    0.38f + 0.16f * pulse
-                }
-                if (abs(haloAlpha - lastHatHaloAlpha) >= COLOR_EPSILON) {
-                    santaHatHaloMaterial?.setBaseColor(Color4(1.0f, 0.86f, 0.44f, haloAlpha))
-                    lastHatHaloAlpha = haloAlpha
-                }
-            }
-        }
-
-        // Pulsing golden target halo hovering directly at mini Santa's bare head top
-        setEnabledIfChanged(santaHeadTargetHaloEntity, hat.showTargetHalo)
-        setEnabledIfChanged(santaHeadTargetOrbEntity, hat.showTargetHalo)
-        if (hat.showTargetHalo) {
-            val tp = hat.targetHeadWorldPos
-            val prox = hat.proximityToHead.coerceIn(0f, 1f)
-            val pulse = 0.5f + 0.5f * sin(time * (3.2f + prox * 2.4f))
-            val ringDiam = (0.18f + 0.03f * pulse) * (1f + 0.18f * prox)
-            // Bare white hair-crown apex sits at local y = 1.6575 m (0.0915 m above snapY = 1.566 m,
-            // i.e. ~0.033 m at 0.36x scale), so lift the pulsing halo ring ~0.042 m above tp.y.
-            val haloY = tp.y + 0.042f
-            santaHeadTargetHaloEntity.components[TransformComponent::class.java]?.apply {
-                setPosition(Vector3(tp.x, haloY, tp.z))
-                setScaleVector(Vector3(ringDiam, ringDiam, 1f))
-            }
-            val orbRot = computeBillboardFacingUser(tp, headPos, maxPitchDegrees = 30f)
-            val orbDiam = (0.09f + 0.02f * pulse) * (1f + 0.28f * prox)
-            santaHeadTargetOrbEntity.components[TransformComponent::class.java]?.apply {
-                setPosition(Vector3(tp.x, haloY, tp.z))
-                setQuaternion(Quat(orbRot.x, orbRot.y, orbRot.z, orbRot.w))
-                setScaleVector(Vector3(orbDiam, orbDiam, 1f))
-            }
-            val ringAlpha = (0.48f + 0.18f * pulse + 0.34f * prox).coerceIn(0f, 1f)
-            if (abs(ringAlpha - lastHeadTargetAlpha) >= COLOR_EPSILON ||
-                abs(prox - lastHeadTargetProximity) >= 0.12f
-            ) {
-                val g = 0.86f + 0.10f * prox
-                val b = 0.38f + 0.32f * prox
-                santaHeadTargetHaloMaterial?.setBaseColor(Color4(1.0f, g, b, ringAlpha))
-                santaHeadTargetOrbMaterial?.setBaseColor(Color4(1.0f, g, b, (ringAlpha * 0.62f).coerceIn(0f, 0.9f)))
-                lastHeadTargetAlpha = ringAlpha
-                lastHeadTargetProximity = prox
-            }
-        }
-
-        // Golden sparkle burst around mini Santa's head right when the hat snaps on
-        val spT = hat.snapSparkleProgress
-        val showHatSparkles = spT in 0.001f..0.999f
-        setEnabledIfChanged(hatSparkleBurstRoot, showHatSparkles)
-        if (showHatSparkles) {
-            val origin = hat.snapSparkleOrigin
-            hatSparkleBurstRoot.components[TransformComponent::class.java]?.setPosition(
-                Vector3(origin.x, origin.y, origin.z)
-            )
-            val elapsed = spT * RitualEngine.HAT_SNAP_SPARKLE_DURATION_SECONDS
-            val fade = ((1f - spT) * (1f - spT)).coerceIn(0f, 1f)
-            if (abs(fade - lastHatSparkleAlpha) >= COLOR_EPSILON) {
-                sparkleGoldMaterial?.setBaseColor(Color4(1.0f, 0.86f, 0.40f, fade))
-                sparkleWhiteMaterial?.setBaseColor(Color4(1.0f, 0.97f, 0.88f, fade))
-                lastHatSparkleAlpha = fade
-                lastSparkleAlpha = fade
-            }
-            for (slot in hatSparkleSlots) {
-                val drag = 1f - 0.32f * spT
-                val sx = slot.vx * elapsed * drag
-                val sy = slot.vy * elapsed - 0.36f * elapsed * elapsed
-                val sz = slot.vz * elapsed * drag
-                val twinkle = 0.65f + 0.35f * sin(time * 10.5f + slot.phase)
-                val sc = (slot.baseScale * (1f - 0.68f * spT) * twinkle).coerceAtLeast(MIN_SCALE)
-                slot.entity.components[TransformComponent::class.java]?.apply {
-                    setPosition(Vector3(sx, sy, sz))
-                    setScaleVector(Vector3(sc))
-                }
-            }
-        }
-
-        // Compact diegetic Cloud Crystal pill neatly below mini Santa (hides the instant hat snaps)
-        val showPrompt = hat.visible && phase == RitualPhase.PUT_ON_SANTA_HAT && !wantDocked
-        setEnabledIfChanged(hatPromptPivot, showPrompt)
-        attachedHatPromptEntity?.let { setEnabledIfChanged(it, showPrompt) }
-        if (showPrompt) {
-            val dx = headPos.x - miniSantaAnchorPos.x
-            val dz = headPos.z - miniSantaAnchorPos.z
-            val len = hypot(dx, dz).coerceAtLeast(1e-4f)
-            val promptPos = Vec3(
-                x = miniSantaAnchorPos.x + (dx / len) * 0.08f,
-                y = maxOf(floorY + 0.16f, miniSantaAnchorPos.y - 0.10f),
-                z = miniSantaAnchorPos.z + (dz / len) * 0.08f
-            )
-            val promptRot = computeBillboardFacingUser(promptPos, headPos, maxPitchDegrees = 20f)
-            val pChanged = lastHatPromptPos?.let { prev ->
-                abs(prev.x - promptPos.x) > PANEL_POS_EPSILON ||
-                    abs(prev.y - promptPos.y) > PANEL_POS_EPSILON ||
-                    abs(prev.z - promptPos.z) > PANEL_POS_EPSILON
-            } ?: true
-            val rChanged = lastHatPromptRot?.let { prev ->
-                abs(prev.x * promptRot.x + prev.y * promptRot.y + prev.z * promptRot.z + prev.w * promptRot.w) <
-                    PANEL_QUAT_DOT_THRESHOLD
-            } ?: true
-            if (pChanged || rChanged) {
-                hatPromptPivot.components[TransformComponent::class.java]?.apply {
-                    if (pChanged) {
-                        setPosition(Vector3(promptPos.x, promptPos.y, promptPos.z))
-                        lastHatPromptPos = promptPos
-                    }
-                    if (rChanged) {
-                        setQuaternion(Quat(promptRot.x, promptRot.y, promptRot.z, promptRot.w))
-                        lastHatPromptRot = promptRot
-                    }
-                }
-            }
-        }
-    }
-
-    private fun updateMysteryGiftAndHeadset(
-        phase: RitualPhase,
-        reveal: GiftRevealSnapshot,
-        pose: GiftHoverPose?,
-        headsetBaseYawDegrees: Float,
-        headPos: Vec3,
-        time: Float,
-        allowShowcaseLight: Boolean
-    ) {
-        val activePose = if (reveal.giftVisible) pose else null
-        val visible = activePose != null
-        setEnabledIfChanged(giftRoot, visible)
-        setEnabledIfChanged(giftInteractEntity, visible && phase == RitualPhase.MYSTERY_GIFT_READY)
-        if (activePose == null) {
-            setEnabledIfChanged(headsetRevealPivot, false)
-            setEnabledIfChanged(headsetInteractEntity, false)
-            setEnabledIfChanged(sparkleBurstRoot, false)
-            setEnabledIfChanged(headsetShowcaseLightEntity, false)
-            if (lastHeadsetLightIntensity != 0f) {
-                lastHeadsetLightIntensity = 0f
-                headsetShowcaseLight?.intensity = 0f
-            }
+        val active = decorScale > 0.05f && lightsIntensity > 0.02f
+        val turnedOn = setEnabledIfChanged(fairyHalosRoot, active)
+        if (!active) {
+            lastFairyHaloUpdateTime = -1f
             return
         }
-
-        giftRoot.components[TransformComponent::class.java]?.setPosition(
-            Vector3(activePose.position.x, activePose.position.y, activePose.position.z)
-        )
-        val boxYaw = if (phase == RitualPhase.MYSTERY_GIFT_READY) {
-            lastSealedGiftBoxYaw = activePose.yawDegrees
-            activePose.yawDegrees
+        val interval = if (shimmerIntensity > 0.01f || decorScale < 0.99f) {
+            FAIRY_HALO_ACTIVE_INTERVAL_SECONDS
         } else {
-            lastSealedGiftBoxYaw
+            FAIRY_HALO_IDLE_INTERVAL_SECONDS
         }
-        if (abs(boxYaw - lastAppliedGiftBoxYaw) > 0.05f || lastAppliedGiftBoxYaw.isNaN()) {
-            giftBoxSpinPivot.components[TransformComponent::class.java]?.setEulerAngles(
-                EulerAngles(0f, boxYaw, 0f)
-            )
-            lastAppliedGiftBoxYaw = boxYaw
-        }
-
-        // Subtle warm golden halo gently facing the user behind the hovering box
-        val haloRot = computeBillboardFacingUser(activePose.position, headPos, maxPitchDegrees = 25f)
-        giftHaloEntity.components[TransformComponent::class.java]?.setQuaternion(
-            Quat(haloRot.x, haloRot.y, haloRot.z, haloRot.w)
-        )
-        val haloPulse = if (phase == RitualPhase.MYSTERY_GIFT_READY) {
-            0.34f + 0.14f * sin(time * 2.6f)
-        } else {
-            0.22f + 0.08f * sin(time * 1.8f)
-        }
-        if (abs(haloPulse - lastGiftHaloAlpha) >= COLOR_EPSILON) {
-            giftHaloMaterial?.setBaseColor(Color4(1.0f, 0.86f, 0.48f, haloPulse))
-            lastGiftHaloAlpha = haloPulse
-        }
-
-        // Lift, tilt sideways, and fade out mystery_gift_lid.glb over ~1.4 s
-        giftLidPivot.enabled = reveal.lidVisible
-        if (reveal.lidVisible) {
-            val fadeScale = if (reveal.lidOpacity < 0.35f) {
-                0.72f + 0.28f * (reveal.lidOpacity / 0.35f)
-            } else {
-                1f
-            }
-            giftLidPivot.components[TransformComponent::class.java]?.apply {
-                setPosition(
-                    Vector3(
-                        reveal.lidSideOffsetMeters,
-                        GIFT_LID_PIVOT_Y_METERS + reveal.lidLiftMeters,
-                        0f
-                    )
-                )
-                setEulerAngles(EulerAngles(0f, 0f, -reveal.lidTiltDegrees))
-                setScaleVector(Vector3(fadeScale))
-            }
-            if (abs(reveal.lidOpacity - lastAppliedLidOpacity) > 0.005f) {
-                lastAppliedLidOpacity = reveal.lidOpacity
-                giftLidOpacity.opacity = reveal.lidOpacity
-            }
-        }
-
-        // Rising PICO Space Pro headset showcase (visor faces user on reveal, then rotates ~22 deg/s)
-        headsetRevealPivot.enabled = reveal.headsetVisible
-        headsetInteractEntity.enabled = reveal.headsetVisible && reveal.openProgress >= 0.30f
-        if (reveal.headsetVisible) {
-            val bob = if (reveal.openProgress >= 0.99f) sin(time * 1.9f) * 0.014f else 0f
-            val finalYaw = headsetBaseYawDegrees + reveal.headsetSpinAngleDegrees
-            val finalScale = (reveal.headsetScale * PICO_HEADSET_BASE_SCALE_MULTIPLIER)
-                .coerceAtLeast(MIN_SCALE)
-            headsetRevealPivot.components[TransformComponent::class.java]?.apply {
-                setPosition(Vector3(0f, reveal.headsetRiseMeters + bob, 0f))
-                setEulerAngles(EulerAngles(0f, finalYaw, 0f))
-                setScaleVector(Vector3(finalScale))
-            }
-        }
-
-        // Soft warm showcase light positioned gently on the user-facing side of the rising headset
-        val targetLight = if (allowShowcaseLight) 380f * reveal.showcaseLightIntensity else 0f
-        setEnabledIfChanged(headsetShowcaseLightEntity, targetLight > 1f)
-        if (abs(targetLight - lastHeadsetLightIntensity) >= LIGHT_INTENSITY_EPSILON ||
-            (targetLight == 0f && lastHeadsetLightIntensity != 0f)
+        if (!turnedOn && lastFairyHaloUpdateTime >= 0f &&
+            (time - lastFairyHaloUpdateTime) in 0f..<interval
         ) {
-            lastHeadsetLightIntensity = targetLight
-            headsetShowcaseLight?.intensity = targetLight
+            return
         }
-        if (targetLight > 1f) {
-            val yawToUserRad = Math.toRadians(
-                computeYawFacingUserDegrees(activePose.position, headPos, 0f).toDouble()
-            ).toFloat()
-            val toUserX = sin(yawToUserRad)
-            val toUserZ = cos(yawToUserRad)
-            val rightX = cos(yawToUserRad)
-            val rightZ = -sin(yawToUserRad)
-            val lx = toUserX * 0.48f + rightX * 0.22f
-            val lz = toUserZ * 0.48f + rightZ * 0.22f
-            if (abs(lx - lastHeadsetLightX) > 0.02f || abs(lz - lastHeadsetLightZ) > 0.02f || lastHeadsetLightX.isNaN()) {
-                headsetShowcaseLightEntity.components[TransformComponent::class.java]?.setPosition(
-                    Vector3(lx, GIFT_BASE_RIM_Y_METERS + 0.56f, lz)
-                )
-                lastHeadsetLightX = lx
-                lastHeadsetLightZ = lz
-            }
-        }
+        lastFairyHaloUpdateTime = time
 
-        // Celebratory sparkle burst fountain
-        val sparkleT = reveal.sparkleBurstProgress
-        val showSparkles = phase == RitualPhase.GIFT_OPENED_PICO && sparkleT in 0.001f..0.999f
-        sparkleBurstRoot.enabled = showSparkles
-        if (showSparkles) {
-            val elapsed = sparkleT * RitualEngine.SPARKLE_BURST_DURATION_SECONDS
-            val fade = ((1f - sparkleT) * (1f - sparkleT)).coerceIn(0f, 1f)
-            if (abs(fade - lastSparkleAlpha) >= COLOR_EPSILON) {
-                sparkleGoldMaterial?.setBaseColor(Color4(1.0f, 0.86f, 0.40f, fade))
-                sparkleWhiteMaterial?.setBaseColor(Color4(1.0f, 0.97f, 0.88f, fade))
-                lastSparkleAlpha = fade
+        val clampedLights = lightsIntensity.coerceIn(0f, 1.15f)
+        val clampedShimmer = shimmerIntensity.coerceIn(0f, 1f)
+        val waveCenter = 1f - clampedShimmer
+        for (i in 0 until fairyHaloSlots.size) {
+            val slot = fairyHaloSlots[i]
+            val reveal = RitualEngine.smootherstep(
+                RitualEngine.segmentProgress(decorScale, slot.heightFrac * 0.45f, 0.55f + slot.heightFrac * 0.45f)
+            )
+            val twinkle = 0.72f + 0.28f * sin(time * slot.twinkleSpeed + slot.phase)
+            val waveBoost = if (clampedShimmer > 0.01f) {
+                val dist = abs(slot.heightFrac - waveCenter)
+                (1f - (dist / 0.26f).coerceIn(0f, 1f)) * clampedShimmer * 0.70f
+            } else {
+                0f
             }
-            for (slot in sparkleSlots) {
-                val drag = 1f - 0.35f * sparkleT
-                val sx = slot.vx * elapsed * drag
-                val sy = (slot.vy * elapsed - 0.42f * elapsed * elapsed).coerceAtLeast(0f)
-                val sz = slot.vz * elapsed * drag
-                val twinkle = 0.65f + 0.35f * sin(time * 9.5f + slot.phase)
-                val sc = (slot.baseScale * (1f - 0.65f * sparkleT) * twinkle).coerceAtLeast(MIN_SCALE)
-                slot.entity.components[TransformComponent::class.java]?.apply {
-                    setPosition(Vector3(sx, sy, sz))
-                    setScaleVector(Vector3(sc))
-                }
+            val scale = slot.baseSize * reveal * (0.45f + 0.55f * clampedLights) * twinkle * (1f + waveBoost)
+            val wantVisible = scale > 0.002f
+            if (slot.lastEnabled != wantVisible) {
+                slot.entity.enabled = wantVisible
+                slot.lastEnabled = wantVisible
+            }
+            if (!wantVisible) continue
+            val rot = computeBillboardFacingUser(slot.localPos, headLocal, maxPitchDegrees = 45f)
+            slot.transform.setQuaternion(Quat(rot.x, rot.y, rot.z, rot.w))
+            if (abs(scale - slot.lastScale) > 0.0005f || slot.lastScale < 0f) {
+                slot.transform.setScaleVector(Vector3(scale, scale, 1f))
+                slot.lastScale = scale
             }
         }
     }
 
-    private fun updateBlessingAndGiftCard(
-        phase: RitualPhase,
-        santaAnim: SantaAnimationSnapshot,
-        santaPose: SantaHoverPose?,
-        giftPose: GiftHoverPose?,
-        floorY: Float,
+    private fun updateTreeShowcaseDock(
+        visible: Boolean,
+        treeScale: Float,
+        ceiling: CeilingPlacement,
+        floor: FloorPlacement,
         headPos: Vec3,
         dt: Float
     ) {
-        val targetOpacity = when (phase) {
-            RitualPhase.SANTA_HOVER_TREE_GROW -> santaAnim.blessingOpacity
-            RitualPhase.MYSTERY_GIFT_READY,
-            RitualPhase.GIFT_OPENED_PICO -> 1f
-            else -> 0f
-        }
-        val visible = targetOpacity > 0.01f
-        setEnabledIfChanged(blessingCardPivot, visible)
-        attachedBlessingCardEntity?.let { setEnabledIfChanged(it, visible) }
         if (!visible) {
-            hasSmoothedBlessingCardPos = false
+            setEnabledIfChanged(showcaseDockPivot, false)
+            attachedShowcaseDockEntity?.let { setEnabledIfChanged(it, false) }
+            showcaseDockReveal = 0f
+            hasSmoothedShowcaseDockPos = false
+            lastShowcaseDockPivotScale = -1f
             return
         }
+        showcaseDockReveal = (showcaseDockReveal + dt / SHOWCASE_DOCK_REVEAL_SECONDS).coerceIn(0f, 1f)
+        setEnabledIfChanged(showcaseDockPivot, true)
+        attachedShowcaseDockEntity?.let { setEnabledIfChanged(it, true) }
 
-        val targetPos = when (phase) {
-            RitualPhase.MYSTERY_GIFT_READY,
-            RitualPhase.GIFT_OPENED_PICO -> {
-                val gp = giftPose?.position ?: Vec3(headPos.x, headPos.y - 0.16f, headPos.z - 1.05f)
-                Vec3(gp.x, maxOf(floorY + 0.32f, gp.y - 0.19f), gp.z)
-            }
+        val dx = headPos.x - floor.xMeters
+        val dz = headPos.z - floor.zMeters
+        val horiz = hypot(dx, dz)
+        val ux = if (horiz.isFinite() && horiz > 0.05f) dx / horiz else 0f
+        val uz = if (horiz.isFinite() && horiz > 0.05f) dz / horiz else 1f
+        val forwardDist = (0.92f * treeScale).coerceIn(0.74f, 1.04f)
+        val (clampedX, clampedZ) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+            x = floor.xMeters + ux * forwardDist,
+            z = floor.zMeters + uz * forwardDist,
+            ceiling = ceiling,
+            wallMarginMeters = 0.32f
+        )
+        val minY = floor.yMeters + 0.16f
+        val maxY = maxOf(minY, headPos.y - 0.55f)
+        val targetPos = Vec3(clampedX, (floor.yMeters + 0.24f).coerceIn(minY, maxY), clampedZ)
 
-            else -> {
-                val sp = santaPose?.position ?: Vec3(0.95f, floorY + 0.78f, -1.85f)
-                val dx = headPos.x - sp.x
-                val dz = headPos.z - sp.z
-                val len = hypot(dx, dz).coerceAtLeast(1e-4f)
-                Vec3(
-                    x = sp.x + (dx / len) * 0.42f,
-                    y = maxOf(floorY + 0.45f, sp.y + 0.12f),
-                    z = sp.z + (dz / len) * 0.42f
-                )
-            }
-        }
-
-        if (!hasSmoothedBlessingCardPos) {
-            hasSmoothedBlessingCardPos = true
-            smoothedBlessingCardPos = targetPos
+        if (!hasSmoothedShowcaseDockPos) {
+            hasSmoothedShowcaseDockPos = true
+            smoothedShowcaseDockPos = targetPos
         } else {
             val alpha = (1f - exp(-dt * CARD_SMOOTH_RATE)).coerceIn(0f, 1f)
-            smoothedBlessingCardPos = Vec3(
-                x = smoothedBlessingCardPos.x + (targetPos.x - smoothedBlessingCardPos.x) * alpha,
-                y = smoothedBlessingCardPos.y + (targetPos.y - smoothedBlessingCardPos.y) * alpha,
-                z = smoothedBlessingCardPos.z + (targetPos.z - smoothedBlessingCardPos.z) * alpha
+            smoothedShowcaseDockPos = Vec3(
+                x = smoothedShowcaseDockPos.x + (targetPos.x - smoothedShowcaseDockPos.x) * alpha,
+                y = smoothedShowcaseDockPos.y + (targetPos.y - smoothedShowcaseDockPos.y) * alpha,
+                z = smoothedShowcaseDockPos.z + (targetPos.z - smoothedShowcaseDockPos.z) * alpha
             )
         }
 
-        val rot = computeBillboardFacingUser(smoothedBlessingCardPos, headPos, maxPitchDegrees = 22f)
-        val pivotScale = 0.88f + 0.12f * targetOpacity.coerceIn(0f, 1f)
-        val pChanged = lastBlessingCardPos?.let { prev ->
-            abs(prev.x - smoothedBlessingCardPos.x) > PANEL_POS_EPSILON ||
-                abs(prev.y - smoothedBlessingCardPos.y) > PANEL_POS_EPSILON ||
-                abs(prev.z - smoothedBlessingCardPos.z) > PANEL_POS_EPSILON
+        val rot = computeBillboardFacingUser(smoothedShowcaseDockPos, headPos, maxPitchDegrees = 32f)
+        val pivotScale = 0.86f + 0.14f * RitualEngine.smootherstep(showcaseDockReveal)
+        applyPanelTransformIfChanged(
+            pivot = showcaseDockPivot,
+            pos = smoothedShowcaseDockPos,
+            rot = rot,
+            scale = pivotScale,
+            lastPos = lastShowcaseDockPos,
+            lastRot = lastShowcaseDockRot,
+            lastScale = lastShowcaseDockPivotScale,
+            onUpdated = { p, r, s ->
+                lastShowcaseDockPos = p
+                lastShowcaseDockRot = r
+                lastShowcaseDockPivotScale = s
+            }
+        )
+    }
+
+    private inline fun applyPanelTransformIfChanged(
+        pivot: Entity,
+        pos: Vec3,
+        rot: Quat4,
+        scale: Float,
+        lastPos: Vec3?,
+        lastRot: Quat4?,
+        lastScale: Float,
+        onUpdated: (Vec3, Quat4, Float) -> Unit
+    ) {
+        val pChanged = lastPos?.let { prev ->
+            abs(prev.x - pos.x) > PANEL_POS_EPSILON ||
+                abs(prev.y - pos.y) > PANEL_POS_EPSILON ||
+                abs(prev.z - pos.z) > PANEL_POS_EPSILON
         } ?: true
-        val rChanged = lastBlessingCardRot?.let { prev ->
+        val rChanged = lastRot?.let { prev ->
             abs(prev.x * rot.x + prev.y * rot.y + prev.z * rot.z + prev.w * rot.w) <
                 PANEL_QUAT_DOT_THRESHOLD
         } ?: true
-        val sChanged = abs(pivotScale - lastBlessingCardPivotScale) > 0.002f
+        val sChanged = abs(scale - lastScale) > 0.002f
         if (pChanged || rChanged || sChanged) {
-            blessingCardPivot.components[TransformComponent::class.java]?.apply {
-                if (pChanged) {
-                    setPosition(Vector3(smoothedBlessingCardPos.x, smoothedBlessingCardPos.y, smoothedBlessingCardPos.z))
-                    lastBlessingCardPos = smoothedBlessingCardPos
-                }
-                if (rChanged) {
-                    setQuaternion(Quat(rot.x, rot.y, rot.z, rot.w))
-                    lastBlessingCardRot = rot
-                }
-                if (sChanged) {
-                    setScaleVector(Vector3(pivotScale, pivotScale, pivotScale))
-                    lastBlessingCardPivotScale = pivotScale
-                }
+            pivot.components[TransformComponent::class.java]?.apply {
+                if (pChanged) setPosition(Vector3(pos.x, pos.y, pos.z))
+                if (rChanged) setQuaternion(Quat(rot.x, rot.y, rot.z, rot.w))
+                if (sChanged) setScaleVector(Vector3(scale, scale, scale))
             }
+            onUpdated(pos, rot, scale)
         }
+    }
+
+    private fun auroraBaseAlphaForTheme(theme: SkyTheme): Float = when (theme) {
+        SkyTheme.NORDIC_EMERALD_AURORA -> AURORA_ALPHA_NORDIC
+        SkyTheme.CHRISTMAS_STARLIGHT_VEIL -> AURORA_ALPHA_CHRISTMAS
+        SkyTheme.SILENT_MIDNIGHT_CLEAR -> AURORA_ALPHA_MIDNIGHT
     }
 
     private fun setEnabledIfChanged(entity: Entity, enabled: Boolean): Boolean {
@@ -3116,6 +2722,11 @@ class ChristmasSceneController(
     private fun trackMesh(mesh: MeshResource): MeshResource {
         disposableMeshes.add(mesh)
         return mesh
+    }
+
+    private fun trackTexture(texture: TextureResource): TextureResource {
+        disposableTextures.add(texture)
+        return texture
     }
 
     private fun <T : com.pico.spatial.core.ecs.resource.Material> trackMaterial(material: T): T {
@@ -3140,81 +2751,92 @@ class ChristmasSceneController(
         val phase: Float
     )
 
-    private data class SnowflakeSlot(
+    private class SnowflakeSpriteSlot(
         val entity: Entity,
-        val normU: Float,
-        val normW: Float,
-        var yNormalized: Float,
-        val fallSpeed: Float,
-        val swayAmp: Float,
-        val swayFreq: Float,
-        val spinSpeed: Float,
-        val scale: Float,
-        val phase: Float
+        val transform: TransformComponent,
+        var lastEnabled: Boolean = false,
+        var lastScale: Float = -1f
     )
 
-    private data class SparkleBurstSlot(
+    private class FairyHaloSlot(
         val entity: Entity,
-        val vx: Float,
-        val vy: Float,
-        val vz: Float,
-        val baseScale: Float,
-        val phase: Float
+        val transform: TransformComponent,
+        val localPos: Vec3,
+        val baseSize: Float,
+        val twinkleSpeed: Float,
+        val phase: Float,
+        val heightFrac: Float,
+        var lastEnabled: Boolean = false,
+        var lastScale: Float = -1f
     )
 
     companion object {
         private const val TAG = "ChristmasSceneCtrl"
-        const val ENTITY_SANTA_HAT_INTERACT = "santa_hat_interact_hitbox"
         const val ENTITY_CEILING_INTERACT = "ceiling_interact_hitbox"
         const val ENTITY_RETICLE_INTERACT = "tree_reticle_interact_hitbox"
         const val ENTITY_TREE_INTERACT = "tree_interact_hitbox"
-        const val ENTITY_GIFT_INTERACT = "mystery_gift_interact_hitbox"
-        const val ENTITY_HEADSET_INTERACT = "pico_headset_interact_hitbox"
 
-        // Hero finale GLB calibration constants (aligned with Phase 2 exporter reports)
-        const val HERO_TREE_NOMINAL_HEIGHT_METERS = 2.148f
-        const val HERO_TREE_STAR_PIVOT_X_METERS = -0.0051f
-        const val HERO_TREE_STAR_PIVOT_Y_METERS = 2.020f
-        const val HERO_TREE_STAR_PIVOT_Z_METERS = 0.0062f
-        const val HERO_SANTA_NOMINAL_HEIGHT_METERS = 1.750f
-        const val HERO_SANTA_FORWARD_YAW_OFFSET_DEG = 0f
-        const val HERO_SANTA_HAT_SNAP_X_METERS = SANTA_HAT_SNAP_X_METERS
-        const val HERO_SANTA_HAT_SNAP_Y_METERS = SANTA_HAT_SNAP_Y_METERS
-        const val HERO_SANTA_HAT_SNAP_Z_METERS = SANTA_HAT_SNAP_Z_METERS
-        const val SANTA_HAT_COLLIDER_RADIUS_METERS = 0.24f
-        const val PICO_HEADSET_FORWARD_YAW_OFFSET_DEG = 0f
-        const val PICO_HEADSET_BASE_SCALE_MULTIPLIER = 1.0f
-        const val GIFT_BASE_RIM_Y_METERS = 0.1905f
-        const val GIFT_LID_PIVOT_Y_METERS = 0.195f
-        const val GIFT_LID_REST_Y_OFFSET_METERS = 0.0f
+        // Hero Christmas tree GLB calibration constants (synced with @tree-quality exporter report)
+        const val HERO_TREE_NOMINAL_HEIGHT_METERS = 2.073f
+        const val HERO_TREE_STAR_PIVOT_X_METERS = 0.0f
+        const val HERO_TREE_STAR_PIVOT_Y_METERS = 1.965f
+        const val HERO_TREE_STAR_PIVOT_Z_METERS = 0.0f
 
         const val RETICLE_RADIUS_METERS = 0.85f
         private const val RETICLE_FLOOR_OFFSET_METERS = 0.008f
         private const val RETICLE_SMOOTH_RATE = 10f
-        private const val CARD_SMOOTH_RATE = 8f
-        private const val FINALE_PRELOAD_OPEN_THRESHOLD = 0.15f
-        private const val CEILING_INTERACT_MIN_OPEN = 0.15f
-        private const val SPARKLE_BURST_COUNT = 24
-        private const val HAT_SPARKLE_BURST_COUNT = 16
+        private const val RETICLE_MIN_VISIBLE_ALPHA = 0.005f
+        private const val RETICLE_ALPHA_EPSILON = 0.025f
+        private const val CARD_SMOOTH_RATE = 7f
+        private const val INTRO_PROMPT_DISTANCE_METERS = 1.25f
+        private const val INTRO_PROMPT_EYE_OFFSET_Y_METERS = 0.05f
+        private const val INTRO_RECENTER_COS = 0.743f // ~42 deg
+        private const val SHOWCASE_DOCK_REVEAL_SECONDS = 0.45f
+
+        // Staggered pre-warm delays (Stage 0 sky runs in parallel immediately; Stage 1 tree is staggered)
+        private const val PREWARM_BEFORE_TREE_DELAY_MS = 140L
+        private const val PREWARM_TREE_STEP_DELAY_MS = 120L
+        private const val PREWARM_HEAVY_STEP_DELAY_MS = 160L
+        private const val PREWARM_URGENT_STEP_DELAY_MS = 24L
+        private const val PREWARM_URGENT_OPEN_THRESHOLD = 0.25f
+        private const val SNOW_SCALE_EPSILON = 0.00015f
+
+        // Dual PointLightComponent rig & additive fairy-light glow halos
+        private const val TREE_WARM_LIGHT_PEAK_INTENSITY = 360f
+        private const val TREE_RIM_LIGHT_PEAK_INTENSITY = 155f
+        private const val FAIRY_HALO_COUNT = 18
+        private const val FAIRY_HALO_IDLE_INTERVAL_SECONDS = 0.10f
+        private const val FAIRY_HALO_ACTIVE_INTERVAL_SECONDS = 0.05f
+        private const val GOLDEN_ANGLE_RAD = 2.3999632f
+
+        // Sky, aurora & edge-blend tuning (exact values from @sky-quality)
+        private const val SKY_SIDEREAL_YAW_DEG_PER_SEC = 0.35f
+        private const val AURORA_ALPHA_NORDIC = 0.90f
+        private const val AURORA_ALPHA_CHRISTMAS = 0.84f
+        private const val AURORA_ALPHA_MIDNIGHT = 0.16f
+        private const val AURORA_MIN_ALPHA = 0.04f
+        private const val AURORA_ALPHA_EPSILON = 0.015f
+        private val AURORA_CURTAIN_WEIGHTS = floatArrayOf(0.92f, 0.72f, 0.78f)
+        private const val EDGE_BLEND_MAX_ALPHA = 0.90f
 
         private const val MIN_SCALE = 0.0005f
         private const val COLOR_EPSILON = 0.06f
+        private const val CONSTELLATION_ALPHA_EPSILON = 0.02f
         private const val LIGHT_INTENSITY_EPSILON = 6f
         private const val CONSTELLATION_TWINKLE_INTERVAL_SECONDS = 0.125f
         private const val PANEL_POS_EPSILON = 0.0005f
         private const val PANEL_QUAT_DOT_THRESHOLD = 0.99998f
-        private const val SNOWFLAKE_POOL_SIZE = 36
-        // Dreamy, peaceful winter snowfall kinematics (peak lateral drift = swayAmp * swayFreq ≈ 0.04..0.09 m/s)
-        internal const val SNOW_FALL_SPEED_MIN_MPS = 0.11f
-        internal const val SNOW_FALL_SPEED_MAX_MPS = 0.22f
+        // Dreamy, peaceful winter snowfall kinematics (peak lateral drift ≈ 0.04..0.09 m/s)
+        internal const val SNOW_FALL_SPEED_MIN_MPS = SnowfallField.FALL_SPEED_MIN_MPS
+        internal const val SNOW_FALL_SPEED_MAX_MPS = SnowfallField.FALL_SPEED_MAX_MPS
         internal const val SNOW_SWAY_AMP_MIN_METERS = 0.11f
         internal const val SNOW_SWAY_AMP_MAX_METERS = 0.17f
         internal const val SNOW_SWAY_FREQ_MIN_RAD_S = 0.37f
         internal const val SNOW_SWAY_FREQ_MAX_RAD_S = 0.52f
         internal const val SNOW_SPIN_SPEED_MIN_DEG_S = 12f
         internal const val SNOW_SPIN_SPEED_MAX_DEG_S = 32f
-        internal const val SNOW_FLURRY_SPEED_BOOST_FACTOR = 0.25f
-        internal const val SNOW_FLURRY_SCALE_BOOST_FACTOR = 0.16f
+        internal const val SNOW_FLURRY_SPEED_BOOST_FACTOR = SnowfallField.FLURRY_SPEED_BOOST_FACTOR
+        internal const val SNOW_FLURRY_SCALE_BOOST_FACTOR = SnowfallField.FLURRY_SCALE_BOOST_FACTOR
         private const val TRIM_DROP_METERS = 0.008f
         private const val TRIM_SCALE_Z = 0.45f
         private const val SKY_CENTER_Y_OFFSET = 0.4f

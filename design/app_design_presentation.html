@@ -561,18 +561,18 @@
 
   .act-cards {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 16px;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 14px;
     flex-shrink: 0;
   }
 
   .act-card {
-    padding: 18px 20px;
+    padding: 15px 16px;
     cursor: pointer;
     transition: transform 0.22s ease, border-color 0.22s ease, background 0.22s ease;
     display: flex;
     flex-direction: column;
-    gap: 9px;
+    gap: 7px;
   }
 
   .act-card:hover { transform: translateY(-2px); border-color: var(--border-hi); }
@@ -598,28 +598,30 @@
   }
 
   .act-card h3 {
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 660;
     letter-spacing: -0.015em;
     color: var(--ink);
+    line-height: 1.22;
   }
 
   .act-card p {
-    font-size: 13px;
-    line-height: 1.46;
+    font-size: 12.2px;
+    line-height: 1.43;
     color: var(--ink-2);
     flex: 1;
   }
 
   .act-foot {
-    padding-top: 9px;
+    padding-top: 8px;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
     font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-size: 10.6px;
     color: var(--emerald);
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 6px;
   }
 
   .arc-node { cursor: pointer; transition: transform 0.2s ease; }
@@ -994,20 +996,21 @@
 
   .delight-hook .effort { color: var(--ink-3); }
 
-  /* ==================== SLIDE 8: CLOUD CRYSTAL WATCH ==================== */
+  /* ==================== SLIDE 8: PURE DIEGETIC 3D UX ==================== */
   .s8-grid {
     flex: 1;
     display: grid;
-    grid-template-columns: 1.08fr 0.92fr;
+    grid-template-columns: 1.04fr 0.96fr;
     gap: 24px;
     min-height: 0;
   }
 
   .cc-stage {
-    padding: 22px 26px;
+    padding: 20px 24px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    gap: 12px;
     background:
       radial-gradient(circle at 26% 32%, rgba(99, 240, 200, 0.20), transparent 46%),
       radial-gradient(circle at 76% 68%, rgba(245, 211, 140, 0.22), transparent 50%),
@@ -1016,78 +1019,129 @@
     border-color: rgba(255, 255, 255, 0.16);
   }
 
-  .cc-preview-area {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: space-evenly;
-    gap: 28px;
-    transition: opacity 0.16s ease, transform 0.18s ease;
-  }
-
   /* Authentic PICO OS 6.3 Cloud Crystal light glass */
   .cc-glass {
     background: linear-gradient(155deg, rgba(252, 254, 255, 0.90), rgba(235, 242, 252, 0.80));
     backdrop-filter: blur(28px) saturate(170%);
     -webkit-backdrop-filter: blur(28px) saturate(170%);
     border: 1.5px solid rgba(255, 255, 255, 0.85);
-    box-shadow: 0 22px 54px rgba(3, 8, 22, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+    box-shadow: 0 18px 44px rgba(3, 8, 22, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.95);
     color: var(--cc-ink);
   }
 
-  .watch-dial-wrap {
+  .replaced-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: rgba(6, 12, 26, 0.56);
+    border: 1px dashed rgba(244, 151, 182, 0.40);
+    font-size: 12.2px;
+  }
+
+  .replaced-old {
+    color: rgba(226, 232, 240, 0.52);
+    text-decoration: line-through;
+    font-family: var(--font-mono);
+    font-size: 11.2px;
+  }
+
+  .diegetic-stack {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    min-height: 0;
+  }
+
+  .cc-sample-wrap {
+    width: 100%;
+    max-width: 560px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
+    gap: 5px;
   }
 
-  .watch-dial {
-    width: 218px;
-    height: 218px;
-    border-radius: 50%;
-    position: relative;
+  .cc-pill {
+    width: 100%;
+    border-radius: 28px;
+    padding: 13px 22px;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
+    gap: 12px;
+    text-align: center;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
   }
 
-  .watch-ring {
-    position: absolute;
-    inset: 6px;
-    width: calc(100% - 12px);
-    height: calc(100% - 12px);
-    pointer-events: none;
-  }
-
-  .watch-time {
-    font-size: 40px;
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    color: #1C1E21;
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
-  }
-
-  .watch-status {
-    font-size: 12.5px;
-    font-weight: 600;
-    color: #2563EB;
-    margin-top: 4px;
-  }
-
-  .watch-pct {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: rgba(28, 30, 33, 0.62);
-    margin-bottom: 8px;
-  }
-
-  .watch-actions {
-    display: flex;
+  .cc-pill.is-compact { max-width: 470px; }
+  .cc-pill.is-tall {
+    max-width: 500px;
+    flex-direction: column;
     gap: 6px;
+    padding: 14px 24px 12px;
+  }
+
+  .cc-pill-text {
+    font-size: 14px;
+    font-weight: 660;
+    color: #1C1E21;
+    letter-spacing: -0.01em;
+  }
+
+  .cc-pill-sub {
+    font-size: 12px;
+    color: rgba(28, 30, 33, 0.70);
+  }
+
+  .cc-final-card {
+    width: 100%;
+    max-width: 510px;
+    border-radius: 28px;
+    padding: 18px 24px 15px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 5px;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  .cc-sample-wrap.is-lit .cc-glass {
+    box-shadow: 0 20px 50px rgba(3, 8, 22, 0.52), 0 0 0 2.5px rgba(99, 240, 200, 0.75), inset 0 1px 1px rgba(255, 255, 255, 0.96);
+    transform: translateY(-1px);
+  }
+
+  .cc-final-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 10.2px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #2563EB;
+  }
+
+  .cc-final-title {
+    font-size: 18px;
+    font-weight: 720;
+    color: #1C1E21;
+    letter-spacing: -0.02em;
+  }
+
+  .cc-final-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(28, 30, 33, 0.09);
+    width: 100%;
+    justify-content: center;
   }
 
   /* Eye-focus-only frosted white capsule (transparent at rest!) */
@@ -1096,9 +1150,9 @@
     background: transparent;
     color: #1C1E21;
     font-family: var(--font-sans);
-    font-size: 11.8px;
-    font-weight: 600;
-    padding: 5px 11px;
+    font-size: 12.2px;
+    font-weight: 640;
+    padding: 6px 14px;
     border-radius: 18px;
     cursor: pointer;
     transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
@@ -1107,7 +1161,7 @@
 
   .cc-btn:hover, .cc-btn.is-hovered {
     background: rgba(255, 255, 255, 0.94);
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.10);
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
   }
 
   .cc-btn.is-active {
@@ -1118,117 +1172,31 @@
     color: #1D4ED8;
   }
 
-  .watch-drawer-wrap {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .watch-drawer {
-    width: 410px;
-    border-radius: 28px;
-    padding: 18px 20px 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .wd-hdr {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .wd-title { font-size: 14.5px; font-weight: 700; color: #1C1E21; }
-  .wd-sub { font-size: 11px; color: rgba(28, 30, 33, 0.65); }
-
-  .wd-slider-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 2px;
-  }
-
-  .wd-track {
-    flex: 1;
-    height: 6px;
-    border-radius: 999px;
-    background: rgba(28, 30, 33, 0.12);
-    position: relative;
-  }
-
-  .wd-fill {
-    width: 82%;
-    height: 100%;
-    border-radius: 999px;
-    background: linear-gradient(90deg, #2563EB, #3B82F6);
-  }
-
-  .wd-thumb {
-    position: absolute;
-    left: 82%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    width: 15px;
-    height: 15px;
-    border-radius: 50%;
-    background: #FFFFFF;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
-    border: 1px solid rgba(37, 99, 235, 0.25);
-  }
-
-  .wd-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 4px;
-    padding-top: 6px;
-    border-top: 1px solid rgba(28, 30, 33, 0.08);
-  }
-
-  .wd-new-grid {
+  .direct-taps {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-    padding-top: 8px;
-    border-top: 1px dashed rgba(37, 99, 235, 0.28);
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
   }
 
-  .wd-new-label {
-    grid-column: 1 / -1;
-    font-family: var(--font-mono);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: #2563EB;
-    margin-bottom: 2px;
+  .direct-tap {
+    padding: 8px 11px;
+    border-radius: 12px;
+    background: rgba(8, 15, 32, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    text-align: center;
   }
 
-  .wd-new-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 6px 10px;
-    border-radius: 14px;
+  .direct-tap strong {
+    display: block;
     font-size: 11.8px;
-    font-weight: 600;
-    color: #1C1E21;
-    cursor: pointer;
-    transition: background-color 120ms ease, box-shadow 120ms ease;
+    color: var(--ink);
+    font-weight: 650;
   }
 
-  .wd-new-item:hover {
-    background: rgba(255, 255, 255, 0.94);
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.10);
-  }
-
-  .wd-new-item .mini {
+  .direct-tap span {
     font-family: var(--font-mono);
-    font-size: 10px;
-    color: #2563EB;
-    font-weight: 700;
+    font-size: 10.2px;
+    color: var(--emerald);
   }
 
   .dim-caption {
@@ -1278,18 +1246,18 @@
     color: var(--ink);
   }
 
-  .watch-specs {
+  .s8-specs {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 12px;
     flex-shrink: 0;
   }
 
-  .watch-spec {
-    padding: 14px 16px;
+  .s8-spec {
+    padding: 13px 15px;
   }
-  .watch-spec h5 { font-size: 13.8px; font-weight: 650; color: var(--ink); margin-bottom: 4px; }
-  .watch-spec p { font-size: 12.2px; line-height: 1.4; color: var(--ink-3); }
+  .s8-spec h5 { font-size: 13.5px; font-weight: 650; color: var(--ink); margin-bottom: 4px; }
+  .s8-spec p { font-size: 12px; line-height: 1.4; color: var(--ink-3); }
 
   /* ==================== SLIDE 9: ROOM ERGONOMICS ==================== */
   .s9-grid {
@@ -1348,6 +1316,7 @@
     background: rgba(255, 255, 255, 0.06);
     border: 1px solid var(--border);
     gap: 2px;
+    flex-shrink: 0;
   }
 
   .seg-btn {
@@ -1360,6 +1329,7 @@
     padding: 6px 13px;
     border-radius: 999px;
     cursor: pointer;
+    white-space: nowrap;
     transition: background 0.18s ease, color 0.18s ease;
   }
 
@@ -1801,7 +1771,7 @@
             <div class="s1-meta-item">
               <div class="s1-meta-k">Contest Ship</div>
               <div class="s1-meta-v">Dec 24, 2026</div>
-              <div class="s1-meta-s" style="color:var(--gold);">8 days left</div>
+              <div class="s1-meta-s" style="color:var(--gold);">7 days left</div>
             </div>
           </div>
           <div class="s1-hint">
@@ -2121,18 +2091,19 @@
                   <circle cx="-11" cy="-20" r="1.8" fill="#F5D38C"/><circle cx="10" cy="-34" r="1.8" fill="#F5D38C"/>
                 </g>
                 <text x="356" y="242" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#F5D38C">CONTACT SHADOW + WARM BOUNCE</text>
-                <!-- Tiny wrist-tucked Cloud Crystal watch -->
-                <circle cx="158" cy="186" r="12" fill="rgba(244,248,255,0.88)" stroke="#2563EB" stroke-width="1.8"/>
-                <text x="158" y="212" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#9EC5FF">WRIST DIAL (6.2 cm)</text>
-                <!-- Orbit ring strictly inside portal -->
-                <path d="M220 58 Q330 40 426 56" fill="none" stroke="#F5D38C" stroke-width="1.2" stroke-dasharray="3 3"/>
+                <!-- Miniature diegetic Santa + floating hat cue (no wrist watch) -->
+                <circle cx="158" cy="186" r="11" fill="rgba(244,151,182,0.22)" stroke="#F497B6" stroke-width="1.6"/>
+                <polygon points="151,173 158,162 165,173" fill="#F497B6" stroke="#FFFFFF" stroke-width="1"/>
+                <text x="158" y="212" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.2" fill="#F9BFD3">MINI SANTA + HAT</text>
+                <!-- Left-to-right glide cue inside portal -->
+                <path d="M220 52 L408 52" fill="none" stroke="#F5D38C" stroke-width="1.2" stroke-dasharray="3 3"/>
               </svg>
             </div>
             <ul class="s2-list">
               <li><span class="ico ico-good">✓</span><span>Portal snaps to exact scanned ceiling &amp; walls</span></li>
               <li><span class="ico ico-good">✓</span><span>Contact shadows + warm floor light spill</span></li>
-              <li><span class="ico ico-good">✓</span><span>UI hides on your wrist until you glance</span></li>
-              <li><span class="ico ico-good">✓</span><span>4-act ritual paced with 60 Hz physical sound</span></li>
+              <li><span class="ico ico-good">✓</span><span>Watch menu removed — pure diegetic 3D ritual</span></li>
+              <li><span class="ico ico-good">✓</span><span>5 overlapping beats paced with Sound <span class="mono">08</span></span></li>
             </ul>
           </div>
         </div>
@@ -2144,50 +2115,50 @@
           </div>
           <div class="pillar">
             <div class="pillar-top"><h4>02 · Physical Weight</h4><span class="gold mono">MASS</span></div>
-            <p>Monumental <span class="mono">60 Hz</span> sliding-stone rumble, damped swipe inertia, and slow snowfall give virtual magic real architectural gravity.</p>
+            <p>Monumental <span class="mono">60 Hz</span> sliding-stone rumble, damped glide inertia, and lush 180-sprite snowfall give virtual magic real gravity.</p>
           </div>
           <div class="pillar">
             <div class="pillar-top"><h4>03 · Emotional Pacing</h4><span class="rose mono">ARC</span></div>
-            <p>Starts in pure silence, earns awe overhead, creates warmth with Santa’s personal greeting, and culminates in a living tree.</p>
+            <p>Drag Santa’s hat onto mini Santa, open the sky, plant the real fir, watch Santa grow, and unbox PICO Space Pro — zero dead air.</p>
           </div>
           <div class="pillar">
             <div class="pillar-top"><h4>04 · Zero UI Clutter</h4><span class="sky mono">CLEAN</span></div>
-            <p>No floating chrome during stargazing. Settings live in a Cloud Crystal wrist watch that feathers away cleanly past <span class="mono">58°</span>.</p>
+            <p>No wrist watch or floating chrome. Tactile 3D objects drive the story; only 3 whisper-quiet Cloud Crystal pills guide each beat.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== SLIDE 3: 4-ACT EMOTIONAL ARC ==================== -->
-    <section class="slide" data-title="4-Act Emotional Arc" data-eyebrow="03 · Narrative" data-desc="Visual pacing from quiet real room to living Christmas tree finale.">
+    <!-- ==================== SLIDE 3: DIEGETIC 3D RITUAL ARC ==================== -->
+    <section class="slide" data-title="Diegetic 3D Ritual Loop" data-eyebrow="03 · Narrative" data-desc="Watch menu removed: 5 overlapping smootherstep beats from Santa's hat to PICO Space Pro.">
       <div class="slide-head">
         <div>
-          <div class="eyebrow"><span class="num">03 / 11</span><span class="dot"></span>The 4-Act Emotional Arc &amp; Ritual Loop</div>
-          <h2 class="slide-title">Four deliberate beats. <em>From quiet room to wonder.</em></h2>
-          <p class="slide-sub">Click any act below to inspect its pacing peak. The loop settles into a serene, replayable sanctuary you can keep open all evening.</p>
+          <div class="eyebrow"><span class="num">03 / 11</span><span class="dot"></span>Pure Diegetic 3D Ritual · Zero Watch Menu</div>
+          <h2 class="slide-title">Five overlapping beats. <em>From Santa’s hat to unboxing wonder.</em></h2>
+          <p class="slide-sub">The wrist watch menu is gone — replaced by tactile 3D props and overlapping <span class="mono">smootherstep</span> beat choreography (zero dead-air pauses). Click any beat below to inspect it.</p>
         </div>
-        <div class="head-pill">~55 s Story · ∞ Replay Loop</div>
+        <div class="head-pill">5 Beats · Zero Dead Air · ∞ Replay</div>
       </div>
 
       <div class="body-flex">
         <div class="card arc-panel">
           <div class="arc-legend">
             <div class="legend-items">
-              <span><i class="legend-dot" style="background:linear-gradient(90deg,#63F0C8,#F5D38C);"></i>Emotional Resonance Curve</span>
-              <span><i class="legend-dot" style="background:#6BA5FF;height:2px;border-top:2px dashed #6BA5FF;background:none;"></i>Audio Energy Envelope</span>
-              <span><i class="legend-dot" style="background:rgba(255,255,255,0.35);"></i>Click nodes 0–3 to highlight</span>
+              <span><i class="legend-dot" style="background:linear-gradient(90deg,#F497B6,#63F0C8,#F5D38C,#6BA5FF);"></i>Emotional Resonance Curve</span>
+              <span><i class="legend-dot" style="height:2px;border-top:2px dashed #6BA5FF;background:none;"></i>Audio Energy (Sound 08 + Chimes)</span>
+              <span><i class="legend-dot" style="background:rgba(99,240,200,0.55);"></i>Overlapping <span class="mono">smootherstep</span> cross-fades</span>
             </div>
-            <span class="mono" id="arcActiveHint" style="color:var(--gold);">Inspecting: Act 2 · Santa’s Arrival &amp; Personal Blessing</span>
+            <span class="mono" id="arcActiveHint" style="color:var(--gold);">Inspecting: Beat 3 · Santa Grows &amp; Tree Blooms</span>
           </div>
 
           <svg viewBox="0 0 1410 315" width="100%" height="100%" style="flex:1;min-height:0;" id="arcSvg">
             <defs>
               <linearGradient id="arcStroke" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stop-color="#94A3B8"/>
-                <stop offset="22%" stop-color="#63F0C8"/>
-                <stop offset="56%" stop-color="#F5D38C"/>
-                <stop offset="82%" stop-color="#F497B6"/>
-                <stop offset="100%" stop-color="#F5D38C"/>
+                <stop offset="0%" stop-color="#F497B6"/>
+                <stop offset="28%" stop-color="#63F0C8"/>
+                <stop offset="52%" stop-color="#9ED4FF"/>
+                <stop offset="76%" stop-color="#F5D38C"/>
+                <stop offset="100%" stop-color="#6BA5FF"/>
               </linearGradient>
               <linearGradient id="arcFill" x1="0%" y1="0%" x2="0%" y2="100%">
                 <stop offset="0%" stop-color="#F5D38C" stop-opacity="0.26"/>
@@ -2211,185 +2182,207 @@
               <text x="12" y="58">PEAK JOY</text>
               <text x="12" y="118">AWE</text>
               <text x="12" y="178">CURIOSITY</text>
-              <text x="12" y="238">STILLNESS</text>
+              <text x="12" y="238">INTIMATE</text>
             </g>
 
-            <!-- Act vertical band shading -->
-            <rect class="arc-band" data-act="0" x="92" y="26" width="160" height="232" fill="rgba(255,255,255,0.015)"/>
-            <rect class="arc-band" data-act="1" x="252" y="26" width="320" height="232" fill="rgba(99,240,200,0.03)"/>
-            <rect class="arc-band" data-act="2" x="572" y="26" width="380" height="232" fill="rgba(245,211,140,0.07)"/>
-            <rect class="arc-band" data-act="3" x="952" y="26" width="413" height="232" fill="rgba(244,151,182,0.03)"/>
+            <!-- 5 Beat vertical bands (92..1365 = 1273 px, ~254.6 px each) -->
+            <rect class="arc-band" data-act="0" x="92" y="26" width="255" height="232" fill="rgba(244,151,182,0.045)"/>
+            <rect class="arc-band" data-act="1" x="347" y="26" width="255" height="232" fill="rgba(99,240,200,0.04)"/>
+            <rect class="arc-band" data-act="2" x="602" y="26" width="230" height="232" fill="rgba(107,165,255,0.04)"/>
+            <rect class="arc-band" data-act="3" x="832" y="26" width="275" height="232" fill="rgba(245,211,140,0.075)"/>
+            <rect class="arc-band" data-act="4" x="1107" y="26" width="258" height="232" fill="rgba(167,139,250,0.05)"/>
 
-            <g stroke="rgba(255,255,255,0.10)" stroke-dasharray="4 5">
-              <line x1="252" y1="26" x2="252" y2="258"/>
-              <line x1="572" y1="26" x2="572" y2="258"/>
-              <line x1="952" y1="26" x2="952" y2="258"/>
+            <!-- Soft overlapping smootherstep blend ribbons at beat seams (zero dead air) -->
+            <g fill="rgba(99,240,200,0.09)">
+              <rect x="331" y="26" width="32" height="232"/>
+              <rect x="586" y="26" width="32" height="232"/>
+              <rect x="816" y="26" width="32" height="232"/>
+              <rect x="1091" y="26" width="32" height="232"/>
+            </g>
+
+            <!-- Staggered GLB pre-warm bar tucked under Beat 0 -->
+            <rect x="106" y="242" width="224" height="12" rx="6" fill="rgba(107,165,255,0.22)" stroke="rgba(107,165,255,0.55)" stroke-width="1"/>
+            <text x="218" y="251" text-anchor="middle" font-family="ui-monospace,monospace" font-size="8.5" fill="#CFE2FF">STAGGERED GLB PRE-WARM (NO HITCH)</text>
+
+            <g stroke="rgba(255,255,255,0.11)" stroke-dasharray="4 5">
+              <line x1="347" y1="26" x2="347" y2="258"/>
+              <line x1="602" y1="26" x2="602" y2="258"/>
+              <line x1="832" y1="26" x2="832" y2="258"/>
+              <line x1="1107" y1="26" x2="1107" y2="258"/>
             </g>
 
             <!-- Audio envelope (dashed blue) -->
-            <path d="M98,242 L248,240 C295,234 328,142 390,148 C455,154 510,205 588,200 C672,194 742,126 836,136 C915,144 980,152 1086,92 C1178,44 1230,156 1360,168"
+            <path d="M98,224 C165,220 220,196 310,188 C365,182 405,126 485,128 C555,130 620,186 710,182 C790,178 865,122 975,98 C1060,80 1125,128 1228,74 C1285,56 1320,148 1360,162"
                   fill="none" stroke="rgba(107,165,255,0.55)" stroke-width="2" stroke-dasharray="6 5"/>
 
             <!-- Filled area beneath main emotional arc -->
-            <path d="M98,236 C165,236 205,232 252,220 C318,200 356,112 438,108 C508,104 538,142 608,136 C688,128 730,78 812,84 C885,90 924,132 992,102 C1058,72 1106,42 1172,50 C1248,60 1282,118 1360,118 L1360,258 L98,258 Z"
+            <path d="M98,214 C150,210 185,184 222,178 C275,170 315,172 347,156 C400,130 432,108 476,108 C530,108 565,136 602,134 C650,132 680,142 718,140 C768,136 800,122 832,106 C885,80 924,70 970,72 C1026,74 1068,100 1107,88 C1155,74 1192,48 1236,50 C1288,52 1322,104 1360,106 L1360,258 L98,258 Z"
                   fill="url(#arcFill)"/>
 
             <!-- Main emotional arc curve -->
-            <path d="M98,236 C165,236 205,232 252,220 C318,200 356,112 438,108 C508,104 538,142 608,136 C688,128 730,78 812,84 C885,90 924,132 992,102 C1058,72 1106,42 1172,50 C1248,60 1282,118 1360,118"
+            <path d="M98,214 C150,210 185,184 222,178 C275,170 315,172 347,156 C400,130 432,108 476,108 C530,108 565,136 602,134 C650,132 680,142 718,140 C768,136 800,122 832,106 C885,80 924,70 970,72 C1026,74 1068,100 1107,88 C1155,74 1192,48 1236,50 C1288,52 1322,104 1360,106"
                   fill="none" stroke="url(#arcStroke)" stroke-width="4" stroke-linecap="round" filter="url(#arcGlow)"/>
 
             <!-- Sub-milestone ticks -->
-            <g fill="rgba(226,234,248,0.88)" font-size="11.5" class="svg-halo">
-              <circle cx="290" cy="204" r="3.5" fill="#63F0C8" stroke="none"/>
-              <text x="312" y="232" text-anchor="middle" fill="#8DF8DA">Seal break · 3 s</text>
+            <g fill="rgba(226,234,248,0.88)" font-size="10.8" class="svg-halo">
+              <circle cx="347" cy="156" r="3.5" fill="#F497B6" stroke="none"/>
+              <text x="347" y="190" text-anchor="middle" fill="#F9BFD3">Hat snap + hop</text>
 
-              <circle cx="660" cy="120" r="3.5" fill="#F5D38C" stroke="none"/>
-              <text x="660" y="150" text-anchor="middle" fill="#FDE6B0">Sleigh orbit · 16 s</text>
+              <circle cx="602" cy="134" r="3.5" fill="#63F0C8" stroke="none"/>
+              <text x="602" y="166" text-anchor="middle" fill="#8DF8DA">Overlap · reticle</text>
 
-              <circle cx="916" cy="112" r="3.5" fill="#F5D38C" stroke="none"/>
-              <text x="908" y="142" text-anchor="middle" fill="#FDE6B0">Blessing · 32 s</text>
+              <circle cx="832" cy="106" r="3.5" fill="#9ED4FF" stroke="none"/>
+              <text x="832" y="142" text-anchor="middle" fill="#CFE2FF">Plant fir · 180 snow</text>
 
-              <circle cx="1308" cy="116" r="3.5" fill="#63F0C8" stroke="none"/>
-              <text x="1300" y="148" text-anchor="middle" fill="#8DF8DA">∞ Sanctuary · 55 s+</text>
+              <circle cx="1107" cy="88" r="3.5" fill="#F5D38C" stroke="none"/>
+              <text x="1107" y="122" text-anchor="middle" fill="#FDE6B0">Gift drifts in</text>
             </g>
 
-            <!-- Interactive Act nodes -->
+            <!-- Interactive 5 Beat nodes -->
             <g class="arc-node" data-act="0">
-              <circle cx="164" cy="234" r="14" fill="rgba(148,163,184,0.16)" stroke="#CBD5E1" stroke-width="1.5"/>
-              <circle cx="164" cy="234" r="5" fill="#FFFFFF"/>
-              <text x="164" y="206" text-anchor="middle" font-size="13" font-weight="650" fill="#E2E8F0">Act 0 · Quiet</text>
+              <circle cx="220" cy="178" r="15" fill="rgba(244,151,182,0.18)" stroke="#F497B6" stroke-width="2"/>
+              <circle cx="220" cy="178" r="5" fill="#FFFFFF"/>
+              <text x="220" y="148" text-anchor="middle" font-size="12.8" font-weight="660" fill="#F9BFD3">0 · Put On Hat</text>
             </g>
             <g class="arc-node" data-act="1">
-              <circle cx="432" cy="108" r="16" fill="rgba(99,240,200,0.18)" stroke="#63F0C8" stroke-width="2"/>
-              <circle cx="432" cy="108" r="5.5" fill="#FFFFFF"/>
-              <text x="432" y="78" text-anchor="middle" font-size="13.5" font-weight="650" fill="#8DF8DA">Act 1 · Sky Reveal</text>
+              <circle cx="476" cy="108" r="15" fill="rgba(99,240,200,0.18)" stroke="#63F0C8" stroke-width="2"/>
+              <circle cx="476" cy="108" r="5.5" fill="#FFFFFF"/>
+              <text x="476" y="78" text-anchor="middle" font-size="12.8" font-weight="660" fill="#8DF8DA">1 · Sky Opens L→R</text>
             </g>
             <g class="arc-node" data-act="2">
-              <circle cx="808" cy="84" r="20" fill="rgba(245,211,140,0.22)" stroke="#F5D38C" stroke-width="2.4"/>
-              <circle cx="808" cy="84" r="6" fill="#FFFFFF"/>
-              <text x="808" y="52" text-anchor="middle" font-size="13.5" font-weight="700" fill="#FDE6B0">Act 2 · Santa Descent</text>
+              <circle cx="718" cy="140" r="15" fill="rgba(107,165,255,0.20)" stroke="#6BA5FF" stroke-width="2"/>
+              <circle cx="718" cy="140" r="5" fill="#FFFFFF"/>
+              <text x="718" y="110" text-anchor="middle" font-size="12.8" font-weight="660" fill="#CFE2FF">2 · Plant Tree</text>
             </g>
             <g class="arc-node" data-act="3">
-              <circle cx="1168" cy="50" r="16" fill="rgba(244,151,182,0.20)" stroke="#F497B6" stroke-width="2"/>
-              <circle cx="1168" cy="50" r="5.5" fill="#FFFFFF"/>
-              <text x="1168" y="24" text-anchor="middle" font-size="13.5" font-weight="650" fill="#F9BFD3">Act 3 · Tree Finale</text>
+              <circle cx="970" cy="72" r="19" fill="rgba(245,211,140,0.24)" stroke="#F5D38C" stroke-width="2.4"/>
+              <circle cx="970" cy="72" r="6" fill="#FFFFFF"/>
+              <text x="970" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#FDE6B0">3 · Grow &amp; Bloom</text>
+            </g>
+            <g class="arc-node" data-act="4">
+              <circle cx="1236" cy="50" r="16" fill="rgba(167,139,250,0.22)" stroke="#A78BFA" stroke-width="2"/>
+              <circle cx="1236" cy="50" r="5.5" fill="#FFFFFF"/>
+              <text x="1236" y="23" text-anchor="middle" font-size="12.8" font-weight="660" fill="#DDD6FE">4 · Unbox PICO</text>
             </g>
 
-            <!-- Time axis -->
-            <g font-family="ui-monospace,monospace" font-size="11.5" fill="rgba(195,210,234,0.58)">
-              <text x="98" y="280">0 s</text>
-              <text x="252" y="280" text-anchor="middle">3 s</text>
-              <text x="432" y="280" text-anchor="middle">10 s</text>
-              <text x="572" y="280" text-anchor="middle">14 s</text>
-              <text x="808" y="280" text-anchor="middle">26 s</text>
-              <text x="952" y="280" text-anchor="middle">34 s</text>
-              <text x="1168" y="280" text-anchor="middle">46 s</text>
-              <text x="1352" y="280" text-anchor="end">55 s+</text>
+            <!-- Phase axis -->
+            <g font-family="ui-monospace,monospace" font-size="10.2" fill="rgba(195,210,234,0.62)">
+              <text x="220" y="278" text-anchor="middle">PUT_ON_SANTA_HAT</text>
+              <text x="476" y="278" text-anchor="middle">CEILING_OPENING</text>
+              <text x="718" y="278" text-anchor="middle">CHOOSE_TREE_LOC</text>
+              <text x="970" y="278" text-anchor="middle">SANTA_HOVER_GROW</text>
+              <text x="1236" y="278" text-anchor="middle">GIFT → PICO_PRO</text>
             </g>
 
             <!-- Replay loop arrow -->
-            <path d="M1336,288 C1336,304 1280,308 1190,308 L292,308 C220,308 182,302 172,288"
+            <path d="M1336,286 C1336,304 1280,308 1190,308 L292,308 C220,308 182,302 172,286"
                   fill="none" stroke="rgba(245,211,140,0.34)" stroke-width="1.3" stroke-dasharray="4 4"/>
-            <polyline points="168,295 172,287 179,293" fill="none" stroke="rgba(245,211,140,0.55)" stroke-width="1.3"/>
-            <text x="750" y="304" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="rgba(245,211,140,0.68)">REPLAYABLE ANYTIME · SLIDE CEILING · TAP TREE · MAKE WISHES · WATCH DRAWER</text>
+            <polyline points="168,293 172,285 179,291" fill="none" stroke="rgba(245,211,140,0.55)" stroke-width="1.3"/>
+            <text x="750" y="304" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.2" fill="rgba(245,211,140,0.74)">SANCTUARY LOOP · TAP OPEN SKY (MOOD) · TAP TREE (SNOW FLURRY) · TAP HEADSET (SPIN) · REPLAY STORY CARD</text>
           </svg>
         </div>
 
         <div class="act-cards" id="actCards">
           <div class="card act-card" data-act="0">
-            <div class="act-top"><span class="tag tag-muted">Act 0</span><span class="act-time">0 – 3 s</span></div>
-            <h3>Quiet Real Room</h3>
-            <p>100% pure VST passthrough on launch. Zero floating ceiling seam, zero clutter in view. The Cloud Crystal watch waits silently on your wrist.</p>
-            <div class="act-foot"><span>Trigger: Launch</span><span style="color:var(--ink-3);">Silence</span></div>
+            <div class="act-top"><span class="tag tag-rose">Beat 0 · Live</span><span class="act-time">0.63 m</span></div>
+            <h3>Put On Santa’s Hat</h3>
+            <p>Drag (or tap) <span class="mono">santa_hat.glb</span> onto miniature hatless Santa (<span class="mono">hero_santa_hatless.glb</span>, <span class="mono">0.90 m</span> ahead). Staggered GLB pre-warming loads finale assets silently.</p>
+            <div class="act-foot"><span>Drag / 0.65 s tap</span><span style="color:var(--pico-sky);">Pre-warms GLBs</span></div>
           </div>
           <div class="card act-card" data-act="1">
-            <div class="act-top"><span class="tag tag-emerald">Act 1 · Shipped</span><span class="act-time">3 – 14 s</span></div>
-            <h3>Stone-Gate Sky Reveal</h3>
-            <p>Slow left→right swipe glides the ceiling open with a <span class="mono">60 Hz</span> <em>Pillow</em>-inspired rumble, soft blurred wall edges, <span class="mono">6144²</span> Blender sky, 3D aurora &amp; 6 constellations.</p>
-            <div class="act-foot"><span>Sound 08 WAVs</span><span>3 Sky Themes</span></div>
+            <div class="act-top"><span class="tag tag-emerald">Beat 1 · Live</span><span class="act-time">L → R</span></div>
+            <h3>Ceiling Glides Open</h3>
+            <p>Joyful hop overlaps directly into a slow left→right ceiling reveal with Sound <span class="mono">08</span>, soft blurred 4-wall gradient (<span class="mono">0.42 m</span>), <span class="mono">6144²</span> WebP sky &amp; 3D aurora.</p>
+            <div class="act-foot"><span>Sound 08 WAVs</span><span>Soft 4-wall blend</span></div>
           </div>
-          <div class="card act-card is-selected" data-act="2">
-            <div class="act-top"><span class="tag tag-gold">Act 2 · Next</span><span class="act-time">14 – 34 s</span></div>
-            <h3>Santa’s Arrival &amp; Blessing</h3>
-            <p>Distant sleigh bells arc overhead → glowing stardust orbit loops inside the open sky → slow spiral descent → natural eye contact, wave &amp; heartfelt Cloud Crystal blessing.</p>
-            <div class="act-foot"><span>3D Panning Bells</span><span>1.6 m Greeting</span></div>
+          <div class="card act-card" data-act="2">
+            <div class="act-top"><span class="tag tag-blue">Beat 2 · Live</span><span class="act-time">1.15–3.4 m</span></div>
+            <h3>Choose Tree Spot</h3>
+            <p>Glowing floor reticle tracks your aim on the real floor plane (<span class="mono">0.85 m</span> wall margin). Tap anywhere to anchor the 100%-opaque <span class="mono">25.7k</span>-tri Nordmann fir.</p>
+            <div class="act-foot"><span>Floor reticle</span><span>25.7k opaque fir</span></div>
           </div>
-          <div class="card act-card" data-act="3">
-            <div class="act-top"><span class="tag tag-rose">Act 3 · Upgrade</span><span class="act-time">34 – 55 s+</span></div>
-            <h3>Living Tree Finale</h3>
-            <p>A realistic botanical Nordmann fir blooms beneath the open sky: trunk rises, whorls unfold, warm lights ripple bottom-to-top, gifts &amp; gentle snowfall settle in.</p>
-            <div class="act-foot"><span>Celesta Finale</span><span>0.11–0.22 m/s</span></div>
+          <div class="card act-card is-selected" data-act="3">
+            <div class="act-top"><span class="tag tag-gold">Beat 3 · Live</span><span class="act-time">~6.5 s</span></div>
+            <h3>Hover, Grow &amp; Bloom</h3>
+            <p>Santa hovers &amp; grows beside the tree (<span class="mono">0.63→1.75 m</span>) while the fir blooms in overlapping <span class="mono">smootherstep</span> tiers, lights &amp; topper — wrapped in lush <span class="mono">180</span>-sprite snow.</p>
+            <div class="act-foot"><span>smootherstep</span><span>180-sprite snow</span></div>
+          </div>
+          <div class="card act-card" data-act="4">
+            <div class="act-top"><span class="tag tag-muted" style="color:#DDD6FE;border-color:rgba(167,139,250,0.4);">Beat 4 · Live</span><span class="act-time">∞ Loop</span></div>
+            <h3>Unbox PICO Space Pro</h3>
+            <p>Tap the Mysterious Gift Box to lift the lid, burst sparkles &amp; reveal the spinning photo-matched <span class="mono">pico_space_pro.glb</span> (<span class="mono">15.8k</span>) with a <span class="mono">Replay Story</span> card.</p>
+            <div class="act-foot"><span>Tap to spin</span><span style="color:var(--gold);">Replay Story</span></div>
           </div>
         </div>
       </div>
     </section>
 
     <!-- ==================== SLIDE 4: LIVE FOUNDATION ==================== -->
-    <section class="slide" data-title="What We’ve Built & Verified" data-eyebrow="04 · Foundation" data-desc="Live verified scorecard on PICO Space Pro with real repository metrics.">
+    <section class="slide" data-title="What We’ve Built & Verified" data-eyebrow="04 · Foundation" data-desc="Live verified scorecard at commit 6b5f3b0 plus smoothness and lush snow upgrade.">
       <div class="slide-head">
         <div>
-          <div class="eyebrow"><span class="num">04 / 11</span><span class="dot"></span>Live Foundation · Real Repo Scorecard</div>
-          <h2 class="slide-title">A verified 90 FPS foundation <em>already running on hardware.</em></h2>
-          <p class="slide-sub">Every metric below reflects the live <span class="mono">com.merrychristmas.spatial</span> Kotlin + Compose Spatial codebase on PICO Space Pro (<span class="mono">StageStyle.Mixed</span>).</p>
+          <div class="eyebrow"><span class="num">04 / 11</span><span class="dot"></span>Live Foundation · Verified Repo Scorecard</div>
+          <h2 class="slide-title">Full diegetic ritual live <em>— verified on Space Pro.</em></h2>
+          <p class="slide-sub">Exact metrics from <span class="mono">com.merrychristmas.spatial</span> at commit <span class="mono">6b5f3b0</span> (<span class="mono">StageStyle.Mixed</span>, watch menu removed) alongside the Smoothness &amp; Lush Snow upgrade.</p>
         </div>
-        <div class="head-pill"><span class="pulse"></span>Act 1 + Core Engine Live</div>
+        <div class="head-pill"><span class="pulse"></span>Commit <span class="mono">6b5f3b0</span> · 0 Warnings</div>
       </div>
 
       <div class="body-flex">
         <div class="kpi-row">
           <div class="card kpi">
-            <div class="kpi-val emerald">67 / 67</div>
-            <div class="kpi-label">JVM unit tests passing</div>
-            <div class="kpi-sub">8 suites · Room 19 · Ritual 11 · Sky 11 · +26</div>
+            <div class="kpi-val emerald">71 / 71</div>
+            <div class="kpi-label">JVM unit tests · 0 warnings</div>
+            <div class="kpi-sub">7 suites · Room 22 · Ritual 18 · Sky 11 · +20</div>
           </div>
           <div class="card kpi">
             <div class="kpi-val gold">6144²</div>
-            <div class="kpi-label">Zero-stretch Blender sky domes</div>
-            <div class="kpi-sub">3 themes · 4.1 MB WebP · 144 MB active VRAM</div>
+            <div class="kpi-label">Zero-stretch Blender WebP skies</div>
+            <div class="kpi-sub">3 themes · 4.1 MB WebP · Sound 08 WAVs</div>
           </div>
           <div class="card kpi">
-            <div class="kpi-val">6 <span style="font-size:20px;color:var(--ink-3);font-weight:500;">/ 39 ★</span></div>
-            <div class="kpi-label">3D winter constellations</div>
-            <div class="kpi-sub">38 edges + 120 bg stars + 2 shooting stars</div>
+            <div class="kpi-val">68.3k <span style="font-size:18px;color:var(--ink-3);font-weight:500;">tris</span></div>
+            <div class="kpi-label">4 photo-grade hero Blender GLBs</div>
+            <div class="kpi-sub">Tree 25.7k · Santa 24.5k+2.3k · PICO 15.8k</div>
           </div>
           <div class="card kpi">
-            <div class="kpi-val sky">90 FPS</div>
-            <div class="kpi-label">Baseline display target</div>
-            <div class="kpi-sub">60 Hz ECS loop · 0 per-frame Compose recomps</div>
+            <div class="kpi-val sky">−97% <span style="font-size:18px;color:var(--ink-3);font-weight:500;">snow</span></div>
+            <div class="kpi-label">Snowfall tris · 5× cozier density</div>
+            <div class="kpi-sub">36 GLBs (13,392) → 180 sprites (360 tris)</div>
           </div>
         </div>
 
         <div class="s4-main">
           <div class="score-grid">
             <div class="card score-item">
-              <div class="score-top"><h4>Multi-Story Room Capture</h4><span class="tag tag-emerald">Verified</span></div>
-              <p>Aligns portal &amp; floor to <span class="mono">CEILING</span>, <span class="mono">WALL</span>, <span class="mono">MESH</span> &amp; <span class="mono">FLOOR</span> anchors within <span class="mono">[headY−2.6, +3.5 m]</span>; manual fallback at <span class="mono">headY + 1.20 m</span>.</p>
-              <div class="score-bar-row"><div class="score-track"><div class="score-fill" style="width:100%;"></div></div><span class="score-code">RoomSurfaceProvider.kt</span></div>
+              <div class="score-top"><h4>Hero Nordmann Fir &amp; Santa</h4><span class="tag tag-emerald">Verified</span></div>
+              <p><span class="mono">25.7k</span>-tri 100%-opaque Nordmann fir (4 modular GLBs), <span class="mono">24.5k</span>-tri hatless Santa (<span class="mono">0.63 m</span> mini) + <span class="mono">2.3k</span>-tri <span class="mono">santa_hat.glb</span>.</p>
+              <div class="score-bar-row"><div class="score-track"><div class="score-fill" style="width:100%;"></div></div><span class="score-code">23 GLBs · 9.3 MB</span></div>
             </div>
             <div class="card score-item">
-              <div class="score-top"><h4>6K Sky + Curved 3D Aurora</h4><span class="tag tag-emerald">Verified</span></div>
-              <p>3 Blender themes (<em>Nordic Emerald</em>, <em>Christmas Veil</em>, <em>Midnight Clear</em>) + 3 curved <span class="mono">aurora_curtain_*.glb</span> ribbons &amp; async OOM-safe loader.</p>
+              <div class="score-top"><h4>Gift &amp; PICO Space Pro</h4><span class="tag tag-emerald">Verified</span></div>
+              <p>Mystery gift base + lid (<span class="mono">1.1 MB</span>) unboxes the spinning photo-matched <span class="mono">15.8k</span>-tri <span class="mono">pico_space_pro.glb</span> with sparkle burst &amp; tap-spin.</p>
+              <div class="score-bar-row"><div class="score-track"><div class="score-fill" style="width:100%;"></div></div><span class="score-code">pico_space_pro.glb</span></div>
+            </div>
+            <div class="card score-item">
+              <div class="score-top"><h4>6K WebP Sky + Soft 4-Wall</h4><span class="tag tag-emerald">Verified</span></div>
+              <p>3 Blender <span class="mono">6144²</span> WebP domes + 3 curved <span class="mono">aurora_curtain_*.glb</span> + 6 constellations, blended via <span class="mono">0.42 m</span> wall wash &amp; <span class="mono">0.38 m</span> feather.</p>
               <div class="score-bar-row"><div class="score-track"><div class="score-fill" style="width:100%;"></div></div><span class="score-code">SkyDomeAssetLoader.kt</span></div>
             </div>
             <div class="card score-item">
-              <div class="score-top"><h4>Soft 4-Wall Gradient Blend</h4><span class="tag tag-emerald">Verified</span></div>
-              <p><span class="mono">0.42 m</span> vertical wall-wash curtains paired with <span class="mono">0.38 m</span> horizontal ceiling feathers erase harsh rectangular portal edges.</p>
-              <div class="score-bar-row"><div class="score-track"><div class="score-fill" style="width:100%;"></div></div><span class="score-code">ChristmasSceneController.kt</span></div>
-            </div>
-            <div class="card score-item">
-              <div class="score-top"><h4>Sound 08 Stone-Gate Audio</h4><span class="tag tag-emerald">Verified</span></div>
-              <p>3 bundled <span class="mono">44.1 kHz</span> 16-bit stereo WAVs (<span class="mono">848 KB</span>, CC0 1.0 + physical synth), velocity-mapped <span class="mono">0.90–1.06×</span> loop + 9 celesta chimes.</p>
+              <div class="score-top"><h4>Room Capture &amp; Sound 08</h4><span class="tag tag-emerald">Verified</span></div>
+              <p>Aligns to <span class="mono">CEILING</span>/<span class="mono">WALL</span>/<span class="mono">MESH</span>/<span class="mono">FLOOR</span> (<span class="mono">headY + 1.20 m</span> fallback) + 3 bundled Sound <span class="mono">08</span> stereo WAVs (<span class="mono">848 KB</span>) &amp; chimes.</p>
               <div class="score-bar-row"><div class="score-track"><div class="score-fill" style="width:100%;"></div></div><span class="score-code">HolidaySoundEngine.kt</span></div>
             </div>
             <div class="card score-item">
-              <div class="score-top"><h4>Slow 3D Snowfall Pool</h4><span class="tag tag-emerald">Verified</span></div>
-              <p>36 pre-allocated <span class="mono">snowflake_crystal.glb</span> falling at <span class="mono">0.11–0.22 m/s</span> with <span class="mono">11–17 cm</span> sway &amp; <span class="mono">12–32°/s</span> spin.</p>
-              <div class="score-bar-row"><div class="score-track"><div class="score-fill" style="width:100%;"></div></div><span class="score-code">SNOWFLAKE_POOL_SIZE = 36</span></div>
+              <div class="score-top"><h4>Diegetic Ritual (No Watch)</h4><span class="tag tag-emerald">Verified</span></div>
+              <p>Watch menu removed. 6-phase <span class="mono">RitualPhase</span> loop, drag/tap hat snap, floor reticle, tap sky/tree interactions &amp; 3 Cloud Crystal pills.</p>
+              <div class="score-bar-row"><div class="score-track"><div class="score-fill" style="width:100%;"></div></div><span class="score-code">RitualEngine.kt</span></div>
             </div>
             <div class="card score-item">
-              <div class="score-top"><h4>Cloud Crystal Hand Watch</h4><span class="tag tag-emerald">Verified</span></div>
-              <p><span class="mono">6.2 cm</span> Ø wrist dial + <span class="mono">22×15 cm</span> drawer, knuckle-derived dorsal normal, <span class="mono">0°–48°</span> gaze cone, eye-focus-only capsules &amp; <span class="mono">Pin in Space</span>.</p>
-              <div class="score-bar-row"><div class="score-track"><div class="score-fill" style="width:100%;"></div></div><span class="score-code">WristWatchTracker.kt</span></div>
+              <div class="score-top"><h4>Smoothness &amp; Lush Snow</h4><span class="tag tag-gold">Upgrade</span></div>
+              <p>Overlapping <span class="mono">smootherstep</span> beats (zero dead-air), staggered GLB pre-warm during hat intro, <span class="mono">36</span> GLBs → <span class="mono">180 × 2</span>-tri billboard sprites.</p>
+              <div class="score-bar-row"><div class="score-track"><div class="score-fill" style="width:100%;background:linear-gradient(90deg,var(--gold),#FDE6A8);"></div></div><span class="score-code">13,392 → 360 tris</span></div>
             </div>
           </div>
 
@@ -2407,7 +2400,7 @@
               </defs>
               <!-- Concentric overhead arcs -->
               <path d="M24 114 Q190 10 356 114" fill="none" stroke="#A78BFA" stroke-width="2.4"/>
-              <text x="190" y="34" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#DDD6FE" font-weight="600" class="svg-halo">R = 12.0 m · 6K Sky Dome</text>
+              <text x="190" y="34" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#DDD6FE" font-weight="600" class="svg-halo">R = 12.0 m · 6144² WebP Dome</text>
 
               <path d="M40 160 Q190 66 340 160" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.5" stroke-dasharray="2 6"/>
               <text x="190" y="92" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.2" fill="rgba(255,255,255,0.84)" class="svg-halo">R = 10.6 m · 120 Fibonacci Stars</text>
@@ -2422,21 +2415,22 @@
               <path d="M84 278 Q190 218 296 278" fill="none" stroke="#63F0C8" stroke-width="3.8" opacity="0.72"/>
               <text x="190" y="232" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.2" fill="#8DF8DA" class="svg-halo">~6–8 m · 3× Aurora Curtains</text>
 
-              <!-- Santa planned orbit -->
-              <ellipse cx="190" cy="280" rx="94" ry="15" fill="none" stroke="#F497B6" stroke-width="1.5" stroke-dasharray="4 4"/>
-              <text x="190" y="284" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#F9BFD3" class="svg-halo">~4.5 m · Santa Orbit (Act 2)</text>
+              <!-- 180-sprite layered snow transition band -->
+              <ellipse cx="190" cy="283" rx="126" ry="15" fill="none" stroke="#38BDF8" stroke-width="1.5" stroke-dasharray="4 4"/>
+              <text x="190" y="287" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#BAE6FD" class="svg-halo">180×2-tri Layered Snow (360 tris)</text>
 
               <!-- Ceiling portal -->
               <line x1="60" y1="322" x2="320" y2="322" stroke="#63F0C8" stroke-width="2.2"/>
               <rect x="60" y="322" width="260" height="14" fill="url(#dStack)" opacity="0.6"/>
-              <text x="190" y="314" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#FFFFFF">2.75 m · Ceiling Portal</text>
+              <text x="190" y="314" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.2" fill="#FFFFFF">2.75 m · L→R Ceiling Portal</text>
 
               <!-- Viewer eye + floor -->
               <circle cx="190" cy="368" r="7" fill="#FFFFFF" opacity="0.9"/>
               <path d="M190 368 L138 322 M190 368 L242 322" stroke="rgba(255,255,255,0.22)" stroke-width="1"/>
               <text x="206" y="372" font-family="ui-monospace,monospace" font-size="10" fill="rgba(255,255,255,0.72)">HMD · 1.55 m</text>
+              <text x="174" y="372" text-anchor="end" font-family="ui-monospace,monospace" font-size="9.2" fill="#F9BFD3">Santa 0.63→1.75 m</text>
               <line x1="48" y1="402" x2="332" y2="402" stroke="rgba(255,255,255,0.28)" stroke-width="1.2"/>
-              <text x="190" y="416" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="rgba(255,255,255,0.55)">0.00 m · FLOOR (13 GLBs · 772 KB today)</text>
+              <text x="190" y="416" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.8" fill="rgba(255,255,255,0.62)">0.00 m · FLOOR (23 GLBs · 9.3 MB · 6b5f3b0)</text>
             </svg>
           </div>
         </div>
@@ -2461,9 +2455,9 @@
             <div class="craft-head">
               <div>
                 <h3>Botanical Nordmann Fir</h3>
-                <div class="craft-subtitle">Replacing 4 stacked cone tiers</div>
+                <div class="craft-subtitle">100%-opaque real GLB · 4 modular parts</div>
               </div>
-              <span class="tag tag-emerald">35–45k tris</span>
+              <span class="tag tag-emerald">25.7k · Live</span>
             </div>
             <div class="craft-svg">
               <svg viewBox="0 0 410 236" width="100%" height="100%">
@@ -2506,13 +2500,13 @@
                   </g>
                   <!-- Star topper -->
                   <path d="M0 -172 L2.5 -162 L12 -159 L2.5 -156 L0 -146 L-2.5 -156 L-12 -159 L-2.5 -162 Z" fill="#FFF3D1"/>
-                  <text x="0" y="18" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#8DF8DA">TARGET · ALPHA SPRIGS</text>
+                  <text x="0" y="18" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#8DF8DA">LIVE · 100% OPAQUE</text>
                 </g>
               </svg>
             </div>
             <ul class="craft-points em">
               <li><strong>Organic whorls &amp; gaps:</strong> Sweeping boughs expose recessed bark core and deep dark-pine silhouette breaks instead of solid cones.</li>
-              <li><strong>Alpha-tested needle sprigs:</strong> Tight-cut <span class="mono">MASK</span> cards give feathery outlines at 4K/eye without translucent sorting glitches.</li>
+              <li><strong>100%-opaque sculpted boughs:</strong> Zero translucent alpha-sorting glitches or heavy overdraw on dual 4K/eye panels — crisp at close range.</li>
               <li><strong>Interior micro-LED depth:</strong> Warm <span class="mono">2200–2700K</span> bulbs tucked inside boughs at <span class="mono">1.8–2.5</span> AgX emissive so gold never clips white.</li>
               <li><strong>Modular growth:</strong> Separate trunk, 4–5 whorl tiers, blown-glass baubles, and star preserve staged spring-eased bloom.</li>
             </ul>
@@ -2524,9 +2518,9 @@
             <div class="craft-head">
               <div>
                 <h3>Warm, Sculpted Santa</h3>
-                <div class="craft-subtitle">Naturalistic presence &amp; room-safe scale</div>
+                <div class="craft-subtitle">Hatless intro (0.63 m) + separate hat</div>
               </div>
-              <span class="tag tag-gold">20–25k tris</span>
+              <span class="tag tag-gold">24.5k + 2.3k</span>
             </div>
             <div class="craft-svg">
               <svg viewBox="0 0 410 236" width="100%" height="100%">
@@ -2573,7 +2567,7 @@
               <li><strong>Human proportions, warm aura:</strong> Realistic head-to-body ratio, soft crinkled smile, and kind eyes — never bobblehead or toy-like.</li>
               <li><strong>Layered sculpted beard:</strong> Flowing tapered lock clusters with subtle rim shading instead of a single smooth white blob.</li>
               <li><strong>Tactile velvet &amp; shearling:</strong> Deep crimson brushed coat (soft roughness breakup), matte cream trim, aged brass buckle, subtle lantern.</li>
-              <li><strong>Room-respectful staging:</strong> <span class="mono">~1.75 m</span> standing (or cozy hovering-sleigh transition) keeps <span class="mono">≥ 0.65 m</span> headroom below <span class="mono">2.4–2.75 m</span> ceilings.</li>
+              <li><strong>0.63 m → 1.75 m growth:</strong> Starts as miniature hatless <span class="mono">hero_santa_hatless.glb</span>; after <span class="mono">santa_hat.glb</span> snaps on, glides &amp; scales beside the tree.</li>
             </ul>
             <div class="craft-spec"><span>Rig: Idle + Wave + Look-At</span><span class="gold">Orbit: Far LOD</span></div>
           </div>
@@ -2935,169 +2929,184 @@
             </div>
             <div><div class="delight-num">06 / KINESTHETICS</div><span class="tag tag-blue">P2 · Polish</span></div>
           </div>
-          <h3>Haptic Wrist &amp; Stone Pulses</h3>
-          <p>A subtle low-frequency rumble pulse when breaking the ceiling seal, a cushioned thud at full open, and a crisp micro-tap on watch gaze wake.</p>
+          <h3>Haptic Hat &amp; Stone Pulses</h3>
+          <p>A subtle low-frequency rumble pulse when breaking the ceiling seal, a cushioned thud at full open, and a crisp micro-tap when Santa’s hat snaps home.</p>
           <div class="delight-hook"><span>CEILING_SLIDE_START</span><span class="effort">Controller fallback</span></div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== SLIDE 8: CLOUD CRYSTAL HAND WATCH ==================== -->
-    <section class="slide" data-title="Spatial UX & Hand Watch" data-eyebrow="08 · Spatial UI" data-desc="PICO OS 6.3 Cloud Crystal wrist watch, gaze cone, and eye-focus-only capsules.">
+    <!-- ==================== SLIDE 8: PURE DIEGETIC 3D UX & SMOOTHNESS ==================== -->
+    <section class="slide" data-title="Pure Diegetic 3D UX" data-eyebrow="08 · Spatial UX" data-desc="Watch menu removed: pure 3D ritual, 3 whisper Cloud Crystal cards, and smootherstep choreography.">
       <div class="slide-head">
         <div>
-          <div class="eyebrow"><span class="num">08 / 11</span><span class="dot"></span>Deep Dive 4 · Spatial UX &amp; Cloud Crystal</div>
-          <h2 class="slide-title">Settings on your wrist. <em>Invisible until you glance.</em></h2>
-          <p class="slide-sub">Hover any control on the Cloud Crystal glass below to feel eye-focus-only frosted capsules (<span class="mono">120 ms</span>), or drag the gaze-angle slider on the right.</p>
+          <div class="eyebrow"><span class="num">08 / 11</span><span class="dot"></span>Deep Dive 4 · Pure Diegetic 3D UX &amp; Smoothness</div>
+          <h2 class="slide-title">Watch menu removed. <em>Zero chrome, pure 3D ritual.</em></h2>
+          <p class="slide-sub">Every button became a direct 3D interaction — paired with only 3 whisper-quiet Cloud Crystal pills, overlapping <span class="mono">smootherstep</span> choreography, and staggered GLB pre-warming.</p>
         </div>
-        <div class="head-pill">PICO OS 6.3 · <span class="mono">PicoTheme</span></div>
+        <div class="head-pill">No Watch UI · <span class="mono">PicoTheme</span></div>
       </div>
 
       <div class="s8-grid">
-        <!-- Authentic Cloud Crystal Light-Glass Mockup -->
+        <!-- Authentic Cloud Crystal 3-Card Diegetic Showcase -->
         <div class="card cc-stage">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-            <span class="tag tag-blue">Authentic Cloud Crystal · Daylight Glass</span>
-            <span class="mono" style="font-size:11.5px;color:var(--ink-2);" id="ccOpacityTag">Opacity: 100% · Raycast ON</span>
+          <div style="display:flex;align-items:center;justify-content:space-between;">
+            <span class="tag tag-blue">3 Whisper Cloud Crystal Pills</span>
+            <span class="mono" style="font-size:11.2px;color:var(--ink-2);" id="ccCardTag">Active: Final Unboxing Card</span>
           </div>
 
-          <div class="cc-preview-area" id="ccPreviewArea">
-            <!-- State A: 6.2 cm Dial -->
-            <div class="watch-dial-wrap">
-              <div class="cc-glass watch-dial">
-                <svg class="watch-ring" viewBox="0 0 206 206">
-                  <circle cx="103" cy="103" r="95" fill="none" stroke="rgba(28,30,33,0.10)" stroke-width="5"/>
-                  <circle cx="103" cy="103" r="95" fill="none" stroke="#2563EB" stroke-width="5" stroke-linecap="round"
-                          stroke-dasharray="597" stroke-dashoffset="107" transform="rotate(-90 103 103)"/>
-                </svg>
-                <div class="watch-time">21:42</div>
-                <div class="watch-status">Sky Open</div>
-                <div class="watch-pct">82% · Nordic</div>
-                <div class="watch-actions">
-                  <button class="cc-btn" type="button">Close</button>
-                  <button class="cc-btn is-active is-hovered" type="button">Settings</button>
-                </div>
+          <!-- Removed -> Replaced Banner -->
+          <div class="replaced-strip">
+            <span class="replaced-old">Wrist Watch Dial (6.2 cm) + Drawer</span>
+            <span style="color:var(--emerald);font-family:var(--font-mono);font-size:11px;font-weight:700;">REMOVED → DIRECT 3D</span>
+          </div>
+
+          <div class="diegetic-stack" id="ccDiegeticStack">
+            <!-- Card 1: HatPromptMetrics -->
+            <div class="cc-sample-wrap" data-card="hat" style="cursor:pointer;">
+              <div class="cc-glass cc-pill is-compact">
+                <span class="cc-pill-text">Put the hat on Santa · 给圣诞老人戴上帽子</span>
               </div>
-              <div class="dim-caption">State A · <span class="emerald">6.2 cm Ø</span> (220 dp)<br/><span style="color:var(--ink-3);">+4.5 cm dorsal · +1.2 cm proximal</span></div>
+              <div class="dim-caption"><span class="rose">HatPromptMetrics</span> · 408×56 dp (<span class="mono">0.42 m</span>) · beneath <span class="mono">0.63 m</span> mini Santa</div>
             </div>
 
-            <!-- State B: 22 x 15 cm Drawer -->
-            <div class="watch-drawer-wrap">
-              <div class="cc-glass watch-drawer">
-                <div class="wd-hdr">
-                  <div>
-                    <div class="wd-title">Merry Christmas</div>
-                    <div class="wd-sub">Room Capture · 4.0×4.5 m · 2.75 m</div>
-                  </div>
-                  <button class="cc-btn is-active" type="button">Pin in Space</button>
-                </div>
-
-                <div>
-                  <div style="display:flex;justify-content:space-between;font-size:11px;color:rgba(28,30,33,0.68);margin-bottom:3px;">
-                    <span>Ceiling Opening</span><span class="mono" style="color:#2563EB;font-weight:700;">82%</span>
-                  </div>
-                  <div class="wd-slider-row">
-                    <div class="wd-track"><div class="wd-fill"></div><div class="wd-thumb"></div></div>
-                  </div>
-                </div>
-
-                <div class="wd-row">
-                  <button class="cc-btn is-active" type="button">Nordic</button>
-                  <button class="cc-btn" type="button">Christmas</button>
-                  <button class="cc-btn" type="button">Midnight</button>
-                </div>
-
-                <div class="wd-row">
-                  <button class="cc-btn is-active" type="button">Stars</button>
-                  <button class="cc-btn is-active" type="button">Snow</button>
-                  <button class="cc-btn is-active" type="button">Audio</button>
-                  <button class="cc-btn" type="button">Left Wrist</button>
-                </div>
-
-                <!-- 4 Proposed Additions -->
-                <div class="wd-new-grid">
-                  <div class="wd-new-label">+ Proposed Drawer Additions (P0 / P1)</div>
-                  <div class="wd-new-item"><span>Call Santa</span><span class="mini">1-TAP</span></div>
-                  <div class="wd-new-item"><span>Replay Story</span><span class="mini">4 ACTS</span></div>
-                  <div class="wd-new-item"><span>Record Mode</span><span class="mini">0% UI</span></div>
-                  <div class="wd-new-item"><span>Wishes</span><span class="mini">3 ★</span></div>
+            <!-- Card 2: ReticlePromptMetrics -->
+            <div class="cc-sample-wrap" data-card="reticle" style="cursor:pointer;">
+              <div class="cc-glass cc-pill is-tall">
+                <span class="cc-pill-text">Tap to plant a Christmas tree · 点击地面种下圣诞树</span>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <span class="cc-pill-sub">Glowing floor reticle · 1.15–3.40 m</span>
+                  <button class="cc-btn is-active" type="button">Plant Here</button>
                 </div>
               </div>
-              <div class="dim-caption">State B · <span class="gold">22 × 15 cm</span> (480×330 dp)<br/><span style="color:var(--ink-3);">+6.0 cm above dial · eye-focus-only capsules</span></div>
+              <div class="dim-caption"><span class="sky">ReticlePromptMetrics</span> · 428×96 dp (<span class="mono">0.48 m</span>) · <span class="mono">0.85 m</span> wall margin</div>
+            </div>
+
+            <!-- Card 3: GiftBlessingCardMetrics -->
+            <div class="cc-sample-wrap is-lit" data-card="final" style="cursor:pointer;">
+              <div class="cc-glass cc-final-card">
+                <div class="cc-final-eyebrow">Unboxed · GiftBlessingCardView</div>
+                <div class="cc-final-title">PICO Space Pro · Merry Christmas!</div>
+                <div class="cc-pill-sub">Tap the headset to spin · 圣诞快乐！</div>
+                <div class="cc-final-actions">
+                  <button class="cc-btn" type="button">Switch Sky</button>
+                  <button class="cc-btn is-active is-hovered" type="button">Replay Story</button>
+                </div>
+              </div>
+              <div class="dim-caption"><span class="gold">GiftBlessingCardMetrics</span> · 420×148 dp (<span class="mono">0.48 m</span>) · eye-focus-only capsules</div>
             </div>
           </div>
 
-          <div style="font-size:12px;color:var(--ink-2);display:flex;justify-content:space-between;padding-top:10px;border-top:1px solid rgba(255,255,255,0.12);">
+          <!-- Direct-World Controls replacing Watch Drawer -->
+          <div class="direct-taps">
+            <div class="direct-tap"><strong>Tap Open Sky</strong><span>Cycle 3 Sky Moods</span></div>
+            <div class="direct-tap"><strong>Tap Nordmann Fir</strong><span>Snow Flurry Burst</span></div>
+            <div class="direct-tap"><strong>Tap PICO Headset</strong><span>Spin +260°/s</span></div>
+          </div>
+
+          <div style="font-size:11.6px;color:var(--ink-2);display:flex;justify-content:space-between;padding-top:8px;border-top:1px solid rgba(255,255,255,0.12);">
             <span>Ink: <span class="mono">#1C1E21</span> · Active: <span class="mono" style="color:#9EC5FF;">#2563EB</span> · Hover pill: <span class="mono">#EBFFFFFF</span></span>
             <span>Uses <span class="mono">Modifier.spatialHoverEffect</span></span>
           </div>
         </div>
 
-        <!-- Right: Gaze Cone + Engineering Specs -->
+        <!-- Right: Overlapping Smootherstep Choreography + Pre-Warm + 4 Specs -->
         <div class="s8-right">
           <div class="card cone-card">
-            <div style="display:flex;align-items:center;justify-content:space-between;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
               <div>
-                <h4 style="font-size:17px;font-weight:660;">Wrist-Gaze Activation Cone</h4>
-                <div style="font-size:12px;color:var(--ink-3);"><span class="mono">computeGazeConeVisibility(deg)</span> · smoothstep <span class="mono">t²(3−2t)</span></div>
+                <h4 style="font-size:17px;font-weight:660;">Overlapping <span class="mono">smootherstep</span> Beats</h4>
+                <div style="font-size:12px;color:var(--ink-3);"><span class="mono">6t⁵ − 15t⁴ + 10t³</span> · C² easing · zero dead-air pauses</div>
               </div>
-              <span class="tag tag-emerald" id="gazeZoneBadge">VISIBLE · 100%</span>
+              <span class="tag tag-gold" id="choreoPhaseBadge">GROW &amp; BLOOM</span>
             </div>
 
-            <svg viewBox="0 0 560 225" width="100%" height="100%" style="flex:1;" id="coneSvg">
-              <!-- Origin = (280, 196) wrist dorsal point; up = 0 deg eye axis -->
-              <!-- Hidden 58-90 deg -->
-              <path d="M280,196 L112,196 A168,168 0 0,1 137.5,107 Z" fill="rgba(255,255,255,0.03)"/>
-              <path d="M280,196 L422.5,107 A168,168 0 0,1 448,196 Z" fill="rgba(255,255,255,0.03)"/>
-              <!-- Feather 48-58 deg -->
-              <path d="M280,196 L137.5,107 A168,168 0 0,1 155.1,83.6 Z" fill="rgba(245,211,140,0.22)"/>
-              <path d="M280,196 L404.9,83.6 A168,168 0 0,1 422.5,107 Z" fill="rgba(245,211,140,0.22)"/>
-              <!-- Active 0-48 deg -->
-              <path d="M280,196 L155.1,83.6 A168,168 0 0,1 404.9,83.6 Z" fill="rgba(99,240,200,0.16)" stroke="rgba(99,240,200,0.52)" stroke-width="1.5"/>
+            <svg viewBox="0 0 580 232" width="100%" height="100%" style="flex:1;" id="choreoSvg">
+              <!-- Plot x = 118..552 (width 434) -->
+              <g stroke="rgba(255,255,255,0.07)" stroke-width="1">
+                <line x1="118" y1="22" x2="118" y2="192"/>
+                <line x1="226.5" y1="22" x2="226.5" y2="192"/>
+                <line x1="335" y1="22" x2="335" y2="192"/>
+                <line x1="443.5" y1="22" x2="443.5" y2="192"/>
+                <line x1="552" y1="22" x2="552" y2="192"/>
+              </g>
+              <g font-family="ui-monospace,monospace" font-size="9.5" fill="rgba(195,210,234,0.52)" text-anchor="middle">
+                <text x="118" y="15">0%</text>
+                <text x="226.5" y="15">25%</text>
+                <text x="335" y="15">50%</text>
+                <text x="443.5" y="15">75%</text>
+                <text x="552" y="15">100%</text>
+              </g>
 
-              <!-- Outer arc -->
-              <path d="M112,196 A168,168 0 0,1 448,196" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.2"/>
-              <line x1="94" y1="196" x2="466" y2="196" stroke="rgba(255,255,255,0.22)" stroke-width="1.2"/>
-              <line x1="280" y1="196" x2="280" y2="18" stroke="rgba(255,255,255,0.25)" stroke-dasharray="4 4"/>
+              <!-- Lane baselines -->
+              <g stroke="rgba(255,255,255,0.09)" stroke-width="1">
+                <line x1="118" y1="48" x2="552" y2="48"/>
+                <line x1="118" y1="76" x2="552" y2="76"/>
+                <line x1="118" y1="104" x2="552" y2="104"/>
+                <line x1="118" y1="132" x2="552" y2="132"/>
+                <line x1="118" y1="160" x2="552" y2="160"/>
+                <line x1="118" y1="188" x2="552" y2="188"/>
+              </g>
 
-              <!-- Threshold labels -->
-              <text x="280" y="13" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#FFFFFF">0° · DORSAL NORMAL</text>
-              <text x="414" y="76" font-family="ui-monospace,monospace" font-size="10" fill="#8DF8DA">48° · 1.0</text>
-              <text x="432" y="106" font-family="ui-monospace,monospace" font-size="10" fill="#F5D38C">58° · 0.0</text>
-              <text x="456" y="188" font-family="ui-monospace,monospace" font-size="10" fill="rgba(255,255,255,0.45)">90° HIDDEN</text>
-              <text x="144" y="76" text-anchor="end" font-family="ui-monospace,monospace" font-size="10" fill="#8DF8DA">48°</text>
-              <text x="128" y="106" text-anchor="end" font-family="ui-monospace,monospace" font-size="10" fill="#F5D38C">58°</text>
+              <!-- Lane 0: Hat Snap (0..22% -> 118..213) -->
+              <text x="108" y="45" text-anchor="end" font-family="ui-monospace,monospace" font-size="10.2" fill="#F9BFD3">Hat Snap</text>
+              <path d="M118,48 C134,48 138,28 165,28 C192,28 197,48 213,48 Z" fill="rgba(244,151,182,0.34)" stroke="#F497B6" stroke-width="1.6"/>
 
-              <!-- Active live gaze ray -->
-              <line id="gazeRay" x1="280" y1="196" x2="342" y2="54" stroke="#F5D38C" stroke-width="2.6" stroke-linecap="round"/>
-              <circle id="gazeDot" cx="342" cy="54" r="6" fill="#FFFFFF" stroke="#F5D38C" stroke-width="2.5"/>
-              <circle cx="280" cy="196" r="6" fill="#63F0C8"/>
-              <text x="280" y="216" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="rgba(210,225,248,0.72)">HandJoint.Index.WRIST</text>
+              <!-- Lane 1: Sky L->R (16..44% -> 187..309) -->
+              <text x="108" y="73" text-anchor="end" font-family="ui-monospace,monospace" font-size="10.2" fill="#8DF8DA">Sky L→R</text>
+              <path d="M187,76 C210,76 218,56 248,56 C278,56 286,76 309,76 Z" fill="rgba(99,240,200,0.30)" stroke="#63F0C8" stroke-width="1.6"/>
+
+              <!-- Lane 2: Floor Reticle (38..56% -> 283..361) -->
+              <text x="108" y="101" text-anchor="end" font-family="ui-monospace,monospace" font-size="10.2" fill="#9EC5FF">Reticle</text>
+              <path d="M283,104 C298,104 303,84 322,84 C341,84 346,104 361,104 Z" fill="rgba(107,165,255,0.30)" stroke="#6BA5FF" stroke-width="1.6"/>
+
+              <!-- Lane 3: Santa Grow + Tree Bloom (50..80% -> 335..465) -->
+              <text x="108" y="129" text-anchor="end" font-family="ui-monospace,monospace" font-size="10.2" fill="#FDE6B0">Santa+Tree</text>
+              <path d="M335,132 C358,132 368,112 400,112 C432,112 442,132 465,132 Z" fill="rgba(245,211,140,0.34)" stroke="#F5D38C" stroke-width="1.6"/>
+
+              <!-- Lane 4: 180-Sprite Snow Ramp (34..100% -> 266..552) -->
+              <text x="108" y="157" text-anchor="end" font-family="ui-monospace,monospace" font-size="10.2" fill="#BAE6FD">180 Snow</text>
+              <path d="M266,160 C296,160 310,141 350,141 L552,141 L552,160 Z" fill="rgba(56,189,248,0.26)" stroke="#38BDF8" stroke-width="1.5"/>
+
+              <!-- Lane 5: Gift Drift -> PICO Unbox (72..100% -> 430..552) -->
+              <text x="108" y="185" text-anchor="end" font-family="ui-monospace,monospace" font-size="10.2" fill="#DDD6FE">Gift→PICO</text>
+              <path d="M430,188 C452,188 462,168 494,168 L552,168 L552,188 Z" fill="rgba(167,139,250,0.32)" stroke="#A78BFA" stroke-width="1.6"/>
+
+              <!-- Staggered GLB Pre-Warm bar tucked under Hat Intro -->
+              <text x="108" y="211" text-anchor="end" font-family="ui-monospace,monospace" font-size="9.5" fill="#9EC5FF">Pre-Warm</text>
+              <rect x="120" y="199" width="28" height="14" rx="4" fill="#10B981" opacity="0.82"/>
+              <rect x="152" y="199" width="26" height="14" rx="4" fill="#F472B6" opacity="0.82"/>
+              <rect x="182" y="199" width="28" height="14" rx="4" fill="#A78BFA" opacity="0.86"/>
+              <text x="218" y="210" font-family="ui-monospace,monospace" font-size="9.2" fill="rgba(207,226,255,0.82)">Tree → Gift → PICO (staggered idle frames)</text>
+
+              <!-- Live scrubber cursor (stops cleanly above Pre-Warm row) -->
+              <line id="choreoCursor" x1="378" y1="20" x2="378" y2="192" stroke="#FFFFFF" stroke-width="2" stroke-dasharray="4 3"/>
+              <circle id="choreoDot" cx="378" cy="20" r="5" fill="#F5D38C" stroke="#FFFFFF" stroke-width="1.8"/>
             </svg>
 
             <div class="gaze-ctrl">
-              <label for="gazeSlider" style="font-size:12px;color:var(--ink-2);white-space:nowrap;">Test Gaze Angle</label>
-              <input id="gazeSlider" type="range" min="0" max="75" value="22" step="1"/>
-              <span class="gaze-readout" id="gazeReadout">22° → α = 1.00</span>
+              <label for="choreoSlider" style="font-size:12px;color:var(--ink-2);white-space:nowrap;">Scrub Ritual</label>
+              <input id="choreoSlider" type="range" min="0" max="100" value="62" step="1"/>
+              <span class="gaze-readout" id="choreoReadout" style="min-width:168px;">62% · Tree &amp; Santa</span>
             </div>
           </div>
 
-          <div class="watch-specs">
-            <div class="card-soft watch-spec">
-              <h5>Knuckle-Derived Basis</h5>
-              <p>Uses <span class="mono">WRIST</span> + 3 metacarpals so dorsal normal never flips across vendor roll conventions; auto-falls back to controller.</p>
+          <div class="s8-specs">
+            <div class="card-soft s8-spec">
+              <h5>Drag or Tap Santa’s Hat</h5>
+              <p><span class="mono">0.18 m</span> drag-snap (<span class="mono">0.28 m</span> release), <span class="mono">0.55 m</span> glow halo, or tap for a <span class="mono">0.65 s</span> arc; springs back if dropped far.</p>
             </div>
-            <div class="card-soft watch-spec">
-              <h5>Zero Raycast Leaks</h5>
-              <p>Disables ECS panel entities below <span class="mono">α = 0.015</span> so lowering your wrist never steals pinches or ceiling swipes.</p>
+            <div class="card-soft s8-spec">
+              <h5>Zero Dead-Air Pauses</h5>
+              <p>Next beat ramps in along <span class="mono">smootherstep</span> before the prior beat finishes settling — removing rigid frozen waits.</p>
             </div>
-            <div class="card-soft watch-spec">
-              <h5>Silky Low-Pass Filter</h5>
-              <p>Exponential smoothing (<span class="mono">pos 14</span>, <span class="mono">rot 12</span> slerp, <span class="mono">vis 16 rad/s</span>) with clean snap after a <span class="mono">0.35 s</span> tracking gap.</p>
+            <div class="card-soft s8-spec">
+              <h5>Staggered GLB Pre-Warm</h5>
+              <p>While the user plays with Santa’s hat, <span class="mono">hero_tree_*</span>, <span class="mono">mystery_gift_*</span> &amp; <span class="mono">pico_space_pro.glb</span> warm across separate frames.</p>
             </div>
-            <div class="card-soft watch-spec">
+            <div class="card-soft s8-spec">
               <h5>0 Hz Compose Recomp</h5>
-              <p>Discrete <span class="mono">WatchUiState</span> + 15 s lazy clock refresh; 60/90 Hz pose &amp; opacity animate straight on ECS components.</p>
+              <p>Discrete <span class="mono">RitualUiState</span> drives only the 3 pills; 60/90 Hz poses, hat drag &amp; 180-sprite snow run straight on ECS.</p>
             </div>
           </div>
         </div>
@@ -3105,12 +3114,12 @@
     </section>
 
     <!-- ==================== SLIDE 9: ROOM ERGONOMICS ==================== -->
-    <section class="slide" data-title="Spatial Ergonomics & Safety" data-eyebrow="09 · Room Map" data-desc="Top-down and side-section safety distances for a 4.0×4.5×2.75 m living room.">
+    <section class="slide" data-title="Spatial Ergonomics & Safety" data-eyebrow="09 · Room Map" data-desc="Top-down and side-section layout for mini Santa, L-to-R sky slide, 25.7k tree, and PICO unboxing.">
       <div class="slide-head">
         <div>
           <div class="eyebrow"><span class="num">09 / 11</span><span class="dot"></span>Spatial Ergonomics &amp; Room-Safety Map</div>
-          <h2 class="slide-title">Designed for real living rooms. <em>Zero clipping, easy sightlines.</em></h2>
-          <p class="slide-sub">Reference room <span class="mono">4.0 × 4.5 m × 2.75 m</span> (matching default <span class="mono">headY = 1.55 m</span> + <span class="mono">1.20 m</span>). Every hero element sits inside comfortable neck pitch and safe furniture clearance.</p>
+          <h2 class="slide-title">Designed for real living rooms. <em>Zero clipping, easy reach.</em></h2>
+          <p class="slide-sub">Reference room <span class="mono">4.0 × 4.5 m × 2.75 m</span> (<span class="mono">headY = 1.55 m + 1.20 m</span>). Mini Santa (<span class="mono">0.63 m</span>) &amp; hat start at comfortable arm’s reach — no wrist menu required.</p>
         </div>
         <div class="head-pill">4.0 × 4.5 m · H = 2.75 m</div>
       </div>
@@ -3121,7 +3130,7 @@
           <div class="card plan-card">
             <div class="plan-head">
               <h3>Top-Down Plan View (XZ)</h3>
-              <span class="tag tag-emerald">Portal-Clipped Orbit</span>
+              <span class="tag tag-emerald">Diegetic Reach &amp; Margins</span>
             </div>
             <div class="plan-svg-wrap">
               <svg viewBox="0 0 640 440" width="100%" height="100%">
@@ -3133,66 +3142,73 @@
                 </defs>
                 <rect width="640" height="440" fill="url(#bpGrid)"/>
 
-                <!-- Outer 4.5m Santa sky-orbit arc (inside PortalWorldComponent!) -->
-                <circle cx="320" cy="222" r="196" fill="none" stroke="#F497B6" stroke-width="1.8" stroke-dasharray="8 6" opacity="0.72"/>
-                <text x="320" y="18" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.2" fill="#F9BFD3" class="svg-halo">R = 4.5 m · SANTA ORBIT (INSIDE PORTALWORLD — CLIPS AT WALLS)</text>
+                <!-- Outer PortalWorld stencil indicator -->
+                <rect x="150" y="38" width="340" height="366" rx="18" fill="none" stroke="rgba(167,139,250,0.42)" stroke-width="1.5" stroke-dasharray="8 6"/>
+                <text x="320" y="24" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#DDD6FE" class="svg-halo">R = 12.0 m · 6144² SKY (PORTALWORLD — CLIPS AT WALLS)</text>
 
                 <!-- Real 4.0 x 4.5 m room (scale: 1 m = 66 px -> 264 x 297 px) -->
                 <rect x="188" y="74" width="264" height="297" fill="rgba(14,28,54,0.48)" stroke="rgba(255,255,255,0.62)" stroke-width="2.4"/>
                 <!-- 0.42 m wall-wash inset -->
-                <rect x="206" y="92" width="228" height="261" fill="none" stroke="rgba(99,240,200,0.28)" stroke-width="1" stroke-dasharray="3 3"/>
+                <rect x="206" y="92" width="228" height="261" fill="none" stroke="rgba(99,240,200,0.34)" stroke-width="1" stroke-dasharray="3 3"/>
+
+                <!-- Left -> Right ceiling reveal sweep arrow -->
+                <line x1="216" y1="84" x2="418" y2="84" stroke="#63F0C8" stroke-width="1.5" opacity="0.8"/>
+                <polyline points="411,80 418,84 411,88" fill="none" stroke="#63F0C8" stroke-width="1.5"/>
 
                 <!-- Dimension arrows -->
                 <g font-family="ui-monospace,monospace" font-size="11" fill="rgba(226,234,248,0.78)">
-                  <text x="320" y="64" text-anchor="middle">4.0 m width</text>
-                  <text x="172" y="226" text-anchor="middle" transform="rotate(-90 172 226)">4.5 m depth</text>
+                  <text x="320" y="62" text-anchor="middle">4.0 m width · L→R sky slide</text>
+                  <text x="170" y="226" text-anchor="middle" transform="rotate(-90 170 226)">4.5 m depth</text>
                 </g>
 
-                <!-- Natural 60 deg forward FOV wedge from user at (320, 316) -->
-                <path d="M320,316 L220,142 L420,142 Z" fill="rgba(99,240,200,0.06)"/>
+                <!-- Natural 60 deg forward FOV wedge from user at (320, 326) -->
+                <path d="M320,326 L220,148 L420,148 Z" fill="rgba(99,240,200,0.06)"/>
 
-                <!-- Detected TABLE plane with 2 warm candles -->
-                <rect x="210" y="216" width="54" height="82" rx="4" fill="rgba(245,211,140,0.08)" stroke="rgba(245,211,140,0.45)" stroke-width="1.2"/>
-                <circle cx="228" cy="244" r="3.5" fill="#F5D38C"/><circle cx="242" cy="254" r="2.8" fill="#FDE6A8"/>
-                <text x="237" y="278" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="#F5D38C">TABLE</text>
+                <!-- Detected TABLE plane -->
+                <rect x="210" y="226" width="48" height="72" rx="4" fill="rgba(245,211,140,0.08)" stroke="rgba(245,211,140,0.42)" stroke-width="1.2"/>
+                <text x="234" y="266" text-anchor="middle" font-family="ui-monospace,monospace" font-size="8.8" fill="#F5D38C">TABLE</text>
 
-                <!-- Spiral descent path into room (drawn behind hero tree label) -->
-                <path d="M466,94 C408,128 330,138 298,190" fill="none" stroke="#F5D38C" stroke-width="1.5" stroke-dasharray="3 3"/>
+                <!-- Hero Tree reticle + 25.7k opaque fir at 2.05 m ahead (y = 190), slight right offset (x = 348) -->
+                <circle cx="348" cy="186" r="52" fill="none" stroke="rgba(107,165,255,0.45)" stroke-width="1.2" stroke-dasharray="4 3"/>
+                <circle cx="348" cy="186" r="30" fill="rgba(99,240,200,0.22)" stroke="#63F0C8" stroke-width="2"/>
+                <circle cx="348" cy="186" r="5" fill="#F5D38C"/>
+                <text x="348" y="128" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#8DF8DA" font-weight="600" class="svg-halo">RETICLE → 25.7k FIR</text>
+                <text x="348" y="140" text-anchor="middle" font-family="ui-monospace,monospace" font-size="8.8" fill="rgba(255,255,255,0.72)" class="svg-halo">1.15–3.40 m · 0.85 m wall margin</text>
 
-                <!-- Hero Tree at 2.0 m ahead (y = 316 - 132 = 184), slight right offset (x = 342) -->
-                <circle cx="342" cy="182" r="46" fill="rgba(245,211,140,0.11)" stroke="rgba(245,211,140,0.35)" stroke-width="1" stroke-dasharray="3 3"/>
-                <circle cx="342" cy="182" r="30" fill="rgba(99,240,200,0.20)" stroke="#63F0C8" stroke-width="2"/>
-                <circle cx="342" cy="182" r="5" fill="#F5D38C"/>
-                <text x="342" y="130" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#8DF8DA" font-weight="600" class="svg-halo">HERO TREE · 1.8–2.2 m</text>
-                <text x="342" y="143" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="rgba(255,255,255,0.72)" class="svg-halo">Ø 0.95 m skirt + gifts</text>
+                <!-- Santa glide & grow arc from mini (320, 266) -> full (290, 212) -->
+                <path d="M320,266 C298,252 288,236 290,214" fill="none" stroke="#F5D38C" stroke-width="1.8" stroke-dasharray="4 3"/>
 
-                <!-- Back wall clearance -->
-                <line x1="342" y1="74" x2="342" y2="112" stroke="rgba(99,240,200,0.65)" stroke-width="1.2"/>
-                <text x="350" y="102" font-family="ui-monospace,monospace" font-size="9.5" fill="#8DF8DA" class="svg-halo">≥ 1.1 m clear</text>
+                <!-- Full Santa at 1.6 m (x=290, y=212) -->
+                <circle cx="290" cy="212" r="18" fill="rgba(244,151,182,0.24)" stroke="#F497B6" stroke-width="1.8"/>
+                <text x="290" y="216" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#FFFFFF" font-weight="700">S</text>
+                <text x="74" y="206" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#F9BFD3" class="svg-halo">SANTA (1.75 m)</text>
+                <text x="74" y="219" text-anchor="middle" font-family="ui-monospace,monospace" font-size="8.8" fill="rgba(255,255,255,0.75)" class="svg-halo">Hovers beside tree</text>
+                <line x1="132" y1="212" x2="270" y2="212" stroke="rgba(244,151,182,0.50)" stroke-width="1"/>
 
-                <!-- Santa greeting hover at 1.6 m ahead (y = 316 - 106 = 210), offset left (x = 292) -->
-                <circle cx="292" cy="212" r="20" fill="rgba(244,151,182,0.22)" stroke="#F497B6" stroke-width="1.8"/>
-                <text x="292" y="216" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#FFFFFF" font-weight="700">S</text>
-                <text x="88" y="204" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#F9BFD3" class="svg-halo">SANTA GREETING</text>
-                <text x="88" y="217" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="rgba(255,255,255,0.75)" class="svg-halo">1.6 m · eye contact</text>
-                <line x1="146" y1="212" x2="270" y2="212" stroke="rgba(244,151,182,0.50)" stroke-width="1"/>
+                <!-- Mystery Gift -> PICO Space Pro drift (290, 212 -> 320, 248) -->
+                <path d="M298,224 C312,234 326,240 330,248" fill="none" stroke="#A78BFA" stroke-width="1.5" stroke-dasharray="3 2"/>
+                <rect x="323" y="242" width="14" height="12" rx="2.5" fill="rgba(167,139,250,0.42)" stroke="#DDD6FE" stroke-width="1.4"/>
+                <text x="556" y="246" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#DDD6FE" class="svg-halo">GIFT → PICO PRO</text>
+                <text x="556" y="258" text-anchor="middle" font-family="ui-monospace,monospace" font-size="8.8" fill="rgba(255,255,255,0.72)" class="svg-halo">Drifts in · tap to unbox</text>
+                <line x1="339" y1="248" x2="484" y2="248" stroke="rgba(167,139,250,0.48)" stroke-width="1"/>
 
-                <!-- Distance arc 0.35 m wrist watch zone -->
-                <path d="M294,296 A34,34 0 0,1 346,296" fill="none" stroke="#6BA5FF" stroke-width="2.2"/>
-                <text x="546" y="300" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#9EC5FF" class="svg-halo">WATCH ZONE · 0.35 m</text>
-                <line x1="348" y1="296" x2="478" y2="296" stroke="rgba(107,165,255,0.45)" stroke-width="1"/>
+                <!-- Mini Santa (0.90 m ahead = y 266) + Floating Hat (+0.30 m right, -0.10 m closer = x 340, y 273) -->
+                <circle cx="320" cy="268" r="10" fill="rgba(244,151,182,0.34)" stroke="#F497B6" stroke-width="1.6"/>
+                <circle cx="344" cy="274" r="6" fill="#F5D38C" stroke="#FFFFFF" stroke-width="1.2"/>
+                <path d="M342,272 Q332,262 323,267" fill="none" stroke="#F5D38C" stroke-width="1.2" stroke-dasharray="2 2"/>
+                <text x="556" y="286" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#F5D38C" class="svg-halo">HAT ZONE · 0.80–0.90 m</text>
+                <text x="556" y="298" text-anchor="middle" font-family="ui-monospace,monospace" font-size="8.8" fill="rgba(255,255,255,0.72)" class="svg-halo">Mini Santa 0.63 m + hat</text>
+                <line x1="352" y1="274" x2="482" y2="288" stroke="rgba(245,211,140,0.48)" stroke-width="1"/>
 
                 <!-- User marker -->
-                <circle cx="320" cy="316" r="13" fill="#FFFFFF" stroke="#2563EB" stroke-width="3"/>
-                <text x="320" y="348" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#FFFFFF" font-weight="600">USER (0, 0)</text>
+                <circle cx="320" cy="326" r="13" fill="#FFFFFF" stroke="#2563EB" stroke-width="3"/>
+                <text x="320" y="356" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11" fill="#FFFFFF" font-weight="600">USER (0, 0)</text>
 
-                <!-- Spiral descent callout -->
-                <text x="548" y="138" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#F5D38C" class="svg-halo">Spiral descent</text>
-                <text x="548" y="151" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" fill="rgba(255,255,255,0.68)" class="svg-halo">through open portal</text>
+                <!-- Back wall clearance callout -->
+                <line x1="348" y1="74" x2="348" y2="112" stroke="rgba(99,240,200,0.65)" stroke-width="1.2"/>
+                <text x="356" y="104" font-family="ui-monospace,monospace" font-size="9.2" fill="#8DF8DA" class="svg-halo">≥ 0.85 m clear</text>
 
-                <!-- Distance lines from user -->
-                <line x1="320" y1="316" x2="342" y2="182" stroke="rgba(255,255,255,0.22)" stroke-dasharray="2 3"/>
-                <text x="320" y="430" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="rgba(210,225,248,0.66)">Real-world walls act as a natural stencil boundary for the sky world</text>
+                <text x="320" y="428" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.8" fill="rgba(210,225,248,0.66)">Real-world walls stencil the 6K sky · 180-sprite snow fills the room volume</text>
               </svg>
             </div>
           </div>
@@ -3212,29 +3228,33 @@
 
                 <!-- 12m Dome arc -->
                 <path d="M74,98 Q329,6 584,98" fill="none" stroke="#A78BFA" stroke-width="2"/>
-                <text x="329" y="44" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#DDD6FE">12.0 m · 6K SKYDOME</text>
+                <text x="329" y="44" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#DDD6FE">12.0 m · 6144² WEBP SKYDOME</text>
 
                 <!-- 9.4m Constellations -->
-                <path d="M92,130 Q329,52 566,130" fill="none" stroke="#F5D38C" stroke-width="1.4" stroke-dasharray="4 5"/>
-                <text x="329" y="84" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#FDE6B0">9.4 m · CONSTELLATIONS (32°–84° EL)</text>
+                <path d="M92,134 Q329,56 566,134" fill="none" stroke="#F5D38C" stroke-width="1.4" stroke-dasharray="4 5"/>
+                <text x="329" y="88" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#FDE6B0">9.4 m · CONSTELLATIONS (32°–84° EL)</text>
 
                 <!-- Aurora ~6-8m -->
-                <path d="M126,154 Q329,96 532,154" fill="none" stroke="#63F0C8" stroke-width="3.6" opacity="0.65"/>
-                <text x="329" y="122" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#8DF8DA">6–8 m · 3D AURORA CURTAINS</text>
+                <path d="M126,166 Q329,108 532,166" fill="none" stroke="#63F0C8" stroke-width="3.6" opacity="0.68"/>
+                <text x="329" y="132" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#8DF8DA">6–8 m · 3D AURORA CURTAINS</text>
 
-                <!-- Santa orbit plane 4.5m -->
-                <line x1="150" y1="168" x2="508" y2="168" stroke="#F497B6" stroke-width="1.6" stroke-dasharray="6 5"/>
-                <circle cx="420" cy="168" r="5" fill="#F497B6"/>
-                <text x="329" y="162" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#F9BFD3">~4.5 m · SANTA ORBIT PLANE</text>
-
-                <!-- Spiral descent curve -->
-                <path d="M420,168 C420,206 348,220 342,272" fill="none" stroke="#F5D38C" stroke-width="1.8" stroke-dasharray="4 3"/>
+                <!-- L->R ceiling slide label -->
+                <text x="329" y="204" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#FFFFFF">L → R CEILING SLIDE · SOUND 08 · 0.38 m FEATHER</text>
 
                 <!-- Ceiling line at 2.75 m (y = 214) -->
                 <line x1="74" y1="214" x2="584" y2="214" stroke="#63F0C8" stroke-width="2.4"/>
                 <!-- Wall wash curtains (0.42 m) -->
                 <line x1="74" y1="214" x2="74" y2="246" stroke="#63F0C8" stroke-width="4" opacity="0.5"/>
                 <line x1="584" y1="214" x2="584" y2="246" stroke="#63F0C8" stroke-width="4" opacity="0.5"/>
+                <!-- Subtle 180-sprite snow motes inside room -->
+                <g fill="#BAE6FD" opacity="0.65">
+                  <circle cx="132" cy="236" r="1.6"/><circle cx="192" cy="248" r="1.4"/><circle cx="246" cy="232" r="1.8"/>
+                  <circle cx="308" cy="244" r="1.4"/><circle cx="386" cy="236" r="1.7"/><circle cx="430" cy="252" r="1.5"/>
+                  <circle cx="512" cy="240" r="1.6"/><circle cx="546" cy="264" r="1.3"/><circle cx="218" cy="272" r="1.2"/>
+                  <circle cx="362" cy="264" r="1.4"/><circle cx="520" cy="296" r="1.5"/><circle cx="116" cy="284" r="1.3"/>
+                </g>
+                <text x="190" y="232" text-anchor="middle" font-family="ui-monospace,monospace" font-size="8.8" fill="#BAE6FD" class="svg-halo">180-sprite snow (5× denser)</text>
+
                 <!-- Real room walls -->
                 <line x1="74" y1="214" x2="74" y2="392" stroke="rgba(255,255,255,0.55)" stroke-width="2"/>
                 <line x1="584" y1="214" x2="584" y2="392" stroke="rgba(255,255,255,0.55)" stroke-width="2"/>
@@ -3248,42 +3268,59 @@
                   <text x="64" y="396">0.00 m</text>
                 </g>
 
-                <!-- User (x=156, eye at y=292) -->
-                <g transform="translate(156, 392)">
+                <!-- User (x=142, eye at y=292) -->
+                <g transform="translate(142, 392)">
                   <line x1="0" y1="0" x2="0" y2="-86" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
                   <circle cx="0" cy="-100" r="10" fill="#FFFFFF"/>
                   <rect x="4" y="-104" width="9" height="6" rx="2" fill="#2563EB"/>
-                  <!-- Watch wrist at 0.35 m -->
-                  <line x1="0" y1="-68" x2="28" y2="-76" stroke="#6BA5FF" stroke-width="2.2"/>
-                  <circle cx="30" cy="-77" r="4" fill="#6BA5FF"/>
+                  <!-- Natural reaching hand toward Santa's hat -->
+                  <line x1="0" y1="-68" x2="40" y2="-76" stroke="#F5D38C" stroke-width="2"/>
+                  <circle cx="42" cy="-77" r="3.5" fill="#F5D38C"/>
                   <text x="0" y="18" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#FFFFFF">USER</text>
                 </g>
 
-                <!-- Eye-line & comfortable upward gaze cone (15° to 52°) -->
-                <line x1="168" y1="292" x2="342" y2="292" stroke="rgba(255,255,255,0.22)" stroke-dasharray="3 3"/>
-                <line x1="168" y1="292" x2="306" y2="118" stroke="rgba(99,240,200,0.25)" stroke-dasharray="3 3"/>
-
-                <!-- Santa at 1.6 m (x=342, height 1.72 m -> 111 px, top y=281, clearance ~1.03 m!) -->
-                <g transform="translate(342, 392)">
-                  <line x1="0" y1="-178" x2="0" y2="-116" stroke="rgba(245,211,140,0.45)" stroke-dasharray="2 3"/>
-                  <text x="-8" y="-146" text-anchor="end" font-family="ui-monospace,monospace" font-size="9.5" fill="#F5D38C" class="svg-halo">~0.9–1.0 m</text>
-                  <path d="M-14 -12 L-10 -90 L10 -90 L14 -12 Z" fill="rgba(244,151,182,0.24)" stroke="#F497B6" stroke-width="1.6"/>
-                  <circle cx="0" cy="-102" r="9.5" fill="rgba(245,211,140,0.26)" stroke="#F5D38C" stroke-width="1.5"/>
-                  <text x="0" y="18" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#F9BFD3">SANTA · 1.6 m</text>
+                <!-- Mini Santa (0.63 m = 41 px) at 0.90 m ahead (x=236), floating at eye-comfort height -->
+                <g transform="translate(236, 336)">
+                  <path d="M-8 0 L-6 -30 L6 -30 L8 0 Z" fill="rgba(244,151,182,0.34)" stroke="#F497B6" stroke-width="1.4" stroke-dasharray="3 2"/>
+                  <circle cx="0" cy="-36" r="5.5" fill="rgba(245,211,140,0.34)" stroke="#F5D38C" stroke-width="1.3"/>
+                  <!-- Floating hat -->
+                  <polygon points="-24,-40 -18,-50 -12,-40" fill="#F497B6" stroke="#FFFFFF" stroke-width="1"/>
+                  <path d="M-16,-45 Q-8,-54 -1,-42" fill="none" stroke="#F5D38C" stroke-width="1.2" stroke-dasharray="2 2"/>
+                  <text x="0" y="74" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.2" fill="#F5D38C">MINI · 0.63 m</text>
                 </g>
 
-                <!-- Hero Tree at 2.05 m (x=456, height 1.95 m -> 126 px, top y=266, clearance 0.80 m) -->
-                <g transform="translate(456, 392)">
-                  <line x1="0" y1="-178" x2="0" y2="-130" stroke="rgba(99,240,200,0.5)" stroke-dasharray="2 3"/>
-                  <text x="6" y="-152" font-family="ui-monospace,monospace" font-size="9.5" fill="#8DF8DA">0.80 m</text>
-                  <polygon points="0,-126 -30,-8 30,-8" fill="rgba(99,240,200,0.20)" stroke="#63F0C8" stroke-width="1.8"/>
-                  <circle cx="0" cy="-129" r="4" fill="#F5D38C"/>
+                <!-- Smootherstep glide & grow arc (mini -> full Santa) -->
+                <path d="M244,306 C276,272 318,266 350,282" fill="none" stroke="#F5D38C" stroke-width="1.8" stroke-dasharray="4 3"/>
+                <text x="296" y="266" text-anchor="middle" font-family="ui-monospace,monospace" font-size="8.8" fill="#FDE6B0" class="svg-halo">hover &amp; grow</text>
+
+                <!-- Hovering Gift -> PICO Space Pro (x=276, chest height) -->
+                <g transform="translate(276, 326)">
+                  <rect x="-8" y="0" width="16" height="12" rx="2" fill="rgba(167,139,250,0.40)" stroke="#DDD6FE" stroke-width="1.3"/>
+                  <rect x="-6" y="-12" width="12" height="7" rx="3" fill="#6BA5FF" stroke="#FFFFFF" stroke-width="1"/>
+                  <text x="0" y="26" text-anchor="middle" font-family="ui-monospace,monospace" font-size="8.5" fill="#DDD6FE" class="svg-halo">PICO</text>
+                </g>
+
+                <!-- Full Santa at 1.6 m (x=362, height 1.75 m -> 113 px) -->
+                <g transform="translate(362, 392)">
+                  <line x1="0" y1="-178" x2="0" y2="-118" stroke="rgba(245,211,140,0.45)" stroke-dasharray="2 3"/>
+                  <text x="6" y="-146" font-family="ui-monospace,monospace" font-size="9.2" fill="#F5D38C" class="svg-halo">1.00 m</text>
+                  <path d="M-14 -12 L-10 -90 L10 -90 L14 -12 Z" fill="rgba(244,151,182,0.24)" stroke="#F497B6" stroke-width="1.6"/>
+                  <circle cx="0" cy="-103" r="9.5" fill="rgba(245,211,140,0.26)" stroke="#F5D38C" stroke-width="1.5"/>
+                  <text x="0" y="18" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#F9BFD3">SANTA · 1.75 m</text>
+                </g>
+
+                <!-- Hero Tree at 2.05 m (x=472, 25.7k opaque fir, ~2.15 m nominal auto-fit) -->
+                <g transform="translate(472, 392)">
+                  <line x1="0" y1="-178" x2="0" y2="-136" stroke="rgba(99,240,200,0.5)" stroke-dasharray="2 3"/>
+                  <text x="6" y="-154" font-family="ui-monospace,monospace" font-size="9.2" fill="#8DF8DA" class="svg-halo">0.60 m</text>
+                  <polygon points="0,-132 -32,-8 32,-8" fill="rgba(99,240,200,0.22)" stroke="#63F0C8" stroke-width="1.8"/>
+                  <circle cx="0" cy="-135" r="4" fill="#F5D38C"/>
                   <ellipse cx="0" cy="0" rx="44" ry="5" fill="rgba(245,211,140,0.35)"/>
-                  <text x="0" y="18" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#8DF8DA">TREE · 1.95 m</text>
+                  <text x="0" y="18" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#8DF8DA">FIR · 2.15 m</text>
                 </g>
 
                 <!-- Horizontal distance markers -->
-                <text x="329" y="428" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="rgba(210,225,248,0.68)">← 1.60 m →   ← 2.05 m →   (0.38 m feather · 0.42 m wall wash)</text>
+                <text x="329" y="428" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.8" fill="rgba(210,225,248,0.68)">0.90 m (Mini) · 1.60 m (Santa) · 2.05 m (Tree) · 0.38 m feather · 0.42 m wall wash</text>
               </svg>
             </div>
           </div>
@@ -3292,32 +3329,32 @@
         <div class="safety-row">
           <div class="card-soft">
             <h5 class="emerald">No Wall Clipping — Ever</h5>
-            <p>Santa’s <span class="mono">4.5 m</span> orbit, aurora curtains, and dome stars stay inside <span class="mono">PortalWorldComponent</span>. Only the gentle descent corridor crosses into Stage space.</p>
+            <p>The <span class="mono">6144²</span> sky, aurora &amp; constellations stay inside <span class="mono">PortalWorldComponent</span>. The floor reticle enforces a <span class="mono">0.85 m</span> wall margin (<span class="mono">1.15–3.40 m</span>).</p>
           </div>
           <div class="card-soft">
             <h5 class="gold">Low-Ceiling Auto-Fit</h5>
-            <p>If Room Capture detects <span class="mono">ceilingH &lt; 2.45 m</span>, tree height clamps gracefully to <span class="mono">0.72 × ceilingH</span> and Santa uses the <span class="mono">~1.48 m</span> hover-sleigh offset.</p>
+            <p>When Room Capture reports <span class="mono">ceilingH &lt; 2.45 m</span>, both the <span class="mono">25.7k</span> opaque Nordmann fir and <span class="mono">1.75 m</span> Santa scale gracefully to preserve headroom.</p>
           </div>
           <div class="card-soft">
             <h5 class="sky">Seated &amp; Standing Parity</h5>
-            <p>Constellations live at <span class="mono">32°–84°</span> elevation (hero Orion at <span class="mono">48°</span>), and both tree distance (<span class="mono">1.1–3.2 m</span>) and ceiling height remain manually tunable.</p>
+            <p>Mini Santa (<span class="mono">0.63 m</span>) &amp; hat spawn relative to <span class="mono">headY</span> (<span class="mono">0.90 m</span> ahead) with a <span class="mono">0.65 s</span> tap-to-fly fallback — effortless seated or standing.</p>
           </div>
         </div>
       </div>
     </section>
 
     <!-- ==================== SLIDE 10: 90 FPS PERFORMANCE BUDGET ==================== -->
-    <section class="slide" data-title="90 FPS Performance Budget" data-eyebrow="10 · Performance" data-desc="Frame time, triangle count, and VRAM memory budgets at 3840×2160 per eye.">
+    <section class="slide" data-title="90 FPS Performance Budget" data-eyebrow="10 · Performance" data-desc="Frame time, verified GLB triangle counts, 180-sprite snow upgrade (-97% tris), and VRAM budget.">
       <div class="slide-head">
         <div>
-          <div class="eyebrow"><span class="num">10 / 11</span><span class="dot"></span>90 FPS Performance &amp; Memory Budget</div>
-          <h2 class="slide-title">Cinema-grade magic <em>inside an 11.1 ms frame budget.</em></h2>
-          <p class="slide-sub">Driving dual <span class="mono">3840×2160</span> panels at <span class="mono">90 Hz</span> leaves zero room for careless overdraw or duplicate 6K textures. Keep <span class="mono">≥ 2.0 ms</span> thermal headroom.</p>
+          <div class="eyebrow"><span class="num">10 / 11</span><span class="dot"></span>90 FPS Performance &amp; Lush Snow Upgrade</div>
+          <h2 class="slide-title">Five times cozier snow. <em>97% fewer snow triangles.</em></h2>
+          <p class="slide-sub">Dual <span class="mono">3840×2160</span> at <span class="mono">90 Hz</span> leaves <span class="mono">11.1 ms</span>/frame. Swapping <span class="mono">36 × 372</span>-tri GLBs for <span class="mono">180 × 2</span>-tri sprites + GLB pre-warm widens headroom.</p>
         </div>
         <div class="seg-toggle" id="perfToggle" role="tablist" aria-label="Performance view filter">
           <button class="seg-btn is-active" data-mode="both" type="button">Compare Both</button>
-          <button class="seg-btn" data-mode="baseline" type="button">Baseline Today</button>
-          <button class="seg-btn" data-mode="finale" type="button">Full Finale</button>
+          <button class="seg-btn" data-mode="baseline" type="button">Before (36 GLBs)</button>
+          <button class="seg-btn" data-mode="finale" type="button">Upgraded Finale</button>
         </div>
       </div>
 
@@ -3325,8 +3362,8 @@
         <!-- Frame Time Stacked Bar Chart -->
         <div class="card perf-top">
           <div class="perf-box-hdr" style="margin-bottom:8px;">
-            <h4>Per-Frame GPU / Compositor Time (ms)</h4>
-            <span>Hard deadline: <strong class="rose">11.1 ms (90 FPS)</strong> · Sustained thermal target: <strong class="gold">≤ 9.5 ms</strong></span>
+            <h4>Per-Frame GPU / Compositor Budget (ms)</h4>
+            <span>Hard deadline: <strong class="rose">11.1 ms (90 FPS)</strong> · Thermal target: <strong class="gold">≤ 9.5 ms</strong></span>
           </div>
           <svg viewBox="0 0 1400 176" width="100%" height="176">
             <!-- X scale: 0..12 ms mapped to x=220..1280 (88.33 px/ms) -->
@@ -3350,81 +3387,88 @@
               <text x="750" y="146">6</text><text x="926.6" y="146">8</text><text x="1280" y="146">12</text>
             </g>
 
-            <!-- Row 1: Current Baseline = 6.0 ms (2.4 + 1.8 + 0.5 + 0.7 + 0.6 — same legend order!) -->
+            <!-- Row 1: Before (36 GLB Snow) = 8.2 ms (2.4 + 1.8 + 1.2 + 1.4 + 1.1 + 0.3) -->
             <g class="perf-bar-group" data-group="baseline">
-              <text x="204" y="48" text-anchor="end" font-size="14" font-weight="650" fill="#E2E8F0">Baseline Today</text>
-              <text x="204" y="64" text-anchor="end" font-family="ui-monospace,monospace" font-size="10.5" fill="#8DF8DA">5.1 ms headroom</text>
-              <rect x="220" y="30" width="212" height="36" rx="4" fill="#3B82F6"/>
-              <rect x="434" y="30" width="159" height="36" rx="4" fill="#8B5CF6"/>
-              <rect x="595" y="30" width="44" height="36" rx="4" fill="#10B981" opacity="0.78"/>
-              <rect x="641" y="30" width="60" height="36" rx="4" fill="#38BDF8"/>
-              <rect x="703" y="30" width="47" height="36" rx="4" fill="#F472B6"/>
-              <text x="764" y="53" font-family="ui-monospace,monospace" font-size="14" font-weight="700" fill="#8DF8DA">6.0 ms</text>
-              <text x="326" y="52" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#FFF">VST 2.4</text>
-              <text x="513" y="52" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#FFF">Sky 1.8</text>
+              <text x="204" y="48" text-anchor="end" font-size="13.5" font-weight="650" fill="#E2E8F0">Before (36 GLBs)</text>
+              <text x="204" y="64" text-anchor="end" font-family="ui-monospace,monospace" font-size="10.5" fill="#FCA5A5">2.9 ms headroom</text>
+              <rect x="220" y="30" width="210" height="36" rx="4" fill="#3B82F6"/>
+              <rect x="432" y="30" width="157" height="36" rx="4" fill="#8B5CF6"/>
+              <rect x="591" y="30" width="104" height="36" rx="4" fill="#10B981"/>
+              <rect x="697" y="30" width="122" height="36" rx="4" fill="#F59E0B"/>
+              <rect x="821" y="30" width="95" height="36" rx="4" fill="#38BDF8" opacity="0.88"/>
+              <rect x="918" y="30" width="26" height="36" rx="4" fill="#F472B6"/>
+              <text x="958" y="53" font-family="ui-monospace,monospace" font-size="13.5" font-weight="700" fill="#CBD5E1">8.2 ms</text>
+              <text x="325" y="52" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#FFF">VST 2.4</text>
+              <text x="510" y="52" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#FFF">Sky 1.8</text>
+              <text x="643" y="52" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#041F17" font-weight="700">Fir 1.2</text>
+              <text x="758" y="52" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#1F1202" font-weight="700">Hero 1.4</text>
+              <text x="868" y="52" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#041926" font-weight="700">Snow 1.1</text>
             </g>
 
-            <!-- Row 2: Full Finale Target = 8.7 ms (2.4 + 1.8 + 1.9 + 1.1 + 0.8 + 0.7) -->
+            <!-- Row 2: Upgraded Finale (180 Sprites) = 7.4 ms (2.4 + 1.8 + 1.2 + 1.4 + 0.3 + 0.3) -->
             <g class="perf-bar-group" data-group="finale">
-              <text x="204" y="102" text-anchor="end" font-size="14" font-weight="650" fill="#FFFFFF">Full Finale Target</text>
-              <text x="204" y="118" text-anchor="end" font-family="ui-monospace,monospace" font-size="10.5" fill="#F5D38C">2.4 ms headroom</text>
-              <rect x="220" y="84" width="212" height="36" rx="4" fill="#3B82F6"/>
-              <rect x="434" y="84" width="159" height="36" rx="4" fill="#8B5CF6"/>
-              <rect x="595" y="84" width="168" height="36" rx="4" fill="#10B981"/>
-              <rect x="765" y="84" width="97" height="36" rx="4" fill="#F59E0B"/>
-              <rect x="864" y="84" width="70" height="36" rx="4" fill="#38BDF8"/>
-              <rect x="936" y="84" width="52" height="36" rx="4" fill="#F472B6"/>
-              <text x="1002" y="107" font-family="ui-monospace,monospace" font-size="14" font-weight="700" fill="#FDE6B0">8.7 ms</text>
-              <text x="326" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#FFF">VST 2.4</text>
-              <text x="513" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#FFF">Sky 1.8</text>
-              <text x="679" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#041F17" font-weight="700">Tree 1.9</text>
-              <text x="813" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#1F1202" font-weight="700">Santa 1.1</text>
+              <text x="204" y="102" text-anchor="end" font-size="13.5" font-weight="650" fill="#FFFFFF">Upgraded Finale</text>
+              <text x="204" y="118" text-anchor="end" font-family="ui-monospace,monospace" font-size="10.5" fill="#8DF8DA">3.7 ms headroom</text>
+              <rect x="220" y="84" width="210" height="36" rx="4" fill="#3B82F6"/>
+              <rect x="432" y="84" width="157" height="36" rx="4" fill="#8B5CF6"/>
+              <rect x="591" y="84" width="104" height="36" rx="4" fill="#10B981"/>
+              <rect x="697" y="84" width="122" height="36" rx="4" fill="#F59E0B"/>
+              <rect x="821" y="84" width="25" height="36" rx="4" fill="#38BDF8"/>
+              <rect x="848" y="84" width="26" height="36" rx="4" fill="#F472B6"/>
+              <text x="888" y="107" font-family="ui-monospace,monospace" font-size="13.5" font-weight="700" fill="#8DF8DA">7.4 ms (−0.8 ms)</text>
+              <text x="325" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#FFF">VST 2.4</text>
+              <text x="510" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#FFF">Sky 1.8</text>
+              <text x="643" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#041F17" font-weight="700">Fir 1.2</text>
+              <text x="758" y="106" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#1F1202" font-weight="700">Hero 1.4</text>
             </g>
 
-            <!-- Compact color legend -->
-            <g font-size="11.5" fill="rgba(226,234,248,0.82)">
-              <rect x="220" y="160" width="12" height="10" rx="2" fill="#3B82F6"/><text x="238" y="169">Compositor / VST (2.4)</text>
-              <rect x="410" y="160" width="12" height="10" rx="2" fill="#8B5CF6"/><text x="428" y="169">6K Sky &amp; Aurora (1.8)</text>
-              <rect x="596" y="160" width="12" height="10" rx="2" fill="#10B981"/><text x="614" y="169">Real Tree + Shadows (1.9)</text>
-              <rect x="802" y="160" width="12" height="10" rx="2" fill="#F59E0B"/><text x="820" y="169">Sculpted Santa (1.1)</text>
-              <rect x="976" y="160" width="12" height="10" rx="2" fill="#38BDF8"/><text x="994" y="169">Snow + Stars + FX (0.8)</text>
-              <rect x="1166" y="160" width="12" height="10" rx="2" fill="#F472B6"/><text x="1184" y="169">Watch + Blessing UI (0.7)</text>
+            <!-- Compact color legend (spaced cleanly across x=220..1360) -->
+            <g font-size="11.2" fill="rgba(226,234,248,0.82)">
+              <rect x="220" y="160" width="12" height="10" rx="2" fill="#3B82F6"/><text x="238" y="169">VST (2.4)</text>
+              <rect x="330" y="160" width="12" height="10" rx="2" fill="#8B5CF6"/><text x="348" y="169">6K Sky &amp; Aurora (1.8)</text>
+              <rect x="516" y="160" width="12" height="10" rx="2" fill="#10B981"/><text x="534" y="169">25.7k Opaque Fir (1.2)</text>
+              <rect x="708" y="160" width="12" height="10" rx="2" fill="#F59E0B"/><text x="726" y="169">Santa + PICO + Gift (1.4)</text>
+              <rect x="920" y="160" width="12" height="10" rx="2" fill="#38BDF8"/><text x="938" y="169">Snow + Stars (1.1 → 0.3)</text>
+              <rect x="1136" y="160" width="12" height="10" rx="2" fill="#F472B6"/><text x="1154" y="169">3 Whisper Pills (0.3)</text>
             </g>
           </svg>
         </div>
 
         <!-- Bottom 2 charts: Triangles & VRAM -->
         <div class="perf-mid">
-          <!-- Triangles -->
+          <!-- Triangles (exact verified hero GLBs + snow upgrade comparison) -->
           <div class="card perf-box">
             <div class="perf-box-hdr">
-              <h4>Active Triangle Budget (.glb)</h4>
-              <span class="emerald">Peak ~73k / 80k cap</span>
+              <h4>Active Triangle Budget (.glb + sprites)</h4>
+              <span class="emerald">73.2k core (−13.0k snow)</span>
             </div>
-            <svg viewBox="0 0 640 230" width="100%" height="100%" style="flex:1;">
-              <!-- Scale: 0..45k -> width 340 px -->
-              <g font-size="12.5" fill="#E2E8F0">
-                <text x="0" y="32">Real Nordmann Fir</text>
-                <rect x="195" y="17" width="320" height="22" rx="6" fill="rgba(99,240,200,0.22)" stroke="#63F0C8" stroke-width="1.2"/>
-                <rect x="195" y="17" width="286" height="22" rx="6" fill="#10B981"/>
-                <text x="526" y="33" font-family="ui-monospace,monospace" font-size="11.5" fill="#8DF8DA">35–45k tris</text>
+            <svg viewBox="0 0 640 232" width="100%" height="100%" style="flex:1;">
+              <!-- Scale: 0..30k -> width 270 px (9 px/k), bars start x=188 -->
+              <g font-size="12" fill="#E2E8F0">
+                <text x="0" y="26">Santa + Hat GLBs</text>
+                <rect x="188" y="13" width="220" height="19" rx="5" fill="#F59E0B"/>
+                <rect x="410" y="13" width="21" height="19" rx="5" fill="#F472B6"/>
+                <text x="442" y="27" font-family="ui-monospace,monospace" font-size="11" fill="#FDE6B0">24.5k + 2.3k tris</text>
 
-                <text x="0" y="76">Real Sculpted Santa</text>
-                <rect x="195" y="61" width="188" height="22" rx="6" fill="rgba(245,211,140,0.22)" stroke="#F5D38C" stroke-width="1.2"/>
-                <rect x="195" y="61" width="166" height="22" rx="6" fill="#F59E0B"/>
-                <text x="394" y="77" font-family="ui-monospace,monospace" font-size="11.5" fill="#FDE6B0">20–25k tris</text>
+                <text x="0" y="64">Nordmann Fir (opaque)</text>
+                <rect x="188" y="51" width="231" height="19" rx="5" fill="#10B981"/>
+                <text x="430" y="65" font-family="ui-monospace,monospace" font-size="11" fill="#8DF8DA">25.7k tris (100% opaque)</text>
 
-                <text x="0" y="120">Sky Dome + 3 Aurora</text>
-                <rect x="195" y="105" width="38" height="22" rx="6" fill="#8B5CF6"/>
-                <text x="244" y="121" font-family="ui-monospace,monospace" font-size="11.5" fill="#DDD6FE">~4.5k tris (shipped)</text>
+                <text x="0" y="102">PICO Space Pro GLB</text>
+                <rect x="188" y="89" width="142" height="19" rx="5" fill="#A78BFA"/>
+                <text x="341" y="103" font-family="ui-monospace,monospace" font-size="11" fill="#DDD6FE">15.8k tris (photo-matched)</text>
 
-                <text x="0" y="164">36 Snow + 159 Stars</text>
-                <rect x="195" y="149" width="38" height="22" rx="6" fill="#38BDF8"/>
-                <text x="244" y="165" font-family="ui-monospace,monospace" font-size="11.5" fill="#BAE6FD">~4.5k tris (pooled)</text>
+                <text x="0" y="140">Sky Dome + 3 Aurora</text>
+                <rect x="188" y="127" width="41" height="19" rx="5" fill="#6366F1"/>
+                <text x="240" y="141" font-family="ui-monospace,monospace" font-size="11" fill="#C7D2FE">~4.5k tris</text>
 
-                <text x="0" y="208">Gifts, Candles &amp; Trim</text>
-                <rect x="195" y="193" width="34" height="22" rx="6" fill="#F472B6"/>
-                <text x="240" y="209" font-family="ui-monospace,monospace" font-size="11.5" fill="#FBCFE8">~4.0k tris</text>
+                <text x="0" y="178" fill="#FCA5A5">Old: 36 × 372 GLBs</text>
+                <rect x="188" y="165" width="121" height="19" rx="5" fill="rgba(248,113,113,0.28)" stroke="#F87171" stroke-width="1.2" stroke-dasharray="4 3"/>
+                <text x="320" y="179" font-family="ui-monospace,monospace" font-size="11" fill="#FCA5A5">13,392 tris (sparse)</text>
+
+                <text x="0" y="216" fill="#8DF8DA" font-weight="650">New: 180 × 2 Sprites</text>
+                <rect x="188" y="203" width="6" height="19" rx="3" fill="#38BDF8"/>
+                <text x="206" y="217" font-family="ui-monospace,monospace" font-size="11" fill="#8DF8DA" font-weight="650">360 tris (−97% · 5× cozier!)</text>
               </g>
             </svg>
           </div>
@@ -3435,7 +3479,7 @@
               <h4>GPU VRAM &amp; Texture Memory</h4>
               <span class="gold">−50% via single-theme eviction</span>
             </div>
-            <svg viewBox="0 0 640 230" width="100%" height="100%" style="flex:1;">
+            <svg viewBox="0 0 640 232" width="100%" height="100%" style="flex:1;">
               <!-- Scale: 0..450 MB -> width 430 px (0.955 px/MB) -->
               <g font-size="12.5" fill="#E2E8F0">
                 <text x="0" y="34" fill="rgba(226,232,240,0.62)">Naive (3× 6K kept)</text>
@@ -3443,11 +3487,11 @@
                 <text x="360" y="36" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11.5" fill="#FECACA">432 MB skies alone — OOM risk!</text>
 
                 <text x="0" y="86" font-weight="650">Ours (Full Finale)</text>
-                <!-- 144 MB sky = 138px, 24 tree = 23px, 20 santa = 19px, 30 misc = 29px -> total 218 MB = 209px -->
+                <!-- 144 MB sky = 138px, 24 tree = 23px, 28 santa+pico = 27px, 22 misc = 21px -> total ~218 MB = 209px -->
                 <rect x="155" y="70" width="138" height="30" rx="4" fill="#8B5CF6"/>
                 <rect x="295" y="70" width="23" height="30" rx="3" fill="#10B981"/>
-                <rect x="320" y="70" width="19" height="30" rx="3" fill="#F59E0B"/>
-                <rect x="341" y="70" width="29" height="30" rx="3" fill="#38BDF8"/>
+                <rect x="320" y="70" width="27" height="30" rx="3" fill="#F59E0B"/>
+                <rect x="349" y="70" width="21" height="30" rx="3" fill="#38BDF8"/>
                 <text x="382" y="90" font-family="ui-monospace,monospace" font-size="13" font-weight="700" fill="#8DF8DA">~218 MB total</text>
                 <text x="224" y="89" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#FFF">1× 6K · 144</text>
 
@@ -3456,12 +3500,11 @@
                 <rect x="192" y="122" width="68" height="24" rx="4" fill="rgba(99,240,200,0.45)"/>
                 <text x="272" y="139" font-family="ui-monospace,monospace" font-size="11.5" fill="#CBD5E1">36 MB sky (inSampleSize = 2) → ~110 MB</text>
               </g>
-              <g font-family="ui-monospace,monospace" font-size="10.8" fill="rgba(210,225,248,0.75)">
-                <text x="0" y="182" fill="#DDD6FE">■ 1× 6144² ARGB_8888: 144 MB</text>
-                <text x="245" y="182" fill="#8DF8DA">■ Tree 2K atlas: 24 MB</text>
-                <text x="440" y="182" fill="#FDE6B0">■ Santa 2K+1K: 20 MB</text>
-                <text x="0" y="206" fill="#BAE6FD">■ Aurora / Shadows / UI / Audio: ~30 MB</text>
-                <text x="295" y="206" fill="rgba(255,255,255,0.58)">android:largeHeap="true" enabled</text>
+              <g font-family="ui-monospace,monospace" font-size="10.6" fill="rgba(210,225,248,0.75)">
+                <text x="0" y="182" fill="#DDD6FE">■ 1× 6144² WebP decoded: 144 MB</text>
+                <text x="255" y="182" fill="#8DF8DA">■ Fir + Santa + PICO GLBs: ~52 MB</text>
+                <text x="0" y="206" fill="#BAE6FD">■ 180-sprite snow atlas + aurora + audio: ~22 MB</text>
+                <text x="352" y="206" fill="rgba(255,255,255,0.62)">23 GLBs = 9.3 MB on disk</text>
               </g>
             </svg>
           </div>
@@ -3469,20 +3512,20 @@
 
         <div class="guard-row">
           <div class="card-soft">
-            <h5>Alpha-Overdraw Discipline</h5>
-            <p>Use tight-cut <span class="mono">MASK</span> alpha-test on needle sprigs instead of deep translucent stacking; disable Santa entity in Act 0/1.</p>
+            <h5>100%-Opaque Nordmann Fir</h5>
+            <p>The <span class="mono">25.7k</span>-tri fir avoids deep translucent stacking on dual <span class="mono">4K</span> panels — crisp silhouettes with zero alpha-sort artifacts.</p>
           </div>
           <div class="card-soft">
-            <h5>Shared Materials &amp; Pools</h5>
-            <p>Bucket materials across stars (3 spectral classes), baubles (3 shaders), and 36 snowflakes — zero runtime allocations.</p>
+            <h5>180-Sprite Lush Snow</h5>
+            <p>Replaces <span class="mono">36 × 372</span>-tri GLBs (<span class="mono">13,392</span>) with <span class="mono">180 × 2</span>-tri layered billboards (<span class="mono">360 tris, −97%</span>) — <span class="mono">5×</span> cozier, zero allocs.</p>
+          </div>
+          <div class="card-soft">
+            <h5>Staggered GLB Pre-Warm</h5>
+            <p>Tree, gift &amp; PICO GLBs warm across separate idle frames during the hat intro; overlapping <span class="mono">smootherstep</span> keeps every beat silky.</p>
           </div>
           <div class="card-soft">
             <h5>0 Hz Compose Recomp</h5>
-            <p>60 Hz ECS loop mutates transforms &amp; opacity directly; Compose watch UI updates strictly on discrete state changes.</p>
-          </div>
-          <div class="card-soft">
-            <h5>Immediate Bitmap Recycle</h5>
-            <p><span class="mono">SingleActiveSkyTextureStore</span> decodes on <span class="mono">Dispatchers.IO</span>, uploads, recycles CPU bitmap, and closes the prior GPU handle.</p>
+            <p>Watch menu removed; 3 whisper pills update only on discrete phase changes. <span class="mono">SingleActiveSkyTextureStore</span> recycles bitmaps on IO.</p>
           </div>
         </div>
       </div>
@@ -3493,8 +3536,8 @@
       <div class="slide-head">
         <div>
           <div class="eyebrow"><span class="num">11 / 11</span><span class="dot"></span>Shipping Roadmap &amp; Contest Video Storyboard</div>
-          <h2 class="slide-title">Eight days to ship. <em>Forty seconds to win the judges.</em></h2>
-          <p class="slide-sub">Dec 16 → Dec 23 execution plan with content-review buffer before the Dec 24 deadline. Filter priorities or inspect each storyboard beat.</p>
+          <h2 class="slide-title">Seven days to ship. <em>Forty seconds to win the judges.</em></h2>
+          <p class="slide-sub">Dec 17 → Dec 23 execution plan with content-review buffer before the Dec 24 deadline. Filter priorities or inspect each storyboard beat.</p>
         </div>
         <div class="seg-toggle" id="rmToggle" role="tablist" aria-label="Roadmap priority filter">
           <button class="seg-btn is-active" data-prio="all" type="button">All</button>
@@ -3510,11 +3553,11 @@
           <div class="card rm-col p0 card-emerald" data-prio="p0">
             <div class="rm-hdr"><h3><span class="tag tag-emerald">P0</span> Must-Ship Core</h3><span class="rm-dates">Dec 16–19</span></div>
             <ul class="rm-list">
-              <li><span class="rm-chk"></span><span>Swap in realistic Nordmann fir (<span class="mono">≤45k</span>) &amp; sculpted Santa (<span class="mono">≤25k</span>) <span class="mono">.glb</span> assets</span></li>
-              <li><span class="rm-chk"></span><span>Act 2: <span class="mono">4.5 m</span> sky orbit + spiral descent inside <span class="mono">PortalWorldComponent</span></span></li>
-              <li><span class="rm-chk"></span><span>Floor contact shadows + warm <span class="mono">2400K</span> bounce pool under tree &amp; gifts</span></li>
-              <li><span class="rm-chk"></span><span>Cloud Crystal blessing card + 3D sleigh bells &amp; warm greeting audio</span></li>
-              <li><span class="rm-chk"></span><span>Watch drawer: 1-tap <strong>Call Santa</strong> &amp; <strong>Record Mode</strong> (0% UI)</span></li>
+              <li><span class="rm-chk"></span><span>✓ Shipped (<span class="mono">6b5f3b0</span>): <span class="mono">25.7k</span> opaque fir, <span class="mono">24.5k+2.3k</span> Santa &amp; <span class="mono">15.8k</span> PICO GLBs</span></li>
+              <li><span class="rm-chk"></span><span>✓ Shipped: pure diegetic ritual (hat → L→R sky → reticle → bloom → gift unbox)</span></li>
+              <li><span class="rm-chk"></span><span>✓ Shipped: watch menu removed; 3 whisper Cloud Crystal pills + <span class="mono">Replay Story</span></span></li>
+              <li><span class="rm-chk"></span><span>Overlapping <span class="mono">smootherstep</span> beats + staggered GLB pre-warm during hat intro</span></li>
+              <li><span class="rm-chk"></span><span>Snow upgrade: <span class="mono">36</span> GLBs (<span class="mono">13,392</span>) → <span class="mono">180 × 2</span>-tri sprites (<span class="mono">360 tris, −97%</span>)</span></li>
             </ul>
           </div>
           <div class="card rm-col p1 card-gold" data-prio="p1">
@@ -3530,7 +3573,7 @@
           <div class="card rm-col p2" data-prio="p2">
             <div class="rm-hdr"><h3><span class="tag tag-blue">P2</span> Polish &amp; Submit</h3><span class="rm-dates">Dec 22–23</span></div>
             <ul class="rm-list">
-              <li><span class="rm-chk"></span><span>Open-palm snow catching (<span class="mono">1 s</span> sparkle-melt) &amp; wrist/stone haptics</span></li>
+              <li><span class="rm-chk"></span><span>Open-palm snow catching (<span class="mono">1 s</span> sparkle-melt) &amp; hat/stone haptics</span></li>
               <li><span class="rm-chk"></span><span>Low-ceiling (<span class="mono">&lt;2.45 m</span>) auto-fit &amp; multi-room QA on Space Pro</span></li>
               <li><span class="rm-chk"></span><span>90 FPS frame-time trace, VRAM check &amp; clean release APK</span></li>
               <li><span class="rm-chk"></span><span>Capture 40 s showcase video on-device in cozy dim lighting</span></li>
@@ -3634,8 +3677,8 @@
                   <text x="122" y="50" text-anchor="middle" font-family="ui-monospace,monospace" font-size="8.5" fill="#8DF8DA">PICO SPACE PRO</text>
                 </svg>
               </div>
-              <h5>Watch &amp; Logo</h5>
-              <p>Quick glance at Cloud Crystal wrist watch, switch sky theme, fade to title end card.</p>
+              <h5>PICO Unbox &amp; Logo</h5>
+              <p>Tap the Mysterious Gift Box to spin the PICO Space Pro headset; fade to title end card.</p>
               <div class="sb-sfx">♪ Hearth + final chime</div>
             </div>
           </div>
@@ -3884,16 +3927,17 @@
     if (e.target === overviewDrawer) setOverview(false);
   });
 
-  // Slide 3: Interactive Act selection
+  // Slide 3: Interactive 5-beat selection
   const actCards = Array.from(document.querySelectorAll('#actCards .act-card'));
   const arcNodes = Array.from(document.querySelectorAll('#arcSvg .arc-node'));
   const arcBands = Array.from(document.querySelectorAll('#arcSvg .arc-band'));
   const arcHint = document.getElementById('arcActiveHint');
   const actTitles = [
-    'Act 0 · Quiet Real Room (0–3 s)',
-    'Act 1 · Stone-Gate Sky Reveal (3–14 s)',
-    'Act 2 · Santa’s Arrival & Personal Blessing (14–34 s)',
-    'Act 3 · The Living Christmas Tree Finale (34–55 s+)'
+    'Beat 0 · Put On Santa’s Hat (0.63 m mini + GLB pre-warm)',
+    'Beat 1 · Ceiling Glides Open L→R (Sound 08 + soft 4-wall)',
+    'Beat 2 · Choose Tree Spot (reticle → 25.7k opaque fir)',
+    'Beat 3 · Santa Grows & Tree Blooms (smootherstep + 180 snow)',
+    'Beat 4 · Unbox PICO Space Pro (15.8k + Replay Story card)'
   ];
 
   function selectAct(actIdx) {
@@ -3934,59 +3978,75 @@
     });
   });
 
-  // Slide 8: Exact computeGazeConeVisibility smoothstep simulator + hover buttons
-  const gazeSlider = document.getElementById('gazeSlider');
-  const gazeReadout = document.getElementById('gazeReadout');
-  const gazeZoneBadge = document.getElementById('gazeZoneBadge');
-  const gazeRay = document.getElementById('gazeRay');
-  const gazeDot = document.getElementById('gazeDot');
-  const ccPreviewArea = document.getElementById('ccPreviewArea');
-  const ccOpacityTag = document.getElementById('ccOpacityTag');
+  // Slide 8: Interactive overlapping smootherstep choreography scrubber + Cloud Crystal highlight
+  const choreoSlider = document.getElementById('choreoSlider');
+  const choreoReadout = document.getElementById('choreoReadout');
+  const choreoPhaseBadge = document.getElementById('choreoPhaseBadge');
+  const choreoCursor = document.getElementById('choreoCursor');
+  const choreoDot = document.getElementById('choreoDot');
+  const ccCardTag = document.getElementById('ccCardTag');
+  const ccSamples = Array.from(document.querySelectorAll('#ccDiegeticStack .cc-sample-wrap'));
 
-  function computeGazeVisibility(deg) {
-    const a = Math.abs(deg);
-    if (a <= 48) return 1.0;
-    if (a >= 58) return 0.0;
-    const t = (58 - a) / 10;
-    return t * t * (3 - 2 * t);
-  }
-
-  function updateGaze(deg) {
-    const alpha = computeGazeVisibility(deg);
-    const rad = (deg * Math.PI) / 180;
-    const len = 156;
-    const x2 = 280 + Math.sin(rad) * len;
-    const y2 = 196 - Math.cos(rad) * len;
-    gazeRay.setAttribute('x2', x2.toFixed(1));
-    gazeRay.setAttribute('y2', y2.toFixed(1));
-    gazeDot.setAttribute('cx', x2.toFixed(1));
-    gazeDot.setAttribute('cy', y2.toFixed(1));
-
-    const pct = Math.round(alpha * 100);
-    gazeReadout.textContent = deg + '° → α = ' + alpha.toFixed(2);
-    ccPreviewArea.style.opacity = Math.max(0.08, alpha).toFixed(2);
-    ccOpacityTag.textContent = 'Opacity: ' + pct + '% · Raycast ' + (alpha >= 0.015 ? 'ON' : 'OFF');
-
-    if (deg <= 48) {
-      gazeZoneBadge.textContent = 'VISIBLE · 100%';
-      gazeZoneBadge.className = 'tag tag-emerald';
-      gazeRay.setAttribute('stroke', '#63F0C8');
-      gazeDot.setAttribute('stroke', '#63F0C8');
-    } else if (deg < 58) {
-      gazeZoneBadge.textContent = 'FEATHER · ' + pct + '%';
-      gazeZoneBadge.className = 'tag tag-gold';
-      gazeRay.setAttribute('stroke', '#F5D38C');
-      gazeDot.setAttribute('stroke', '#F5D38C');
-    } else {
-      gazeZoneBadge.textContent = 'HIDDEN · 0%';
-      gazeZoneBadge.className = 'tag tag-muted';
-      gazeRay.setAttribute('stroke', '#94A3B8');
-      gazeDot.setAttribute('stroke', '#94A3B8');
+  function updateChoreo(pct) {
+    const p = Math.max(0, Math.min(100, pct));
+    const x = 118 + (p / 100) * 434;
+    if (choreoCursor) {
+      choreoCursor.setAttribute('x1', x.toFixed(1));
+      choreoCursor.setAttribute('x2', x.toFixed(1));
     }
+    if (choreoDot) choreoDot.setAttribute('cx', x.toFixed(1));
+
+    let label = 'Hat Intro + Pre-Warm';
+    let badge = 'BEAT 0 · HAT INTRO';
+    let badgeCls = 'tag tag-rose';
+    let activeCard = 'hat';
+    let cardLabel = 'Active: HatPromptMetrics (0.42 m)';
+
+    if (p >= 18 && p < 39) {
+      label = 'Sky L→R + Sound 08';
+      badge = 'BEAT 1 · SKY L→R';
+      badgeCls = 'tag tag-emerald';
+      activeCard = 'hat';
+      cardLabel = 'Active: Hat Docked · Sky Opening';
+    } else if (p >= 39 && p < 54) {
+      label = 'Floor Reticle';
+      badge = 'BEAT 2 · PLANT FIR';
+      badgeCls = 'tag tag-blue';
+      activeCard = 'reticle';
+      cardLabel = 'Active: ReticlePromptMetrics (0.48 m)';
+    } else if (p >= 54 && p < 78) {
+      label = 'Tree & Santa Bloom';
+      badge = 'BEAT 3 · GROW & BLOOM';
+      badgeCls = 'tag tag-gold';
+      activeCard = 'final';
+      cardLabel = 'Active: Santa Blessing + 180 Snow';
+    } else if (p >= 78) {
+      label = 'Gift → PICO Pro';
+      badge = 'BEAT 4 · UNBOX PICO';
+      badgeCls = 'tag tag-blue';
+      activeCard = 'final';
+      cardLabel = 'Active: Final Unboxing Card (Replay)';
+    }
+
+    if (choreoReadout) choreoReadout.textContent = p + '% · ' + label;
+    if (choreoPhaseBadge) {
+      choreoPhaseBadge.textContent = badge;
+      choreoPhaseBadge.className = badgeCls;
+    }
+    if (ccCardTag) ccCardTag.textContent = cardLabel;
+    ccSamples.forEach((el) => el.classList.toggle('is-lit', el.dataset.card === activeCard));
   }
-  if (gazeSlider) {
-    gazeSlider.addEventListener('input', () => updateGaze(Number(gazeSlider.value)));
-    updateGaze(Number(gazeSlider.value));
+
+  if (choreoSlider) {
+    choreoSlider.addEventListener('input', () => updateChoreo(Number(choreoSlider.value)));
+    ccSamples.forEach((el) => {
+      el.addEventListener('click', () => {
+        const target = el.dataset.card === 'hat' ? 10 : (el.dataset.card === 'reticle' ? 46 : 88);
+        choreoSlider.value = String(target);
+        updateChoreo(target);
+      });
+    });
+    updateChoreo(Number(choreoSlider.value));
   }
 
   // Slide 10: Performance filter toggle

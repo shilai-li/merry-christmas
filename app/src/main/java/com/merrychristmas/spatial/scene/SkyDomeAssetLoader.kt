@@ -3,8 +3,13 @@ package com.merrychristmas.spatial.scene
 import android.content.res.AssetManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ColorSpace
 import android.util.Log
 import com.merrychristmas.spatial.model.SkyTheme
+import com.pico.spatial.core.ecs.resource.TextureColorSpace
+import com.pico.spatial.core.ecs.resource.TextureCreateOption
+import com.pico.spatial.core.ecs.resource.TextureEncoding
+import com.pico.spatial.core.ecs.resource.TextureMipmapMode
 import com.pico.spatial.core.ecs.resource.TextureResource
 import java.io.FileNotFoundException
 import kotlinx.coroutines.Dispatchers
@@ -259,7 +264,15 @@ class SkyDomeAssetLoader(
             val loaded = SkyDomeLoadPipeline.loadWithOomFallback(
                 theme = theme,
                 decodeAtSampleSize = { sampleSize -> decodeAssetBitmap(theme, sampleSize) },
-                upload = { bitmap -> TextureResource.create(bitmap) },
+                upload = { bitmap ->
+                    val option = TextureCreateOption().apply {
+                        name = "sky_dome_${theme.name.lowercase()}"
+                        textureEncoding = TextureEncoding.SRGB
+                        colorSpace = TextureColorSpace.SRGB
+                        mipmapMode = TextureMipmapMode.GENERATE_ALL
+                    }
+                    TextureResource.create(bitmap, option)
+                },
                 recycle = { bitmap ->
                     if (!bitmap.isRecycled) {
                         bitmap.recycle()
@@ -286,6 +299,7 @@ class SkyDomeAssetLoader(
         val assetPath = SkyDomeAssetPaths.assetPathForTheme(theme)
         val options = BitmapFactory.Options().apply {
             inPreferredConfig = Bitmap.Config.ARGB_8888
+            inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB)
             inScaled = false
             inSampleSize = sampleSize
         }

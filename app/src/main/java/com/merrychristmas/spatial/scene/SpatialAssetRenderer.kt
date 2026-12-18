@@ -12,6 +12,7 @@ import com.pico.spatial.core.ecs.resource.PhysicallyBasedMaterial
 import com.pico.spatial.core.ecs.resource.UnlitMaterial
 import com.pico.spatial.core.math.Color4
 import com.pico.spatial.core.math.Vector3
+import kotlinx.coroutines.CancellationException
 
 /**
  * Swappable 3D asset boundary between Blender-exported `.glb` models and procedural fallbacks.
@@ -49,26 +50,28 @@ class GlbSpatialAssetRenderer(
     private val assetManager: AssetManager
 ) : SpatialAssetRenderer {
 
+    private val availableModelFiles: Set<String> by lazy {
+        runCatching { assetManager.list(SpatialAssetCatalog.MODELS_DIR)?.toSet().orEmpty() }
+            .getOrDefault(emptySet())
+    }
+
     override fun hasAuthoredAsset(assetId: SpatialAssetId): Boolean {
-        return SpatialAssetCatalog.isAssetAvailable(assetManager, assetId)
+        return assetId.fileName in availableModelFiles
     }
 
     override suspend fun loadAssetOrNull(assetId: SpatialAssetId): Entity? {
         if (!hasAuthoredAsset(assetId)) return null
-        return runCatching {
+        return try {
             Entity.loadSuspend(assetId.assetUri)
-        }.onFailure { error ->
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (error: Throwable) {
             Log.w(TAG, "Failed to load ${assetId.assetUri}; using procedural fallback: ${error.message}")
-        }.getOrNull()
+            null
+        }
     }
 
     override fun createProceduralFallback(assetId: SpatialAssetId): Entity {
-        if (assetId == SpatialAssetId.HERO_SANTA_HATLESS) {
-            return createHatlessSantaFallback()
-        }
-        if (assetId == SpatialAssetId.SANTA_HAT) {
-            return createSantaHatFallback()
-        }
         val root = Entity().apply { setName("fallback_${assetId.name.lowercase()}") }
         val meshEntity = Entity()
         val (mesh, material, yOffset) = when (assetId) {
@@ -196,42 +199,6 @@ class GlbSpatialAssetRenderer(
                 UnlitMaterial.create(BlendingMode.OPAQUE).apply {
                     setBaseColor(Color4(1.0f, 0.88f, 0.46f, 1f))
                 },
-                ChristmasSceneController.HERO_TREE_STAR_PIVOT_Y_METERS
-            )
-
-            SpatialAssetId.HERO_SANTA -> Triple(
-                MeshResource.createCylinder(height = 1.50f, radius = 0.26f),
-                PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
-                    setBaseColor(Color4(0.58f, 0.08f, 0.12f, 1f))
-                },
-                0.75f
-            )
-
-            SpatialAssetId.HERO_SANTA_HATLESS -> error("Handled by createHatlessSantaFallback")
-
-            SpatialAssetId.SANTA_HAT -> error("Handled by createSantaHatFallback")
-
-            SpatialAssetId.MYSTERY_GIFT_BASE -> Triple(
-                MeshResource.createBox(Vector3(0.30f, 0.19f, 0.30f), 0.014f),
-                PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
-                    setBaseColor(Color4(0.42f, 0.06f, 0.12f, 1f))
-                },
-                0.095f
-            )
-
-            SpatialAssetId.MYSTERY_GIFT_LID -> Triple(
-                MeshResource.createBox(Vector3(0.314f, 0.055f, 0.314f), 0.014f),
-                PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
-                    setBaseColor(Color4(0.86f, 0.72f, 0.40f, 1f))
-                },
-                0.195f
-            )
-
-            SpatialAssetId.PICO_SPACE_PRO -> Triple(
-                MeshResource.createBox(Vector3(0.18f, 0.085f, 0.11f), 0.03f),
-                PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
-                    setBaseColor(Color4(0.14f, 0.16f, 0.20f, 1f))
-                },
                 0f
             )
         }
@@ -243,72 +210,6 @@ class GlbSpatialAssetRenderer(
         root.addChild(meshEntity)
         mesh.close()
         material.close()
-        return root
-    }
-
-    private fun createHatlessSantaFallback(): Entity {
-        val root = Entity().apply { setName("fallback_hero_santa_hatless") }
-        val coatMesh = MeshResource.createCylinder(height = 1.24f, radius = 0.25f)
-        val coatMat = PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
-            setBaseColor(Color4(0.62f, 0.09f, 0.12f, 1f))
-        }
-        val headMesh = MeshResource.createSphere(radius = 0.145f)
-        val skinMat = PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
-            setBaseColor(Color4(0.95f, 0.78f, 0.66f, 1f))
-        }
-        val hairMesh = MeshResource.createSphere(radius = 0.138f)
-        val beardMesh = MeshResource.createSphere(radius = 0.115f)
-        val whiteMat = PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
-            setBaseColor(Color4(0.95f, 0.95f, 0.96f, 1f))
-        }
-        fun addPart(name: String, mesh: MeshResource, mat: PhysicallyBasedMaterial, pos: Vector3) {
-            root.addChild(Entity().apply {
-                setName(name)
-                components.set(ModelComponent(mesh, mat))
-                components.set(TransformComponent().apply { setPosition(pos) })
-            })
-        }
-        addPart("fallback_santa_coat", coatMesh, coatMat, Vector3(0f, 0.62f, 0f))
-        addPart("fallback_santa_head", headMesh, skinMat, Vector3(0f, 1.38f, 0f))
-        addPart("fallback_santa_hair", hairMesh, whiteMat, Vector3(0f, 1.44f, -0.02f))
-        addPart("fallback_santa_beard", beardMesh, whiteMat, Vector3(0f, 1.29f, 0.085f))
-        coatMesh.close()
-        headMesh.close()
-        hairMesh.close()
-        beardMesh.close()
-        coatMat.close()
-        skinMat.close()
-        whiteMat.close()
-        return root
-    }
-
-    private fun createSantaHatFallback(): Entity {
-        // Local origin (0, 0, 0) matches the center of the lower fur-brim opening, +Z forward
-        val root = Entity().apply { setName("fallback_santa_hat") }
-        val brimMesh = MeshResource.createCylinder(height = 0.065f, radius = 0.155f)
-        val capMesh = MeshResource.createCone(height = 0.25f, radius = 0.135f)
-        val pomMesh = MeshResource.createSphere(radius = 0.042f)
-        val whiteMat = PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
-            setBaseColor(Color4(0.96f, 0.96f, 0.97f, 1f))
-        }
-        val redMat = PhysicallyBasedMaterial.create(BlendingMode.OPAQUE).apply {
-            setBaseColor(Color4(0.68f, 0.08f, 0.12f, 1f))
-        }
-        fun addPart(name: String, mesh: MeshResource, mat: PhysicallyBasedMaterial, pos: Vector3) {
-            root.addChild(Entity().apply {
-                setName(name)
-                components.set(ModelComponent(mesh, mat))
-                components.set(TransformComponent().apply { setPosition(pos) })
-            })
-        }
-        addPart("fallback_hat_brim", brimMesh, whiteMat, Vector3(0f, 0.032f, 0f))
-        addPart("fallback_hat_cap", capMesh, redMat, Vector3(0f, 0.175f, 0f))
-        addPart("fallback_hat_pom", pomMesh, whiteMat, Vector3(0f, 0.305f, 0f))
-        brimMesh.close()
-        capMesh.close()
-        pomMesh.close()
-        whiteMat.close()
-        redMat.close()
         return root
     }
 
