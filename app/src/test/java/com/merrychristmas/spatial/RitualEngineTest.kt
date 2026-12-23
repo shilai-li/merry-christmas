@@ -41,7 +41,7 @@ class RitualEngineTest {
 
         // Opening past 0.02f hides the closed-ceiling intro pill
         engine.setTargetCeilingOpen(1f)
-        repeat(45) { engine.step(1f / 60f) }
+        repeat(90) { engine.step(1f / 60f) }
         assertTrue(engine.ceilingOpen > RitualEngine.INTRO_PROMPT_MAX_OPEN)
         assertFalse(engine.snapshotUiState().introPromptVisible)
     }
@@ -63,7 +63,7 @@ class RitualEngineTest {
 
         // Spring advances smoothly and emits SEAL_BREAK cue
         val cues = mutableListOf<RitualAudioCue>()
-        repeat(270) {
+        repeat(570) {
             cues.addAll(engine.step(1f / 60f))
         }
         assertEquals(1f, engine.ceilingOpen, 0.005f)
@@ -81,26 +81,26 @@ class RitualEngineTest {
 
         var prevOpen = 0f
         var maxVelocity = 0f
-        // Simulate 1.5 seconds (90 frames at 60 Hz)
-        repeat(90) {
+        // Simulate 4.0 seconds (240 frames at 60 Hz)
+        repeat(240) {
             engine.step(1f / 60f)
             assertTrue("Opening must be monotonically non-decreasing", engine.ceilingOpen >= prevOpen - 1e-6f)
             assertTrue("Opening must never overshoot 1.0", engine.ceilingOpen <= 1f)
             maxVelocity = maxOf(maxVelocity, kotlin.math.abs(engine.ceilingOpenVelocity))
             prevOpen = engine.ceilingOpen
         }
-        // Slower ceremonial glide: at 1.5s we are gracefully mid-glide (not already snapped open)
+        // Slow ceremonial glide (~8.5s): at 4.0s we are gracefully mid-glide (not already snapped open)
         assertTrue(
-            "0 -> 1 glide must take > 1.5s (was ${engine.ceilingOpen} at 1.5s)",
-            engine.ceilingOpen in 0.35f..0.80f
+            "0 -> 1 glide must take > 4.0s (was ${engine.ceilingOpen} at 4.0s)",
+            engine.ceilingOpen in 0.30f..0.65f
         )
         assertTrue(
             "Peak glide speed must stay within cap (${RitualEngine.MAX_CEILING_GLIDE_SPEED})",
             maxVelocity <= RitualEngine.MAX_CEILING_GLIDE_SPEED + 1e-4f
         )
 
-        // Continue to 4.5 seconds total (180 more frames) -> converges smoothly to ~1.0
-        repeat(180) {
+        // Continue to 9.5 seconds total (330 more frames) -> converges smoothly to ~1.0
+        repeat(330) {
             engine.step(1f / 60f)
             assertTrue(engine.ceilingOpen >= prevOpen - 1e-6f)
             assertTrue(engine.ceilingOpen <= 1f)
@@ -110,12 +110,12 @@ class RitualEngineTest {
 
         // Mirror check when closing 1 -> 0
         engine.setTargetCeilingOpen(0f)
-        repeat(90) { engine.step(1f / 60f) }
+        repeat(240) { engine.step(1f / 60f) }
         assertTrue(
-            "1 -> 0 close glide must also take > 1.5s (was ${engine.ceilingOpen} at 1.5s)",
-            engine.ceilingOpen in 0.20f..0.65f
+            "1 -> 0 close glide must also take > 4.0s (was ${engine.ceilingOpen} at 4.0s)",
+            engine.ceilingOpen in 0.35f..0.70f
         )
-        repeat(180) { engine.step(1f / 60f) }
+        repeat(330) { engine.step(1f / 60f) }
         assertEquals(0f, engine.ceilingOpen, 0.005f)
     }
 
@@ -285,7 +285,7 @@ class RitualEngineTest {
         assertTrue(emittedCues.contains(RitualAudioCue.RETICLE_READY))
 
         // Let the ceiling finish gliding smoothly to 1.0f while reticle stays 1.0f
-        repeat(60) { engine.step(1f / 60f) }
+        repeat(150) { engine.step(1f / 60f) }
         assertEquals(1f, engine.ceilingOpen, 0.001f)
         assertEquals(1f, engine.snapshotUiState().reticleRevealAlpha, 0.0001f)
         assertEquals(1f, engine.snapshotUiState().snowSwell, 0.0001f)
@@ -333,7 +333,7 @@ class RitualEngineTest {
         assertEquals(RitualPhase.CEILING_OPENING, engine.phase)
         assertEquals(0f, engine.targetCeilingOpen, 0.0001f)
         assertEquals(0f, engine.heroTreeGrowthProgress, 0.0001f)
-        repeat(300) {
+        repeat(570) {
             engine.step(1f / 60f)
             assertEquals("Closing after replay must never bounce back to CHOOSE_TREE_LOCATION", RitualPhase.CEILING_OPENING, engine.phase)
             assertEquals("Reticle must stay hidden while closing after replay", 0f, engine.snapshotUiState().reticleRevealAlpha, 1e-6f)
@@ -440,7 +440,7 @@ class RitualEngineTest {
 
         // Closing the ceiling during TREE_BLOOM keeps the grown tree alive
         engine.setTargetCeilingOpen(0f)
-        repeat(270) { engine.step(1f / 60f) }
+        repeat(570) { engine.step(1f / 60f) }
         assertEquals(0f, engine.ceilingOpen, 0.01f)
         assertEquals(RitualPhase.TREE_BLOOM, engine.phase)
         assertEquals(1f, engine.treeGrowthProgress, 0.001f)
@@ -647,7 +647,7 @@ class RitualEngineTest {
         var maxVelJump = 0f
         var chooseTreeTime = -1f
         var fullOpenTime = -1f
-        for (frame in 1..360) {
+        for (frame in 1..600) {
             engine.step(dt)
             val t = frame * dt
             val vel = engine.ceilingOpenVelocity
@@ -665,10 +665,10 @@ class RitualEngineTest {
                 break
             }
         }
-        assertTrue("Total glide should stay in cozy 3.2..3.7 s range (was $fullOpenTime)", fullOpenTime in 3.2f..3.7f)
+        assertTrue("Total glide should stay in slow 8.0..8.8 s range (was $fullOpenTime)", fullOpenTime in 8.0f..8.8f)
         assertTrue(
             "CHOOSE_TREE_LOCATION should enter before full open with overlap (tail=${fullOpenTime - chooseTreeTime})",
-            fullOpenTime - chooseTreeTime in 0.30f..0.85f
+            fullOpenTime - chooseTreeTime in 0.70f..2.20f
         )
         assertTrue("Ceiling glide velocity must remain smooth with no kink (maxJump=$maxVelJump)", maxVelJump < 0.025f)
 
@@ -702,7 +702,7 @@ class RitualEngineTest {
         assertEquals(0f, engine.snapshotUiState().snowSwell, 1e-6f)
         engine.setTargetCeilingOpen(1f)
         var prevSwell = 0f
-        repeat(240) {
+        repeat(540) {
             engine.step(1f / 60f)
             val snap = engine.snapshotUiState()
             val expected = RitualEngine.computeSnowSwell(snap.ceilingOpenProgress, snap.snowEnabled)
@@ -736,7 +736,7 @@ class RitualEngineTest {
         var prevAlpha = 0f
         var overlapFrames = 0
         var sessionAtReveal = -1
-        for (i in 0 until 300) {
+        for (i in 0 until 600) {
             engine.step(dt)
             val snap = engine.snapshotUiState()
             if (snap.phase == RitualPhase.CEILING_OPENING) {
@@ -759,10 +759,10 @@ class RitualEngineTest {
             }
         }
         assertEquals(RitualPhase.CHOOSE_TREE_LOCATION, engine.phase)
-        assertTrue("Overlap ramp should span ~0.4 s (frames=$overlapFrames)", overlapFrames in 18..40)
+        assertTrue("Overlap ramp should span ~1.0 s (frames=$overlapFrames)", overlapFrames in 40..90)
 
         // Remains 1.0f while choosing tree location as ceiling finishes gliding to 1.0f
-        repeat(60) {
+        repeat(150) {
             engine.step(dt)
             assertEquals(1f, engine.snapshotUiState().reticleRevealAlpha, 1e-6f)
         }
@@ -798,7 +798,7 @@ class RitualEngineTest {
         engine.updateDetectedPlanes(2.80f, 5.0f, 5.0f, 0.0f, 4)
 
         engine.setTargetCeilingOpen(1f)
-        for (i in 0 until 300) {
+        for (i in 0 until 600) {
             engine.step(1f / 60f)
             if (engine.phase == RitualPhase.CHOOSE_TREE_LOCATION) break
         }
@@ -820,16 +820,16 @@ class RitualEngineTest {
         // 2. Ceiling mid-glide reversal preserves smooth velocity without overshooting [0, 1]
         val rev = RitualEngine(skyOnlyMode = true)
         rev.setTargetCeilingOpen(1f)
-        repeat(90) { rev.step(1f / 60f) } // mid-glide
+        repeat(240) { rev.step(1f / 60f) } // mid-glide
         val velBeforeReverse = rev.ceilingOpenVelocity
-        assertTrue(velBeforeReverse > 0.25f)
+        assertTrue(velBeforeReverse > 0.15f)
         rev.setTargetCeilingOpen(0f)
         rev.step(1f / 60f)
         assertTrue(
             "Reversal must not cause an instant velocity jump (before=$velBeforeReverse, after=${rev.ceilingOpenVelocity})",
             kotlin.math.abs(rev.ceilingOpenVelocity - velBeforeReverse) < 0.05f
         )
-        repeat(360) {
+        repeat(540) {
             rev.step(1f / 60f)
             assertTrue(rev.ceilingOpen in 0f..1f)
         }

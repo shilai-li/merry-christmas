@@ -13,5 +13,6 @@ interface RitualControlCallbacks {
     fun onConfirmTreePlacement()
     fun onCycleSkyTheme()
     fun onTriggerSnowFlurry()
+    fun onRespawnBalloons()
     fun onReplayRitual()
 }

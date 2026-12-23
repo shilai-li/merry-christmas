@@ -181,11 +181,16 @@ fun TreeShowcaseDockView(
     callbacks: RitualControlCallbacks?,
     modifier: Modifier = Modifier
 ) {
-    if (state.skyOnlyMode || !state.treeShowcaseReady || state.hudHidden) {
+    val skyIsOpen = state.ceilingOpenProgress >= 0.5f
+    val showDock = if (state.skyOnlyMode) {
+        skyIsOpen && !state.hudHidden
+    } else {
+        state.treeShowcaseReady && !state.hudHidden
+    }
+    if (!showDock) {
         Box(modifier = modifier.fillMaxSize().background(Color.Transparent))
         return
     }
-    val skyIsOpen = state.ceilingOpenProgress >= 0.5f
     CloudCrystalGlassSurface(
         shape = RoundedCornerShape(TreeShowcaseDockMetrics.CornerRadiusDp),
         modifier = modifier.fillMaxSize(),
@@ -220,13 +225,23 @@ fun TreeShowcaseDockView(
                 icon = { tint -> SnowflakeGlyph(tint = tint, size = 13.dp) },
                 onClick = { callbacks?.onTriggerSnowFlurry() }
             )
-            CloudCrystalActionButton(
-                label = "Replay",
-                fontSize = 13.sp,
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
-                icon = { tint -> RefreshGlyph(tint = tint, size = 13.dp) },
-                onClick = { callbacks?.onReplayRitual() }
-            )
+            if (state.skyOnlyMode) {
+                CloudCrystalActionButton(
+                    label = "Balloons",
+                    fontSize = 13.sp,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                    icon = { tint -> RefreshGlyph(tint = tint, size = 13.dp) },
+                    onClick = { callbacks?.onRespawnBalloons() }
+                )
+            } else {
+                CloudCrystalActionButton(
+                    label = "Replay",
+                    fontSize = 13.sp,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp),
+                    icon = { tint -> RefreshGlyph(tint = tint, size = 13.dp) },
+                    onClick = { callbacks?.onReplayRitual() }
+                )
+            }
         }
     }
 }

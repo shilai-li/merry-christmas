@@ -1,0 +1,144 @@
+package com.merrychristmas.spatial.model
+
+import com.merrychristmas.spatial.spatial.DefaultRoomSurfaceProvider
+import com.merrychristmas.spatial.spatial.Vec3
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+import kotlin.random.Random
+
+/**
+ * Pure-Kotlin deterministic countdown scheduler between cracking the final balloon and opening
+ * the ceiling sky (`5.0 s` default), giving the user a beat to look up before the roof opens.
+ */
+class BalloonSkyOpenScheduler(
+    val delaySeconds: Float = DEFAULT_DELAY_SECONDS
+) {
+    init {
+        require(delaySeconds.isFinite() && delaySeconds >= 0f) {
+            "delaySeconds must be finite and non-negative (was $delaySeconds)"
+        }
+    }
+
+    var isPending: Boolean = false
+        private set
+
+    var remainingSeconds: Float = 0f
+        private set
+
+    /** Arms the countdown after the final closed-sky balloon pops. */
+    fun schedule() {
+        isPending = true
+        remainingSeconds = delaySeconds
+    }
+
+    /** Cancels any pending sky-open countdown (e.g., if the sky opens or closes manually). */
+    fun cancel() {
+        isPending = false
+        remainingSeconds = 0f
+    }
+
+    /**
+     * Advances the countdown by [dt] seconds. Returns `true` on the exact frame the delay
+     * finishes so the caller opens the ceiling sky once.
+     */
+    fun step(dt: Float): Boolean {
+        if (!isPending) return false
+        val safeDt = if (dt.isFinite() && dt > 0f) dt else 0f
+        remainingSeconds = (remainingSeconds - safeDt).coerceAtLeast(0f)
+        if (remainingSeconds <= 0f) {
+            isPending = false
+            remainingSeconds = 0f
+            return true
+        }
+        return false
+    }
+
+    companion object {
+        const val DEFAULT_DELAY_SECONDS: Float = 5.0f
+        const val BALLOON_WALL_MARGIN_METERS: Float = 0.45f
+        const val BALLOON_MIN_HEAD_CLEARANCE_METERS: Float = 0.80f
+        const val BALLOON_MIN_PAIR_SPACING_METERS: Float = 0.70f
+
+        /**
+         * Scatters [count] festive balloons across the entire room footprint (anywhere around the
+         * room in 360 degrees at varied heights and distances) while staying safely inside the
+         * walls, clear of the user's head, and comfortably below the ceiling.
+         */
+        fun generateRoomBalloonAnchors(
+            count: Int,
+            ceiling: CeilingPlacement,
+            floor: FloorPlacement,
+            headPos: Vec3,
+            seed: Int
+        ): List<Vec3> {
+            if (count <= 0) return emptyList()
+            val rng = Random(seed)
+            val usableHalfW = (ceiling.widthMeters * 0.5f - BALLOON_WALL_MARGIN_METERS).coerceAtLeast(0.75f)
+            val usableHalfD = (ceiling.depthMeters * 0.5f - BALLOON_WALL_MARGIN_METERS).coerceAtLeast(0.75f)
+            val yawRad = (ceiling.yawDegrees * PI / 180.0).toFloat()
+            val cosY = cos(yawRad)
+            val sinY = sin(yawRad)
+
+            val minY = (floor.yMeters + 1.05f).coerceAtLeast(headPos.y - 0.35f)
+            val maxY = maxOf(
+                minY + 0.15f,
+                minOf(ceiling.heightMeters - 0.48f, headPos.y + 0.65f)
+            )
+            val baseAngle = rng.nextFloat() * (2.0 * PI).toFloat()
+            val sectorStep = (2.0 * PI).toFloat() / count.toFloat()
+
+            val placed = ArrayList<Vec3>(count)
+            for (i in 0 until count) {
+                var bestCandidate: Vec3? = null
+                var bestScore = Float.NEGATIVE_INFINITY
+
+                for (attempt in 0 until 14) {
+                    val jitterAngle = (rng.nextFloat() - 0.5f) * sectorStep * 0.68f
+                    val angle = baseAngle + i * sectorStep + jitterAngle
+                    val radial = 0.34f + rng.nextFloat() * 0.58f
+                    val localX = cos(angle) * usableHalfW * radial
+                    val localZ = sin(angle) * usableHalfD * radial
+
+                    // Ceiling-local -> Stage world: local +X = (cosY, -sinY), local +Z = (sinY, cosY)
+                    val rawX = ceiling.centerXMeters + localX * cosY + localZ * sinY
+                    val rawZ = ceiling.centerZMeters - localX * sinY + localZ * cosY
+                    val (clampedX, clampedZ) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+                        x = rawX,
+                        z = rawZ,
+                        ceiling = ceiling,
+                        wallMarginMeters = BALLOON_WALL_MARGIN_METERS
+                    )
+
+                    val headDist = hypot(clampedX - headPos.x, clampedZ - headPos.z)
+                    var minPairDist = Float.POSITIVE_INFINITY
+                    for (prev in placed) {
+                        val d = hypot(clampedX - prev.x, clampedZ - prev.z)
+                        if (d < minPairDist) minPairDist = d
+                    }
+
+                    val heightFrac = ((i + 0.5f) / count.toFloat() + (rng.nextFloat() - 0.5f) * 0.36f)
+                        .coerceIn(0f, 1f)
+                    val y = minY + (maxY - minY) * heightFrac
+
+                    val candidate = Vec3(clampedX, y, clampedZ)
+                    val clearOfHead = headDist >= BALLOON_MIN_HEAD_CLEARANCE_METERS
+                    val clearOfPeers = minPairDist >= BALLOON_MIN_PAIR_SPACING_METERS
+                    if (clearOfHead && clearOfPeers) {
+                        bestCandidate = candidate
+                        break
+                    }
+                    val score = minOf(headDist, BALLOON_MIN_HEAD_CLEARANCE_METERS) +
+                        minOf(minPairDist, BALLOON_MIN_PAIR_SPACING_METERS)
+                    if (score > bestScore) {
+                        bestScore = score
+                        bestCandidate = candidate
+                    }
+                }
+                placed.add(bestCandidate ?: Vec3(ceiling.centerXMeters, (minY + maxY) * 0.5f, ceiling.centerZMeters))
+            }
+            return placed
+        }
+    }
+}

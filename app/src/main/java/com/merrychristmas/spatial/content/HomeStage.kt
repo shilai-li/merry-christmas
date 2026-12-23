@@ -139,13 +139,13 @@ private fun extractControllerSample(pose: ControllerPose?): ControllerPoseSample
 }
 
 /**
- * Root Full Space (`StageStyle.Mixed`) composable orchestrating the streamlined 3-phase
- * Mixed Reality Christmas sky & tree ritual:
- * 1. Clean closed room ceiling; swipe/drag left -> right (or tap `Open Sky`) to glide open the
- *    6K winter night sky, curved 3D aurora curtains, constellations, stars, and slow layered snow.
- * 2. Aim & tap the glowing floor reticle (or `Plant Tree`) to place the hero Nordmann fir.
- * 3. The Christmas tree blooms smoothly over 5.5 s and rests serenely beneath the open sky with
- *    replayable sky-tap, tree-tap, ceiling-swipe, and the compact Cloud Crystal showcase dock.
+ * Root Full Space (`StageStyle.Mixed`) composable orchestrating the Mixed Reality Christmas
+ * sky, snow & balloons experience (tree removed for lightweight, smooth 90 FPS performance):
+ * 1. Clean closed room ceiling with 5 festive floating Christmas balloons; pop all 5 (or tap
+ *    `Open Sky`) to glide open the 6K winter night sky, curved 3D aurora curtains, constellations,
+ *    stars, and slow layered snowfall.
+ * 2. Under the open sky, use the compact Cloud Crystal dock to cycle sky themes, trigger snow
+ *    flurries, close/open the sky, or respawn fresh balloons to pop in the snow.
  */
 @Composable
 fun HomeStage() {
@@ -153,13 +153,14 @@ fun HomeStage() {
     val scope = rememberCoroutineScope()
     val lengthConverter = LocalPhysicalLengthConverter.current
 
-    val engine = remember { RitualEngine(skyOnlyMode = false) }
+    val engine = remember { RitualEngine(skyOnlyMode = true) }
     val assetRenderer = remember(context) { GlbSpatialAssetRenderer(context.assets) }
     val sceneController = remember(assetRenderer, context, scope) {
         ChristmasSceneController(
             assetRenderer = assetRenderer,
             assetManager = context.assets,
-            externalScope = scope
+            externalScope = scope,
+            enableTree = false
         )
     }
     val soundEngine = remember(context) { HolidaySoundEngine(context, scope) }
@@ -291,12 +292,14 @@ fun HomeStage() {
             }
 
             override fun onOpenSky() {
+                sceneController.cancelPendingSkyOpenAfterBalloonPop()
                 sceneController.dismissAllBalloons()
                 engine.setTargetCeilingOpen(1f)
                 publishNow()
             }
 
             override fun onCloseSky() {
+                sceneController.cancelPendingSkyOpenAfterBalloonPop()
                 engine.setTargetCeilingOpen(0f)
                 publishNow()
             }
@@ -316,7 +319,13 @@ fun HomeStage() {
                 engine.triggerSnowFlurry(1f)
             }
 
+            override fun onRespawnBalloons() {
+                sceneController.respawnBalloonsUnderOpenSky()
+                engine.triggerSnowFlurry(0.55f)
+            }
+
             override fun onReplayRitual() {
+                sceneController.cancelPendingSkyOpenAfterBalloonPop()
                 activeSpatialDragOnCeilingRef.set(false)
                 twoHandDetector.reset()
                 engine.replayFullRitual()
@@ -649,6 +658,13 @@ fun HomeStage() {
                 lastProcessedHandSeq = handPacketSeq.get()
                 lastProcessedCtrlSeq = controllerPacketSeq.get()
 
+                // Open the ceiling sky 5 seconds after the final balloon is cracked
+                if (sceneController.stepPendingSkyOpenAfterBalloonPop(dt)) {
+                    engine.setTargetCeilingOpen(1f)
+                    engine.triggerSnowFlurry(0.85f)
+                    ControlPanelStateHolder.publish(engine.snapshotUiState())
+                }
+
                 val cues = engine.step(dt)
                 val openNow = engine.ceilingOpen
                 val realTimeSpeed = abs(openNow - prevCeilingOpen) / dt
@@ -784,22 +800,13 @@ fun HomeStage() {
                                 if (idx != null) {
                                     val allPopped = sceneController.popBalloon(idx)
                                     soundEngine.playBalloonPop(popIndex = idx, isFinal = allPopped)
-                                    if (allPopped) {
-                                        engine.setTargetCeilingOpen(1f)
-                                        ControlPanelStateHolder.publish(engine.snapshotUiState())
+                                    if (engine.ceilingOpen < 0.5f && engine.targetCeilingOpen < 0.5f) {
+                                        if (allPopped) {
+                                            sceneController.scheduleSkyOpenAfterBalloonPop()
+                                        }
+                                    } else {
+                                        engine.triggerSnowFlurry(if (allPopped) 1.0f else 0.70f)
                                     }
-                                }
-                            }
-
-                            targetName == ChristmasSceneController.ENTITY_RETICLE_INTERACT -> {
-                                if (engine.confirmTreePlacement()) {
-                                    ControlPanelStateHolder.publish(engine.snapshotUiState())
-                                }
-                            }
-
-                            targetName == ChristmasSceneController.ENTITY_TREE_INTERACT -> {
-                                if (!engine.skyOnlyMode) {
-                                    engine.onTreeTapped()
                                 }
                             }
                         }

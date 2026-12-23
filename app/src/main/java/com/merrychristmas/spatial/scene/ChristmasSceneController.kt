@@ -2,6 +2,7 @@ package com.merrychristmas.spatial.scene
 
 import android.content.res.AssetManager
 import android.util.Log
+import com.merrychristmas.spatial.model.BalloonSkyOpenScheduler
 import com.merrychristmas.spatial.model.CeilingPlacement
 import com.merrychristmas.spatial.model.FloorPlacement
 import com.merrychristmas.spatial.model.HeroTreeGrowthSnapshot
@@ -95,7 +96,8 @@ import kotlinx.coroutines.yield
 class ChristmasSceneController(
     private val assetRenderer: SpatialAssetRenderer,
     assetManager: AssetManager? = null,
-    externalScope: CoroutineScope? = null
+    externalScope: CoroutineScope? = null,
+    private val enableTree: Boolean = false
 ) {
     val sceneRoot: Entity = Entity().apply { setName("merry_christmas_root") }
     val ceilingInteractEntity: Entity = Entity().apply { setName(ENTITY_CEILING_INTERACT) }
@@ -185,10 +187,15 @@ class ChristmasSceneController(
     private val auroraMaterials = mutableListOf<UnlitMaterial>()
     private var portalComponent: PortalComponent? = null
 
-    // Beat 2: 180-Sprite 3-Tier Snowfall Pool, Tree Placement Reticle & Sprout Landing Ripple
+    // Beat 2: 180-Sprite Room Snowfall Pool + 160-Sprite Sky-Origin Portal Snowfall Pool
     private val snowfallRoot = Entity().apply { setName("snowfall_pool_root") }
     private val snowfallField = SnowfallField()
     private val snowflakeSlots = ArrayList<SnowflakeSpriteSlot>(SnowfallField.DEFAULT_FLAKE_COUNT)
+    private val skySnowfallRoot = Entity().apply { setName("sky_snowfall_pool_root") }
+    private val skySnowfallField = SkySnowfallField()
+    private val skySnowflakeSlots = ArrayList<SnowflakeSpriteSlot>(SkySnowfallField.DEFAULT_SKY_FLAKE_COUNT)
+    private var roomSnowFrontY: Float = Float.POSITIVE_INFINITY
+    private var roomSnowFrontInitialized: Boolean = false
     private val scratchHeadLocal = FloatArray(3)
     private val scratchSnowQuat = FloatArray(4)
 
@@ -251,9 +258,14 @@ class ChristmasSceneController(
     private val balloonPopped = BooleanArray(BALLOON_COUNT) { false }
     private val balloonPopFlash = FloatArray(BALLOON_COUNT) { 0f }
     private val balloonWorldPositions = Array(BALLOON_COUNT) { Vec3() }
-    private var balloonsAnchorFwdXZ: Vec3? = null
-    private var balloonsAnchorHeadPos: Vec3? = null
+    private val balloonRoomAnchors = arrayOfNulls<Vec3>(BALLOON_COUNT)
+    private var balloonRoomAnchorsReady: Boolean = false
+    private var balloonAnchorsLockedToRealRoom: Boolean = false
+    private var balloonSpawnRound: Int = 0
     private var balloonsAllPopped: Boolean = false
+    private var balloonsAllowWhenSkyOpen: Boolean = false
+    private var hasOpenedSkySinceBalloonReset: Boolean = false
+    private val balloonSkyOpenScheduler = BalloonSkyOpenScheduler()
     private var balloonsAppearProgress: Float = 1f
 
     // Pre-allocated radial explosion burst particles (BALLOON_COUNT * BURST_PER_BALLOON)
@@ -341,8 +353,10 @@ class ChristmasSceneController(
         setupCeilingSkyPortal()
         setupBalloonCluster()
         setupSnowfallSpritePool()
-        setupReticleAndRipple()
-        setupTreeHierarchy()
+        if (enableTree) {
+            setupReticleAndRipple()
+            setupTreeHierarchy()
+        }
 
         // Portal & its sibling PortalWorld live under portalRoot so they align flush with the
         // captured room ceiling's exact 3D center, yaw, and wall-to-wall dimensions.
@@ -366,9 +380,11 @@ class ChristmasSceneController(
         stageSpaceRoot.addChild(balloonsRoot)
         stageSpaceRoot.addChild(burstParticlesRoot)
         stageSpaceRoot.addChild(snowfallRoot)
-        stageSpaceRoot.addChild(treeReticleRoot)
-        stageSpaceRoot.addChild(landingRingEntity)
-        stageSpaceRoot.addChild(treeRoot)
+        if (enableTree) {
+            stageSpaceRoot.addChild(treeReticleRoot)
+            stageSpaceRoot.addChild(landingRingEntity)
+            stageSpaceRoot.addChild(treeRoot)
+        }
 
         // Pre-allocate floating Cloud Crystal pill pivots under stageSpaceRoot
         introPromptPivot.components.set(TransformComponent())
@@ -386,15 +402,17 @@ class ChristmasSceneController(
         sceneRoot.addChild(stageSpaceRoot)
 
         applySkyThemeMaterials(SkyTheme.NORDIC_EMERALD_AURORA)
-        applyTreeThemeLighting(
-            theme = TreeTheme.WARM_CLASSIC_GOLD,
-            skyTheme = SkyTheme.NORDIC_EMERALD_AURORA,
-            lightsIntensity = 0f,
-            foliageScale = 0f,
-            ceilingOpen = 0f,
-            shimmerIntensity = 0f,
-            time = 0f
-        )
+        if (enableTree) {
+            applyTreeThemeLighting(
+                theme = TreeTheme.WARM_CLASSIC_GOLD,
+                skyTheme = SkyTheme.NORDIC_EMERALD_AURORA,
+                lightsIntensity = 0f,
+                foliageScale = 0f,
+                ceilingOpen = 0f,
+                shimmerIntensity = 0f,
+                time = 0f
+            )
+        }
     }
 
     /**
@@ -452,8 +470,8 @@ class ChristmasSceneController(
         }
 
         if (released || !currentCoroutineContext().isActive) return
-        if (skyOnlyMode) {
-            Log.i(TAG, "Sky-only mode active; skipping hero tree asset preload")
+        if (!enableTree || skyOnlyMode) {
+            Log.i(TAG, "Tree disabled (sky/snow/balloons mode); skipping hero tree asset preload")
             return
         }
 
@@ -560,7 +578,7 @@ class ChristmasSceneController(
      * never contend with Stage 0 startup sky loads.
      */
     fun ensureTreeAssetsLoading() {
-        if (released || !treeAssetsLoadStarted.compareAndSet(false, true)) return
+        if (!enableTree || released || !treeAssetsLoadStarted.compareAndSet(false, true)) return
         treeAssetLoadJob = sceneScope.launch {
             if (authoredAssetsLoadStarted.get() && !skyPrewarmDone.isCompleted) {
                 skyPrewarmDone.await()
@@ -637,12 +655,13 @@ class ChristmasSceneController(
             interactEnabled = true
         )
 
-        // 3. 180-Sprite 3-Tier Snowfall Pool (masked cleanly along the open left->right edge)
+        // 3. Two-Stage Sky-to-Room Snowfall Pool (160 sky-origin flakes in portal + 180 room flakes)
         updateSnowfallPool(
             ceiling = ceiling,
             floor = floor,
             layout = portalLayout,
             headPos = headPos,
+            ceilingOpen = open,
             snowEnabled = uiState.snowEnabled,
             snowSwell = uiState.snowSwell,
             flurryIntensity = uiState.snowFlurryIntensity,
@@ -673,12 +692,21 @@ class ChristmasSceneController(
             dt = safeDt
         )
 
-        if (engine.skyOnlyMode) {
-            // Sky-only mode: guarantee reticle, ripple, tree, point lights & showcase dock stay disabled
+        if (!enableTree || engine.skyOnlyMode) {
+            // Sky, snow & balloons mode: keep reticle, ripple, tree & point lights disabled,
+            // and show the compact Cloud Crystal dock once the sky is open.
             if (!skyOnlyFinaleSuppressed) {
                 skyOnlyFinaleSuppressed = true
                 suppressAllFinaleEntities()
             }
+            updateSkyOnlyDock(
+                visible = open >= 0.5f && !uiState.hudHidden,
+                ceiling = ceiling,
+                floor = floor,
+                headPos = headPos,
+                headForwardXZ = headForwardXZ,
+                dt = safeDt
+            )
             return
         }
         skyOnlyFinaleSuppressed = false
@@ -740,6 +768,8 @@ class ChristmasSceneController(
         ownedScope?.cancel()
         mountedAssets.clear()
         snowflakeSlots.clear()
+        skySnowflakeSlots.clear()
+        balloonSkyOpenScheduler.cancel()
         burstSlots.clear()
         balloonBodyMaterials.clear()
         fairyHaloSlots.clear()
@@ -1114,8 +1144,29 @@ class ChristmasSceneController(
         return allDone
     }
 
+    /** Schedules the ceiling sky to open 5 seconds after the final balloon is cracked. */
+    fun scheduleSkyOpenAfterBalloonPop() {
+        hasOpenedSkySinceBalloonReset = false
+        balloonSkyOpenScheduler.schedule()
+    }
+
+    /** Cancels any pending post-balloon sky-open countdown. */
+    fun cancelPendingSkyOpenAfterBalloonPop() {
+        balloonSkyOpenScheduler.cancel()
+    }
+
+    /**
+     * Advances the post-balloon sky-open countdown by [dt] seconds.
+     * Returns `true` once the 5-second delay completes so the caller opens the ceiling sky.
+     */
+    fun stepPendingSkyOpenAfterBalloonPop(dt: Float): Boolean {
+        if (released) return false
+        return balloonSkyOpenScheduler.step(dt)
+    }
+
     /** Hides all balloons cleanly (e.g. if the sky is opened from the showcase dock). */
     fun dismissAllBalloons() {
+        balloonSkyOpenScheduler.cancel()
         for (i in 0 until BALLOON_COUNT) {
             balloonPopped[i] = true
             balloonPopFlash[i] = 0f
@@ -1123,18 +1174,31 @@ class ChristmasSceneController(
             setEnabledIfChanged(balloonInteractEntities[i], false)
         }
         balloonsAllPopped = true
+        balloonsAllowWhenSkyOpen = false
     }
 
-    /** Respawns all 5 balloons smoothly when the sky closes or the ritual replays. */
+    /** Respawns all 5 balloons smoothly scattered around the room when the sky closes or replays. */
     fun resetBalloonsForClosedSky() {
+        balloonSkyOpenScheduler.cancel()
         for (i in 0 until BALLOON_COUNT) {
             balloonPopped[i] = false
             balloonPopFlash[i] = 0f
+            balloonRoomAnchors[i] = null
             setEnabledIfChanged(balloonPivots[i], true)
             setEnabledIfChanged(balloonInteractEntities[i], true)
         }
+        balloonSpawnRound++
+        balloonRoomAnchorsReady = false
+        balloonAnchorsLockedToRealRoom = false
         balloonsAllPopped = false
+        hasOpenedSkySinceBalloonReset = false
         balloonsAppearProgress = 0f
+    }
+
+    /** Respawns all 5 festive balloons scattered across the room under the open snowy sky. */
+    fun respawnBalloonsUnderOpenSky() {
+        balloonsAllowWhenSkyOpen = true
+        resetBalloonsForClosedSky()
     }
 
     private suspend fun mountBalloonInstance(idx: Int, authored: Entity?) {
@@ -1266,12 +1330,19 @@ class ChristmasSceneController(
         dt: Float,
         time: Float
     ) {
-        // Respawn all 5 balloons smoothly whenever the sky closes again
-        if (balloonsAllPopped && ceilingOpen <= 0.02f && targetCeilingOpen <= 0.02f) {
-            resetBalloonsForClosedSky()
+        if (ceilingOpen > 0.08f) {
+            hasOpenedSkySinceBalloonReset = true
         }
-        // If sky opened externally (e.g. dock Open Sky), dismiss remaining balloons
-        if (!balloonsAllPopped && (ceilingOpen > 0.04f || targetCeilingOpen > 0.5f)) {
+        // Respawn all 5 balloons smoothly ONLY after the sky has opened and later closed again
+        // (never during the 5-second post-pop countdown before the roof opens).
+        if (ceilingOpen <= 0.02f && targetCeilingOpen <= 0.02f) {
+            balloonsAllowWhenSkyOpen = false
+            if (balloonsAllPopped && hasOpenedSkySinceBalloonReset && !balloonSkyOpenScheduler.isPending) {
+                resetBalloonsForClosedSky()
+            }
+        }
+        // If sky opened externally before the user respawned balloons under the open sky, dismiss them
+        if (!balloonsAllowWhenSkyOpen && !balloonsAllPopped && (ceilingOpen > 0.04f || targetCeilingOpen > 0.5f)) {
             dismissAllBalloons()
         }
 
@@ -1305,28 +1376,26 @@ class ChristmasSceneController(
         balloonsAppearProgress = (balloonsAppearProgress + dt / 0.65f).coerceIn(0f, 1f)
         val appearEase = RitualEngine.smootherstep(balloonsAppearProgress)
 
-        val fwdLen = hypot(headForwardXZ.x, headForwardXZ.z)
-        val curFwd = if (fwdLen.isFinite() && fwdLen > 0.1f) {
-            Vec3(headForwardXZ.x / fwdLen, 0f, headForwardXZ.z / fwdLen)
-        } else {
-            Vec3(0f, 0f, -1f)
+        // Scatter the 5 balloons across the entire room once per round (and re-scatter cleanly
+        // once if real-world PICO Room Capture locks in before any balloon has been cracked).
+        val shouldReseedForRealRoom = ceiling.source.isRealWorldLocked &&
+            !balloonAnchorsLockedToRealRoom &&
+            balloonPopped.none { it }
+        if (!balloonRoomAnchorsReady || shouldReseedForRealRoom) {
+            val seed = BALLOON_SCATTER_SEED_BASE + balloonSpawnRound * 7919
+            val generated = BalloonSkyOpenScheduler.generateRoomBalloonAnchors(
+                count = BALLOON_COUNT,
+                ceiling = ceiling,
+                floor = floor,
+                headPos = headPos,
+                seed = seed
+            )
+            for (i in 0 until BALLOON_COUNT) {
+                balloonRoomAnchors[i] = generated.getOrNull(i)
+            }
+            balloonRoomAnchorsReady = true
+            balloonAnchorsLockedToRealRoom = ceiling.source.isRealWorldLocked
         }
-        val prevFwd = balloonsAnchorFwdXZ
-        val anchorFwd = if (prevFwd == null || (prevFwd.x * curFwd.x + prevFwd.z * curFwd.z) < 0.60f) {
-            balloonsAnchorFwdXZ = curFwd
-            balloonsAnchorHeadPos = headPos
-            curFwd
-        } else {
-            prevFwd
-        }
-        val anchorHead = balloonsAnchorHeadPos ?: headPos
-        // Right-handed Y-up: userRight = cross(forward, up) = (-fz, fx)
-        val rx = -anchorFwd.z
-        val rz = anchorFwd.x
-
-        val rightOffsets = floatArrayOf(-0.46f, -0.23f, 0.0f, 0.23f, 0.46f)
-        val distOffsets = floatArrayOf(1.16f, 1.02f, 0.94f, 1.04f, 1.18f)
-        val heightOffsets = floatArrayOf(0.06f, 0.20f, -0.02f, 0.17f, 0.02f)
 
         for (i in 0 until BALLOON_COUNT) {
             if (balloonPopped[i]) {
@@ -1348,18 +1417,17 @@ class ChristmasSceneController(
             setEnabledIfChanged(balloonPivots[i], true)
             setEnabledIfChanged(balloonInteractEntities[i], true)
 
-            val rawX = anchorHead.x + anchorFwd.x * distOffsets[i] + rx * rightOffsets[i]
-            val rawZ = anchorHead.z + anchorFwd.z * distOffsets[i] + rz * rightOffsets[i]
+            val anchor = balloonRoomAnchors[i] ?: Vec3(ceiling.centerXMeters, headPos.y, ceiling.centerZMeters)
             val (cx, cz) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
-                x = rawX,
-                z = rawZ,
+                x = anchor.x,
+                z = anchor.z,
                 ceiling = ceiling,
-                wallMarginMeters = 0.32f
+                wallMarginMeters = 0.40f
             )
-            val bob = sin(time * (1.45f + i * 0.21f) + i * 1.35f) * 0.036f
+            val bob = sin(time * (1.35f + i * 0.21f) + i * 1.35f) * 0.045f
             val minY = floor.yMeters + 0.95f
-            val maxY = maxOf(minY, ceiling.heightMeters - 0.35f)
-            val baseY = (anchorHead.y + heightOffsets[i]).coerceIn(minY, maxY)
+            val maxY = maxOf(minY, ceiling.heightMeters - 0.42f)
+            val baseY = anchor.y.coerceIn(minY, maxY)
             val y = baseY + bob - (1f - appearEase) * 0.35f
             balloonWorldPositions[i] = Vec3(cx, y, cz)
 
@@ -1377,6 +1445,10 @@ class ChristmasSceneController(
     private fun setupSnowfallSpritePool() {
         snowfallRoot.components.set(TransformComponent())
         snowfallRoot.enabled = false
+
+        skySnowfallRoot.components.set(TransformComponent())
+        skySnowfallRoot.enabled = false
+        skyWorldEntity.addChild(skySnowfallRoot)
 
         val quadMesh = trackMesh(MeshResource.createPlane(width = 1f, height = 1f))
         val tierTextures = SnowSpriteTextures.createAllTierTextures()
@@ -1414,10 +1486,29 @@ class ChristmasSceneController(
             snowfallRoot.addChild(entity)
             snowflakeSlots.add(SnowflakeSpriteSlot(entity = entity, transform = transform))
         }
+
+        for (i in 0 until skySnowfallField.flakeCount) {
+            val tierIdx = skySnowfallField.tierIndices[i]
+            val transform = TransformComponent().apply {
+                setPosition(Vector3.ZERO)
+                setQuaternion(Quat.identity())
+                setScaleVector(Vector3(MIN_SCALE, MIN_SCALE, 1f))
+            }
+            val entity = Entity().apply {
+                setName("sky_snowflake_$i")
+                components.set(ModelComponent(quadMesh, tierMaterials[tierIdx]))
+                components.set(transform)
+                enabled = false
+            }
+            skySnowfallRoot.addChild(entity)
+            skySnowflakeSlots.add(SnowflakeSpriteSlot(entity = entity, transform = transform))
+        }
+        val totalFlakes = snowfallField.flakeCount + skySnowfallField.flakeCount
         Log.i(
             TAG,
-            "Initialized ${snowfallField.flakeCount}-flake 3-tier billboard snow pool " +
-                "(1 plane mesh = ${snowfallField.flakeCount * 2} tris, ${tierTextures.size} textures, ${tierMaterials.size} materials)"
+            "Initialized $totalFlakes-flake two-stage sky-to-room billboard snow pool " +
+                "(${skySnowfallField.flakeCount} sky + ${snowfallField.flakeCount} room, " +
+                "1 plane mesh = ${totalFlakes * 2} tris, ${tierTextures.size} textures, ${tierMaterials.size} materials)"
         )
     }
 
@@ -2459,12 +2550,122 @@ class ChristmasSceneController(
         floor: FloorPlacement,
         layout: CeilingPortalLayout,
         headPos: Vec3,
+        ceilingOpen: Float,
         snowEnabled: Boolean,
         snowSwell: Float,
         flurryIntensity: Float,
         dt: Float,
         time: Float
     ) {
+        // Convert head position into ceiling-local space once per frame for both sky & room billboards
+        SnowfallField.worldToCeilingLocalInto(
+            worldX = headPos.x,
+            worldY = headPos.y,
+            worldZ = headPos.z,
+            ceilingCenterX = ceiling.centerXMeters,
+            ceilingCenterZ = ceiling.centerZMeters,
+            ceilingYawDeg = ceiling.yawDegrees,
+            outXyz = scratchHeadLocal
+        )
+        val headLX = scratchHeadLocal[0]
+        val headLY = scratchHeadLocal[1]
+        val headLZ = scratchHeadLocal[2]
+        val quatOut = scratchSnowQuat
+
+        // --- Stage A: Sky-origin snowfall INSIDE skyWorldEntity (y in [0, +16 m] above roof) ---
+        val skyVis = if (snowEnabled && ceilingOpen.isFinite() && ceilingOpen > 0.015f) {
+            RitualEngine.smootherstep(((ceilingOpen - 0.015f) / 0.18f).coerceIn(0f, 1f))
+        } else {
+            0f
+        }
+        if (skyVis <= SnowfallField.MIN_ACTIVE_SWELL) {
+            val turnedOffSky = setEnabledIfChanged(skySnowfallRoot, false)
+            if (turnedOffSky || skySnowfallField.activeVisibleCount > 0) {
+                skySnowfallField.step(
+                    fullWidthMeters = layout.fullWidthMeters,
+                    fullDepthMeters = layout.fullDepthMeters,
+                    snowEnabled = false,
+                    skySnowVisibility = 0f,
+                    flurryIntensity = 0f,
+                    dt = 0f,
+                    timeSeconds = time
+                )
+            }
+        } else {
+            val skyVisibleCount = skySnowfallField.step(
+                fullWidthMeters = layout.fullWidthMeters,
+                fullDepthMeters = layout.fullDepthMeters,
+                snowEnabled = true,
+                skySnowVisibility = skyVis,
+                flurryIntensity = flurryIntensity,
+                dt = dt,
+                timeSeconds = time
+            )
+            setEnabledIfChanged(skySnowfallRoot, skyVisibleCount > 0)
+            if (skyVisibleCount > 0) {
+                val headPortalY = headLY - ceiling.heightMeters
+                val sPosX = skySnowfallField.posX
+                val sPosY = skySnowfallField.posY
+                val sPosZ = skySnowfallField.posZ
+                val sRollDeg = skySnowfallField.rollDegrees
+                val sScales = skySnowfallField.scaleMeters
+                val sSimVisible = skySnowfallField.visible
+                val sSlots = skySnowflakeSlots
+                val sCount = sSlots.size
+
+                for (i in 0 until sCount) {
+                    val slot = sSlots[i]
+                    val wantVisible = sSimVisible[i]
+                    val visibilityChanged = slot.lastEnabled != wantVisible
+                    if (visibilityChanged) {
+                        slot.entity.enabled = wantVisible
+                        slot.lastEnabled = wantVisible
+                    }
+                    if (!wantVisible) continue
+
+                    val fx = sPosX[i]
+                    val fy = sPosY[i]
+                    val fz = sPosZ[i]
+                    val renderScale = sScales[i]
+
+                    SnowfallField.computeBillboardWithRollInto(
+                        fromX = fx,
+                        fromY = fy,
+                        fromZ = fz,
+                        targetX = headLX,
+                        targetY = headPortalY,
+                        targetZ = headLZ,
+                        rollDegrees = sRollDeg[i],
+                        outXyzw = quatOut
+                    )
+                    val tc = slot.transform
+                    tc.setPosition(Vector3(fx, fy, fz))
+                    tc.setQuaternion(Quat(quatOut[0], quatOut[1], quatOut[2], quatOut[3]))
+                    if (visibilityChanged || abs(renderScale - slot.lastScale) > SNOW_SCALE_EPSILON) {
+                        tc.setScaleVector(Vector3(renderScale, renderScale, 1f))
+                        slot.lastScale = renderScale
+                    }
+                }
+            }
+        }
+
+        // --- Stage B: Room-side snowfall descending from the ceiling opening down to the floor ---
+        if (!snowEnabled || !ceilingOpen.isFinite() || ceilingOpen <= 0.04f) {
+            roomSnowFrontY = ceiling.heightMeters
+            roomSnowFrontInitialized = true
+        } else {
+            if (!roomSnowFrontInitialized || !roomSnowFrontY.isFinite()) {
+                roomSnowFrontY = ceiling.heightMeters
+                roomSnowFrontInitialized = true
+            }
+            val frontFloorTarget = floor.yMeters - SnowfallField.ARRIVAL_FRONT_FADE_BAND_METERS - 0.10f
+            if (roomSnowFrontY > frontFloorTarget) {
+                val safeFlurry = if (flurryIntensity.isFinite()) flurryIntensity.coerceIn(0f, 1f) else 0f
+                val frontSpeed = ROOM_SNOW_FRONT_SPEED_MPS * (1f + safeFlurry * 0.35f)
+                roomSnowFrontY = (roomSnowFrontY - frontSpeed * dt).coerceAtLeast(frontFloorTarget)
+            }
+        }
+
         val active = snowEnabled && snowSwell.isFinite() && snowSwell > SnowfallField.MIN_ACTIVE_SWELL
         if (!active) {
             val turnedOff = setEnabledIfChanged(snowfallRoot, false)
@@ -2479,7 +2680,8 @@ class ChristmasSceneController(
                     snowSwell = 0f,
                     flurryIntensity = 0f,
                     dt = 0f,
-                    timeSeconds = time
+                    timeSeconds = time,
+                    minVisibleY = roomSnowFrontY
                 )
             }
             return
@@ -2495,7 +2697,8 @@ class ChristmasSceneController(
             snowSwell = snowSwell,
             flurryIntensity = flurryIntensity,
             dt = dt,
-            timeSeconds = time
+            timeSeconds = time,
+            minVisibleY = roomSnowFrontY
         )
         setEnabledIfChanged(snowfallRoot, visibleCount > 0)
         if (visibleCount == 0) return
@@ -2515,20 +2718,6 @@ class ChristmasSceneController(
             lastSnowRootYaw = ceiling.yawDegrees
         }
 
-        // Convert head position into ceiling-local space once per frame for billboard orientation
-        SnowfallField.worldToCeilingLocalInto(
-            worldX = headPos.x,
-            worldY = headPos.y,
-            worldZ = headPos.z,
-            ceilingCenterX = ceiling.centerXMeters,
-            ceilingCenterZ = ceiling.centerZMeters,
-            ceilingYawDeg = ceiling.yawDegrees,
-            outXyz = scratchHeadLocal
-        )
-        val headLX = scratchHeadLocal[0]
-        val headLY = scratchHeadLocal[1]
-        val headLZ = scratchHeadLocal[2]
-
         val posX = snowfallField.posX
         val posY = snowfallField.posY
         val posZ = snowfallField.posZ
@@ -2536,7 +2725,6 @@ class ChristmasSceneController(
         val scales = snowfallField.scaleMeters
         val simVisible = snowfallField.visible
         val slots = snowflakeSlots
-        val quatOut = scratchSnowQuat
         val count = slots.size
 
         for (i in 0 until count) {
@@ -3031,6 +3219,69 @@ class ChristmasSceneController(
         }
     }
 
+    private fun updateSkyOnlyDock(
+        visible: Boolean,
+        ceiling: CeilingPlacement,
+        floor: FloorPlacement,
+        headPos: Vec3,
+        headForwardXZ: Vec3,
+        dt: Float
+    ) {
+        if (!visible) {
+            setEnabledIfChanged(showcaseDockPivot, false)
+            attachedShowcaseDockEntity?.let { setEnabledIfChanged(it, false) }
+            showcaseDockReveal = 0f
+            hasSmoothedShowcaseDockPos = false
+            lastShowcaseDockPivotScale = -1f
+            return
+        }
+        showcaseDockReveal = (showcaseDockReveal + dt / SHOWCASE_DOCK_REVEAL_SECONDS).coerceIn(0f, 1f)
+        setEnabledIfChanged(showcaseDockPivot, true)
+        attachedShowcaseDockEntity?.let { setEnabledIfChanged(it, true) }
+
+        val fwdLen = hypot(headForwardXZ.x, headForwardXZ.z)
+        val fx = if (fwdLen.isFinite() && fwdLen > 0.1f) headForwardXZ.x / fwdLen else 0f
+        val fz = if (fwdLen.isFinite() && fwdLen > 0.1f) headForwardXZ.z / fwdLen else -1f
+        val (clampedX, clampedZ) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+            x = headPos.x + fx * 1.15f,
+            z = headPos.z + fz * 1.15f,
+            ceiling = ceiling,
+            wallMarginMeters = 0.32f
+        )
+        val minY = floor.yMeters + 0.35f
+        val maxY = maxOf(minY, ceiling.heightMeters - 0.55f)
+        val targetPos = Vec3(clampedX, (headPos.y - 0.42f).coerceIn(minY, maxY), clampedZ)
+
+        if (!hasSmoothedShowcaseDockPos) {
+            hasSmoothedShowcaseDockPos = true
+            smoothedShowcaseDockPos = targetPos
+        } else {
+            val alpha = (1f - exp(-dt * 2.2f)).coerceIn(0f, 1f)
+            smoothedShowcaseDockPos = Vec3(
+                x = smoothedShowcaseDockPos.x + (targetPos.x - smoothedShowcaseDockPos.x) * alpha,
+                y = smoothedShowcaseDockPos.y + (targetPos.y - smoothedShowcaseDockPos.y) * alpha,
+                z = smoothedShowcaseDockPos.z + (targetPos.z - smoothedShowcaseDockPos.z) * alpha
+            )
+        }
+
+        val rot = computeBillboardFacingUser(smoothedShowcaseDockPos, headPos, maxPitchDegrees = 28f)
+        val pivotScale = 0.86f + 0.14f * RitualEngine.smootherstep(showcaseDockReveal)
+        applyPanelTransformIfChanged(
+            pivot = showcaseDockPivot,
+            pos = smoothedShowcaseDockPos,
+            rot = rot,
+            scale = pivotScale,
+            lastPos = lastShowcaseDockPos,
+            lastRot = lastShowcaseDockRot,
+            lastScale = lastShowcaseDockPivotScale,
+            onUpdated = { p, r, s ->
+                lastShowcaseDockPos = p
+                lastShowcaseDockRot = r
+                lastShowcaseDockPivotScale = s
+            }
+        )
+    }
+
     private fun updateTreeShowcaseDock(
         visible: Boolean,
         treeScale: Float,
@@ -3221,6 +3472,8 @@ class ChristmasSceneController(
 
         const val BALLOON_COUNT = 5
         private const val BURST_PARTICLES_PER_BALLOON = 12
+        private const val BALLOON_SCATTER_SEED_BASE = 20261225
+        private const val ROOM_SNOW_FRONT_SPEED_MPS = 0.48f
 
         // Hero Christmas tree GLB calibration constants (synced with @tree-quality exporter report)
         const val HERO_TREE_NOMINAL_HEIGHT_METERS = 2.073f

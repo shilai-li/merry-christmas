@@ -1048,10 +1048,10 @@ class RitualEngine(
         const val MAX_VALID_STAGE_COORD_METERS: Float = 50f
         const val SPRING_STIFFNESS: Float = 11.0f
         const val SPRING_DAMPING: Float = 7.0f
-        const val MAX_CEILING_GLIDE_SPEED: Float = 0.55f
+        const val MAX_CEILING_GLIDE_SPEED: Float = 0.25f
         const val MAX_CEILING_GLIDE_ACCEL: Float = 1.50f
-        const val CEILING_GLIDE_DURATION_SECONDS: Float = 3.5f
-        const val MIN_CEILING_GLIDE_DURATION_SECONDS: Float = 0.45f
+        const val CEILING_GLIDE_DURATION_SECONDS: Float = 8.5f
+        const val MIN_CEILING_GLIDE_DURATION_SECONDS: Float = 0.80f
         const val CEILING_JERK_SMOOTH_RATE: Float = 10.0f
 
         const val SNOW_SWELL_START_OPEN: Float = 0.12f

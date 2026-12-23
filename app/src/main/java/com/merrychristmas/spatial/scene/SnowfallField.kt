@@ -7,6 +7,7 @@ import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.hypot
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -204,7 +205,8 @@ class SnowfallField(
         snowSwell: Float,
         flurryIntensity: Float,
         dt: Float,
-        timeSeconds: Float
+        timeSeconds: Float,
+        minVisibleY: Float = Float.NEGATIVE_INFINITY
     ): Int {
         val safeSwell = if (snowEnabled && snowSwell.isFinite()) snowSwell.coerceIn(0f, 1f) else 0f
         if (safeSwell <= MIN_ACTIVE_SWELL || flakeCount == 0) {
@@ -301,11 +303,12 @@ class SnowfallField(
 
             val ceilFade = computeCeilingFade(y = y, topY = effectiveTopY, spanY = spanY)
             val floorFade = computeFloorFade(y = y, bottomY = bottomY, spanY = spanY)
+            val frontFade = computeArrivalFrontFade(y = y, minVisibleY = minVisibleY)
             val edgeFade = computeEdgeReveal(localX = x, openRightX = safeOpenRightX, fullWidth = safeWidth)
             val twinkle = 1f + sin(safeTime * twinkleFreqRadPerSec[i] + p1) * (shimmerAmplitude[i] * shimmerBoost)
 
             val finalScale = baseDiameterMeters[i] * swellGate * swellSizeFactor *
-                ceilFade * floorFade * edgeFade * twinkle * scaleBoost
+                ceilFade * floorFade * frontFade * edgeFade * twinkle * scaleBoost
             if (finalScale.isFinite() && finalScale >= MIN_VISIBLE_SCALE_METERS) {
                 scaleMeters[i] = finalScale
                 visible[i] = true
@@ -335,8 +338,9 @@ class SnowfallField(
 
         const val CEILING_CLEARANCE_METERS: Float = 0.04f
         const val FLOOR_CLEARANCE_METERS: Float = 0.04f
-        const val CEILING_FADE_BAND_METERS: Float = 0.36f
+        const val CEILING_FADE_BAND_METERS: Float = 0.14f
         const val FLOOR_FADE_BAND_METERS: Float = 0.42f
+        const val ARRIVAL_FRONT_FADE_BAND_METERS: Float = 0.45f
         const val EDGE_REVEAL_FEATHER_METERS: Float = 0.36f
         const val MIN_VISIBLE_SCALE_METERS: Float = 0.0008f
         const val NEAR_EYE_FADE_MIN_METERS: Float = 0.20f
@@ -366,6 +370,16 @@ class SnowfallField(
             if (!y.isFinite() || !bottomY.isFinite() || !spanY.isFinite()) return 0f
             val band = minOf(FLOOR_FADE_BAND_METERS, spanY.coerceAtLeast(0.4f) * 0.25f)
             return smoothstep01((y - bottomY) / band)
+        }
+
+        /**
+         * Descending snow arrival front mask so room snowflakes cascade progressively down from
+         * the open sky rather than popping in simultaneously at floor level.
+         */
+        fun computeArrivalFrontFade(y: Float, minVisibleY: Float): Float {
+            if (!y.isFinite()) return 0f
+            if (minVisibleY == Float.NEGATIVE_INFINITY || !minVisibleY.isFinite()) return 1f
+            return smoothstep01((y - minVisibleY) / ARRIVAL_FRONT_FADE_BAND_METERS)
         }
 
         /**
@@ -483,6 +497,209 @@ class SnowfallField(
             outXyzw[2] = ypw * sr + ypz * cr
             outXyzw[3] = ypw * cr - ypz * sr
         }
+
+        private fun smoothstep01(x: Float): Float {
+            if (!x.isFinite() || x <= 0f) return 0f
+            if (x >= 1f) return 1f
+            return x * x * (3f - 2f * x)
+        }
+
+        private fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
+    }
+}
+
+/**
+ * Pure-Kotlin, zero-allocation simulation for the sky-origin snowfall column rendered INSIDE
+ * `skyWorldEntity` (`PortalWorldComponent`) above the ceiling plane (`y in [0, SKY_TOP_HEIGHT_METERS]`).
+ *
+ * Because this column lives in the portal world, PICO's portal stencil automatically clips it to
+ * the open ceiling aperture while snowflakes visibly emerge high up in the starry night sky
+ * (`+16 m` above the roof), drift through a widening conical frustum, and pour straight down
+ * through the ceiling opening into the room.
+ */
+class SkySnowfallField(
+    val flakeCount: Int = DEFAULT_SKY_FLAKE_COUNT,
+    seed: Int = DEFAULT_SKY_SEED
+) {
+    init {
+        require(flakeCount >= 0) { "flakeCount must be non-negative (was $flakeCount)" }
+    }
+
+    val tierIndices: IntArray = IntArray(flakeCount)
+    val baseNormX: FloatArray = FloatArray(flakeCount)
+    val baseNormZ: FloatArray = FloatArray(flakeCount)
+    val baseDiameterMeters: FloatArray = FloatArray(flakeCount)
+    val fallSpeedMps: FloatArray = FloatArray(flakeCount)
+    val spinSpeedDegPerSec: FloatArray = FloatArray(flakeCount)
+
+    private val ampX: FloatArray = FloatArray(flakeCount)
+    private val freqX: FloatArray = FloatArray(flakeCount)
+    private val ampZ: FloatArray = FloatArray(flakeCount)
+    private val freqZ: FloatArray = FloatArray(flakeCount)
+    private val phase1: FloatArray = FloatArray(flakeCount)
+    private val phase2: FloatArray = FloatArray(flakeCount)
+    private val twinkleFreqRadPerSec: FloatArray = FloatArray(flakeCount)
+    private val shimmerAmplitude: FloatArray = FloatArray(flakeCount)
+
+    val uNormalized: FloatArray = FloatArray(flakeCount)
+    val rollDegrees: FloatArray = FloatArray(flakeCount)
+    val posX: FloatArray = FloatArray(flakeCount)
+    val posY: FloatArray = FloatArray(flakeCount)
+    val posZ: FloatArray = FloatArray(flakeCount)
+    val scaleMeters: FloatArray = FloatArray(flakeCount)
+    val visible: BooleanArray = BooleanArray(flakeCount)
+
+    var activeVisibleCount: Int = 0
+        private set
+
+    var smoothedFlurry: Float = 0f
+        private set
+
+    private var hasAnyVisible: Boolean = false
+
+    init {
+        val rng = Random(seed)
+        val twoPi = (2.0 * PI).toFloat()
+        for (i in 0 until flakeCount) {
+            val tier = SnowTier.forIndex(i)
+            tierIndices[i] = tier.index
+
+            val uFrac = ((i * GOLDEN_X + 0.31f) % 1f + (rng.nextFloat() - 0.5f) * 0.08f).coerceIn(0f, 1f)
+            val wFrac = ((i * GOLDEN_Z + 0.67f) % 1f + (rng.nextFloat() - 0.5f) * 0.08f).coerceIn(0f, 1f)
+            baseNormX[i] = uFrac * 2f - 1f
+            baseNormZ[i] = wFrac * 2f - 1f
+
+            uNormalized[i] = (((i * GOLDEN_Y) % 1f) * 0.92f + rng.nextFloat() * 0.08f).coerceIn(0f, 0.9999f)
+            baseDiameterMeters[i] = lerp(tier.minDiameterMeters, tier.maxDiameterMeters, rng.nextFloat())
+            fallSpeedMps[i] = lerp(tier.minFallSpeedMps, tier.maxFallSpeedMps, rng.nextFloat())
+
+            val spinSign = if (rng.nextBoolean()) 1f else -1f
+            spinSpeedDegPerSec[i] = spinSign * lerp(tier.minSpinSpeedDegPerSec, tier.maxSpinSpeedDegPerSec, rng.nextFloat())
+            rollDegrees[i] = rng.nextFloat() * 360f
+
+            ampX[i] = lerp(0.10f, 0.18f, rng.nextFloat())
+            freqX[i] = lerp(0.32f, 0.54f, rng.nextFloat())
+            ampZ[i] = lerp(0.10f, 0.17f, rng.nextFloat())
+            freqZ[i] = lerp(0.30f, 0.50f, rng.nextFloat())
+            phase1[i] = rng.nextFloat() * twoPi
+            phase2[i] = rng.nextFloat() * twoPi
+            twinkleFreqRadPerSec[i] = lerp(1.2f, 3.2f, rng.nextFloat())
+            shimmerAmplitude[i] = tier.shimmerAmplitude
+        }
+    }
+
+    /**
+     * Advances sky-origin snowflakes in portal-local coordinates (`y = 0` at the ceiling opening,
+     * `y = SKY_TOP_HEIGHT_METERS` high in the open winter sky).
+     */
+    fun step(
+        fullWidthMeters: Float,
+        fullDepthMeters: Float,
+        snowEnabled: Boolean,
+        skySnowVisibility: Float,
+        flurryIntensity: Float,
+        dt: Float,
+        timeSeconds: Float
+    ): Int {
+        val safeVis = if (snowEnabled && skySnowVisibility.isFinite()) skySnowVisibility.coerceIn(0f, 1f) else 0f
+        if (safeVis <= SnowfallField.MIN_ACTIVE_SWELL || flakeCount == 0) {
+            smoothedFlurry = 0f
+            activeVisibleCount = 0
+            if (hasAnyVisible) {
+                for (i in 0 until flakeCount) {
+                    visible[i] = false
+                    scaleMeters[i] = 0f
+                }
+                hasAnyVisible = false
+            }
+            return 0
+        }
+
+        val safeDt = if (dt.isFinite() && dt > 0f) dt else 0f
+        val safeTime = if (timeSeconds.isFinite()) timeSeconds else 0f
+        val safeWidth = if (fullWidthMeters.isFinite()) fullWidthMeters.coerceAtLeast(1.0f) else 4.6f
+        val safeDepth = if (fullDepthMeters.isFinite()) fullDepthMeters.coerceAtLeast(1.0f) else 4.6f
+        val baseHalfX = safeWidth * 0.52f
+        val baseHalfZ = safeDepth * 0.52f
+
+        val targetFlurry = if (flurryIntensity.isFinite()) flurryIntensity.coerceIn(0f, 1f) else 0f
+        if (safeDt > 0f) {
+            val blend = (1f - exp(-safeDt * SnowfallField.FLURRY_SMOOTH_RATE)).coerceIn(0f, 1f)
+            smoothedFlurry += (targetFlurry - smoothedFlurry) * blend
+        } else if (targetFlurry == 0f) {
+            smoothedFlurry = 0f
+        }
+
+        val speedBoost = 1f + smoothedFlurry * SnowfallField.FLURRY_SPEED_BOOST_FACTOR
+        val swirlBoost = 1f + smoothedFlurry * SnowfallField.FLURRY_SWIRL_BOOST_FACTOR
+        val scaleBoost = 1f + smoothedFlurry * SnowfallField.FLURRY_SCALE_BOOST_FACTOR
+        val invTravelScale = (safeDt * speedBoost) / SKY_EFFECTIVE_SPAN_METERS
+
+        var visibleCount = 0
+        for (i in 0 until flakeCount) {
+            var u = uNormalized[i] - fallSpeedMps[i] * invTravelScale
+            if (u < 0f || u >= 1f) {
+                u -= floor(u)
+                if (u >= 1f || !u.isFinite()) u = 0f
+            }
+            uNormalized[i] = u
+
+            // Non-linear height curve concentrates flakes gently near the lower sky while matching
+            // room-side entry speed at y -> 0 and giving deep parallax drift up to +16 m.
+            val y = SKY_TOP_HEIGHT_METERS * u.toDouble().pow(SKY_HEIGHT_EXPONENT).toFloat()
+
+            // Conical spread keeps the entire upward view frustum filled through the ceiling portal
+            val frustumSpread = 1f + y * SKY_FRUSTUM_SPREAD_PER_METER
+            val p1 = phase1[i]
+            val p2 = phase2[i]
+            val driftScale = (1f + y * 0.14f) * swirlBoost
+            val curlX = sin(safeTime * freqX[i] + p1 + y * 0.35f) * ampX[i] * driftScale
+            val curlZ = cos(safeTime * freqZ[i] + p2 + y * 0.31f) * ampZ[i] * driftScale
+
+            posX[i] = baseNormX[i] * baseHalfX * frustumSpread + curlX
+            posY[i] = y
+            posZ[i] = baseNormZ[i] * baseHalfZ * frustumSpread + curlZ
+
+            var roll = (rollDegrees[i] + spinSpeedDegPerSec[i] * safeDt) % 360f
+            if (roll < 0f) roll += 360f
+            rollDegrees[i] = roll
+
+            val topFade = smoothstep01((SKY_TOP_HEIGHT_METERS - y) / SKY_TOP_FADE_BAND_METERS)
+            val bottomFade = smoothstep01(y / SKY_BOTTOM_HANDOFF_METERS)
+            val altitudeScale = 1f + y * SKY_ALTITUDE_SCALE_PER_METER
+            val twinkle = 1f + sin(safeTime * twinkleFreqRadPerSec[i] + p1) * shimmerAmplitude[i]
+
+            val finalScale = baseDiameterMeters[i] * altitudeScale * safeVis *
+                topFade * bottomFade * twinkle * scaleBoost
+            if (finalScale.isFinite() && finalScale >= SnowfallField.MIN_VISIBLE_SCALE_METERS) {
+                scaleMeters[i] = finalScale
+                visible[i] = true
+                visibleCount++
+            } else {
+                scaleMeters[i] = 0f
+                visible[i] = false
+            }
+        }
+
+        activeVisibleCount = visibleCount
+        hasAnyVisible = visibleCount > 0
+        return visibleCount
+    }
+
+    companion object {
+        const val DEFAULT_SKY_FLAKE_COUNT: Int = 160
+        const val DEFAULT_SKY_SEED: Int = 20261226
+        const val SKY_TOP_HEIGHT_METERS: Float = 16.0f
+        const val SKY_TOP_FADE_BAND_METERS: Float = 3.8f
+        const val SKY_BOTTOM_HANDOFF_METERS: Float = 0.18f
+        const val SKY_FRUSTUM_SPREAD_PER_METER: Float = 0.26f
+        const val SKY_ALTITUDE_SCALE_PER_METER: Float = 0.20f
+        private const val SKY_EFFECTIVE_SPAN_METERS: Float = 8.5f
+        private const val SKY_HEIGHT_EXPONENT: Double = 1.35
+
+        private const val GOLDEN_X: Float = 0.75487766f
+        private const val GOLDEN_Z: Float = 0.56984030f
+        private const val GOLDEN_Y: Float = 0.61803400f
 
         private fun smoothstep01(x: Float): Float {
             if (!x.isFinite() || x <= 0f) return 0f

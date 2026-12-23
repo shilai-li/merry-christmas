@@ -1,7 +1,11 @@
 package com.merrychristmas.spatial
 
+import com.merrychristmas.spatial.model.BalloonSkyOpenScheduler
+import com.merrychristmas.spatial.model.CeilingPlacement
+import com.merrychristmas.spatial.model.FloorPlacement
 import com.merrychristmas.spatial.model.RitualPhase
 import com.merrychristmas.spatial.model.RitualUiState
+import com.merrychristmas.spatial.scene.SkySnowfallField
 import com.merrychristmas.spatial.scene.SnowTier
 import com.merrychristmas.spatial.scene.SnowfallField
 import com.merrychristmas.spatial.spatial.Quat4
@@ -382,5 +386,163 @@ class SnowfallFieldTest {
                 base.copy(phase = RitualPhase.CHOOSE_TREE_LOCATION)
             )
         )
+    }
+
+    @Test
+    fun skySnowfallFieldOriginatesHighInOpenSkyAndSpreadsConically() {
+        val skyField = SkySnowfallField()
+        assertEquals(SkySnowfallField.DEFAULT_SKY_FLAKE_COUNT, skyField.flakeCount)
+
+        val visibleCount = skyField.step(
+            fullWidthMeters = 4.6f,
+            fullDepthMeters = 4.6f,
+            snowEnabled = true,
+            skySnowVisibility = 1f,
+            flurryIntensity = 0f,
+            dt = 0.016f,
+            timeSeconds = 2.0f
+        )
+        assertTrue("Expected abundant visible sky snowflakes (got $visibleCount)", visibleCount > 100)
+
+        var highFlakes = 0
+        var lowFlakes = 0
+        var highScaleSum = 0f
+        var lowScaleSum = 0f
+        for (i in 0 until skyField.flakeCount) {
+            assertTrue("posY[$i] must stay in [0, SKY_TOP_HEIGHT_METERS]", skyField.posY[i] in 0f..SkySnowfallField.SKY_TOP_HEIGHT_METERS)
+            assertTrue("posX[$i] finite", skyField.posX[i].isFinite())
+            assertTrue("posZ[$i] finite", skyField.posZ[i].isFinite())
+            if (skyField.visible[i]) {
+                if (skyField.posY[i] >= 6.0f && skyField.posY[i] <= 11.5f) {
+                    highFlakes++
+                    highScaleSum += skyField.scaleMeters[i]
+                } else if (skyField.posY[i] in 0.4f..2.5f) {
+                    lowFlakes++
+                    lowScaleSum += skyField.scaleMeters[i]
+                }
+            }
+        }
+        assertTrue("Expected flakes high in the sky ($highFlakes)", highFlakes > 20)
+        assertTrue("Expected flakes near ceiling entry ($lowFlakes)", lowFlakes > 10)
+        assertTrue(
+            "High-altitude sky flakes must scale up for perspective readability",
+            (highScaleSum / highFlakes) > (lowScaleSum / lowFlakes) * 1.5f
+        )
+
+        // Disabled / zero visibility hides all sky flakes cleanly
+        val hiddenCount = skyField.step(
+            fullWidthMeters = 4.6f,
+            fullDepthMeters = 4.6f,
+            snowEnabled = false,
+            skySnowVisibility = 1f,
+            flurryIntensity = 0f,
+            dt = 0.016f,
+            timeSeconds = 2.1f
+        )
+        assertEquals(0, hiddenCount)
+        assertEquals(0, skyField.activeVisibleCount)
+    }
+
+    @Test
+    fun roomSnowArrivalFrontMasksLowerRoomUntilFrontDescends() {
+        val field = SnowfallField()
+        val frontY = 2.10f
+        field.step(
+            ceilingY = 2.75f,
+            floorY = 0f,
+            fullWidthMeters = 4.6f,
+            fullDepthMeters = 4.6f,
+            openRightLocalX = 2.3f,
+            snowEnabled = true,
+            snowSwell = 1f,
+            flurryIntensity = 0f,
+            dt = 0.016f,
+            timeSeconds = 1.0f,
+            minVisibleY = frontY
+        )
+        for (i in 0 until field.flakeCount) {
+            if (field.posY[i] <= frontY) {
+                assertFalse("Flake $i below descending front ($frontY) must stay hidden", field.visible[i])
+            }
+        }
+    }
+
+    @Test
+    fun balloonSkyOpenSchedulerTriggersExactlyOnceAfterFiveSecondsAndSupportsCancel() {
+        val scheduler = BalloonSkyOpenScheduler()
+        assertEquals(5.0f, scheduler.delaySeconds, 1e-6f)
+        assertFalse(scheduler.isPending)
+        assertFalse(scheduler.step(1.0f))
+
+        scheduler.schedule()
+        assertTrue(scheduler.isPending)
+        assertEquals(5.0f, scheduler.remainingSeconds, 1e-6f)
+
+        // Advance 4.9 seconds in 0.1 s steps -> must NOT fire yet
+        repeat(49) {
+            assertFalse("Must not open sky before 5 seconds", scheduler.step(0.1f))
+        }
+        assertTrue(scheduler.isPending)
+        assertEquals(0.1f, scheduler.remainingSeconds, 0.005f)
+
+        // Final 0.15 s step crosses 5.0 s -> fires once!
+        assertTrue("Must open sky once 5 seconds elapse", scheduler.step(0.15f))
+        assertFalse(scheduler.isPending)
+        assertFalse("Must not fire a second time", scheduler.step(1.0f))
+
+        // Cancel stops pending trigger
+        scheduler.schedule()
+        assertFalse(scheduler.step(2.0f))
+        scheduler.cancel()
+        assertFalse(scheduler.isPending)
+        assertFalse(scheduler.step(10.0f))
+    }
+
+    @Test
+    fun roomBalloonAnchorsScatterAcrossWholeRoomSafelyInsideWallsAndClearOfHead() {
+        val ceiling = CeilingPlacement(
+            centerXMeters = 0.4f,
+            heightMeters = 2.85f,
+            centerZMeters = -0.3f,
+            yawDegrees = 25f,
+            widthMeters = 4.8f,
+            depthMeters = 4.2f
+        )
+        val floor = FloorPlacement(yMeters = 0.0f)
+        val head = Vec3(0.4f, 1.55f, -0.3f)
+
+        val positions = BalloonSkyOpenScheduler.generateRoomBalloonAnchors(
+            count = 5,
+            ceiling = ceiling,
+            floor = floor,
+            headPos = head,
+            seed = 20261225
+        )
+        assertEquals(5, positions.size)
+
+        var minX = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var minZ = Float.POSITIVE_INFINITY
+        var maxZ = Float.NEGATIVE_INFINITY
+
+        for (i in positions.indices) {
+            val p = positions[i]
+            assertTrue(p.x.isFinite() && p.y.isFinite() && p.z.isFinite())
+            assertTrue("Balloon $i must float comfortably above floor & below ceiling", p.y in 1.0f..2.45f)
+            val distToHead = kotlin.math.hypot(p.x - head.x, p.z - head.z)
+            assertTrue("Balloon $i must stay clear of user head (dist=$distToHead)", distToHead >= 0.78f)
+            for (j in i + 1 until positions.size) {
+                val pairDist = kotlin.math.hypot(p.x - positions[j].x, p.z - positions[j].z)
+                assertTrue("Balloons $i and $j must be spread apart (dist=$pairDist)", pairDist >= 0.65f)
+            }
+            minX = minOf(minX, p.x)
+            maxX = maxOf(maxX, p.x)
+            minZ = minOf(minZ, p.z)
+            maxZ = maxOf(maxZ, p.z)
+        }
+
+        // Verify balloons genuinely span across the room in both X and Z (not a tight 0.9m line)
+        assertTrue("Expected wide X room spread (span=${maxX - minX})", (maxX - minX) >= 1.4f)
+        assertTrue("Expected wide Z room spread (span=${maxZ - minZ})", (maxZ - minZ) >= 1.2f)
     }
 }
