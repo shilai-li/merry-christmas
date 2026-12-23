@@ -140,5 +140,70 @@ class BalloonSkyOpenScheduler(
             }
             return placed
         }
+
+        /**
+         * Places the final batch of [count] balloons high up near the **roof opening side**
+         * (`localX` near `-ceiling.widthMeters / 2`, where the ceiling portal starts sliding open
+         * left -> right) so the user is naturally looking up at the opening edge when they crack
+         * the last balloon and see the sky slowly open.
+         */
+        fun generateRoofOpeningSideBalloonAnchors(
+            count: Int,
+            ceiling: CeilingPlacement,
+            floor: FloorPlacement,
+            headPos: Vec3,
+            seed: Int
+        ): List<Vec3> {
+            if (count <= 0) return emptyList()
+            val rng = Random(seed)
+            val fullW = ceiling.widthMeters.coerceAtLeast(1.5f)
+            val halfW = fullW * 0.5f
+            val usableHalfD = (ceiling.depthMeters * 0.5f - BALLOON_WALL_MARGIN_METERS).coerceAtLeast(0.65f)
+            val yawRad = (ceiling.yawDegrees * PI / 180.0).toFloat()
+            val cosY = cos(yawRad)
+            val sinY = sin(yawRad)
+
+            // Opening edge is localX = -halfW; cluster balloons strictly along that opening side
+            val xMin = -halfW + BALLOON_WALL_MARGIN_METERS
+            val xMax = maxOf(xMin + 0.10f, minOf(xMin + 0.90f, -halfW + fullW * 0.36f))
+
+            // High up near the ceiling opening seam so popping them draws gaze upward to the roof
+            val maxY = (ceiling.heightMeters - 0.36f).coerceAtLeast(floor.yMeters + 1.30f)
+            val minY = minOf(
+                maxY - 0.08f,
+                maxOf(ceiling.heightMeters - 0.82f, floor.yMeters + 1.25f, headPos.y + 0.14f)
+            )
+
+            // Bias Z band slightly toward user's ceiling-local Z in long rooms so all balloons stay in view
+            val dxHead = headPos.x - ceiling.centerXMeters
+            val dzHead = headPos.z - ceiling.centerZMeters
+            val headLocalZ = (dxHead * sinY + dzHead * cosY).coerceIn(-usableHalfD * 0.45f, usableHalfD * 0.45f)
+            val zHalfSpan = minOf(usableHalfD * 0.82f, 1.45f)
+            val zStart = (headLocalZ - zHalfSpan).coerceAtLeast(-usableHalfD)
+            val zEnd = (headLocalZ + zHalfSpan).coerceAtMost(usableHalfD)
+
+            val placed = ArrayList<Vec3>(count)
+            for (i in 0 until count) {
+                val frac = if (count == 1) 0.5f else i.toFloat() / (count - 1).toFloat()
+                val zJitter = (rng.nextFloat() - 0.5f) * 0.24f
+                val localZ = (zStart + (zEnd - zStart) * frac + zJitter).coerceIn(-usableHalfD, usableHalfD)
+                val xFrac = ((i % 3) * 0.38f + rng.nextFloat() * 0.24f).coerceIn(0f, 1f)
+                val localX = xMin + (xMax - xMin) * xFrac
+
+                val rawX = ceiling.centerXMeters + localX * cosY + localZ * sinY
+                val rawZ = ceiling.centerZMeters - localX * sinY + localZ * cosY
+                val (clampedX, clampedZ) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+                    x = rawX,
+                    z = rawZ,
+                    ceiling = ceiling,
+                    wallMarginMeters = BALLOON_WALL_MARGIN_METERS
+                )
+
+                val yFrac = ((i % 2) * 0.45f + rng.nextFloat() * 0.50f).coerceIn(0f, 1f)
+                val y = minY + (maxY - minY) * yFrac
+                placed.add(Vec3(clampedX, y, clampedZ))
+            }
+            return placed
+        }
     }
 }

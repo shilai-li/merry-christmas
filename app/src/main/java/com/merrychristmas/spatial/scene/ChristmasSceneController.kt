@@ -250,7 +250,9 @@ class ChristmasSceneController(
     private var lastHeroStarScale: Float = Float.NaN
     private var ceilingInteractableAttached: Boolean = true
 
-    // 5 Festive Floating Christmas Balloons (tap/click to explode one by one -> final pop opens the sky!)
+    // 12 Festive Floating Christmas Balloons in 2 waves:
+    // Wave 1 (0..6): 7 balloons scattered across the room;
+    // Wave 2 (7..11): final batch of 5 balloons high near the roof opening side -> last pop opens the sky slowly!
     private val balloonsRoot = Entity().apply { setName("sky_balloons_root") }
     private val balloonPivots = Array(BALLOON_COUNT) { idx -> Entity().apply { setName("sky_balloon_pivot_$idx") } }
     private val balloonInteractEntities = Array(BALLOON_COUNT) { idx -> Entity().apply { setName("$ENTITY_BALLOON_PREFIX$idx") } }
@@ -262,6 +264,7 @@ class ChristmasSceneController(
     private var balloonRoomAnchorsReady: Boolean = false
     private var balloonAnchorsLockedToRealRoom: Boolean = false
     private var balloonSpawnRound: Int = 0
+    private var balloonBatchIndex: Int = 0
     private var balloonsAllPopped: Boolean = false
     private var balloonsAllowWhenSkyOpen: Boolean = false
     private var hasOpenedSkySinceBalloonReset: Boolean = false
@@ -1126,22 +1129,34 @@ class ChristmasSceneController(
      * `setBaseColor` calls at runtime).
      */
     /**
-     * Pops balloon [index] (`0..4`) with an immediate flash-expansion + radial sparkle explosion.
-     * Returns `true` when that pop was the **final remaining balloon** so the caller opens the sky!
+     * Pops balloon [index] (`0..11`) with an immediate flash-expansion + radial sparkle explosion.
+     * - Cracking the last balloon of Wave 1 (`0..6`) rises Wave 2 (`7..11`) near the roof opening side.
+     * - Cracking the final balloon of Wave 2 returns `true` so the caller starts the 5s countdown to open the sky!
      */
     fun popBalloon(index: Int): Boolean {
         if (released || index !in 0 until BALLOON_COUNT) return false
+        val activeStart = if (balloonBatchIndex == 0) 0 else FIRST_BATCH_BALLOON_COUNT
+        val activeEnd = if (balloonBatchIndex == 0) FIRST_BATCH_BALLOON_COUNT else BALLOON_COUNT
+        if (index !in activeStart until activeEnd) return false
         if (balloonPopped[index]) return false
+
         balloonPopped[index] = true
         balloonPopFlash[index] = 1f
         setEnabledIfChanged(balloonInteractEntities[index], false)
         triggerBalloonBurstParticles(index, balloonWorldPositions[index])
 
-        val allDone = balloonPopped.all { it }
-        if (allDone) {
-            balloonsAllPopped = true
+        val batchComplete = (activeStart until activeEnd).all { balloonPopped[it] }
+        if (!batchComplete) return false
+
+        if (balloonBatchIndex == 0) {
+            // Advance to final batch floating near the roof opening side
+            balloonBatchIndex = 1
+            balloonsAppearProgress = 0f
+            return false
         }
-        return allDone
+
+        balloonsAllPopped = true
+        return true
     }
 
     /** Schedules the ceiling sky to open 5 seconds after the final balloon is cracked. */
@@ -1177,17 +1192,19 @@ class ChristmasSceneController(
         balloonsAllowWhenSkyOpen = false
     }
 
-    /** Respawns all 5 balloons smoothly scattered around the room when the sky closes or replays. */
+    /** Respawns all 12 balloons (Wave 1 scattered across room, Wave 2 near roof opening side). */
     fun resetBalloonsForClosedSky() {
         balloonSkyOpenScheduler.cancel()
         for (i in 0 until BALLOON_COUNT) {
             balloonPopped[i] = false
             balloonPopFlash[i] = 0f
             balloonRoomAnchors[i] = null
-            setEnabledIfChanged(balloonPivots[i], true)
-            setEnabledIfChanged(balloonInteractEntities[i], true)
+            val inFirstBatch = i < FIRST_BATCH_BALLOON_COUNT
+            setEnabledIfChanged(balloonPivots[i], inFirstBatch)
+            setEnabledIfChanged(balloonInteractEntities[i], inFirstBatch)
         }
         balloonSpawnRound++
+        balloonBatchIndex = 0
         balloonRoomAnchorsReady = false
         balloonAnchorsLockedToRealRoom = false
         balloonsAllPopped = false
@@ -1244,7 +1261,9 @@ class ChristmasSceneController(
             Triple(RgbColor(0.96f, 0.76f, 0.28f), 0.76f, 0.18f), // Champagne Gold
             Triple(RgbColor(0.08f, 0.64f, 0.38f), 0.24f, 0.14f), // Nordic Emerald
             Triple(RgbColor(0.95f, 0.96f, 0.99f), 0.22f, 0.12f), // Pearl Ivory
-            Triple(RgbColor(0.92f, 0.34f, 0.48f), 0.44f, 0.15f)  // Festive Rose-Gold
+            Triple(RgbColor(0.92f, 0.34f, 0.48f), 0.44f, 0.15f), // Festive Rose-Gold
+            Triple(RgbColor(0.24f, 0.56f, 0.94f), 0.32f, 0.14f), // Frost Sapphire
+            Triple(RgbColor(0.94f, 0.54f, 0.18f), 0.58f, 0.16f)  // Warm Copper-Gold
         )
         val particleMesh = trackMesh(MeshResource.createSphere(radius = 1f))
 
@@ -1259,8 +1278,10 @@ class ChristmasSceneController(
             )
             balloonBodyMaterials.add(pbr)
 
+            val inFirstBatch = i < FIRST_BATCH_BALLOON_COUNT
             val pivot = balloonPivots[i]
             pivot.components.set(TransformComponent())
+            pivot.enabled = inFirstBatch
             val hitbox = balloonInteractEntities[i]
             hitbox.components.set(InteractableComponent())
             hitbox.components.set(
@@ -1270,6 +1291,7 @@ class ChristmasSceneController(
                 )
             )
             hitbox.components.set(TransformComponent())
+            hitbox.enabled = inFirstBatch
             pivot.addChild(hitbox)
             balloonsRoot.addChild(pivot)
 
@@ -1376,26 +1398,39 @@ class ChristmasSceneController(
         balloonsAppearProgress = (balloonsAppearProgress + dt / 0.65f).coerceIn(0f, 1f)
         val appearEase = RitualEngine.smootherstep(balloonsAppearProgress)
 
-        // Scatter the 5 balloons across the entire room once per round (and re-scatter cleanly
-        // once if real-world PICO Room Capture locks in before any balloon has been cracked).
+        // Scatter Wave 1 (7 balloons) across the entire room and place Wave 2 (final 5 balloons)
+        // high near the roof opening side so the user is looking right at the roof opening edge.
         val shouldReseedForRealRoom = ceiling.source.isRealWorldLocked &&
             !balloonAnchorsLockedToRealRoom &&
             balloonPopped.none { it }
         if (!balloonRoomAnchorsReady || shouldReseedForRealRoom) {
             val seed = BALLOON_SCATTER_SEED_BASE + balloonSpawnRound * 7919
-            val generated = BalloonSkyOpenScheduler.generateRoomBalloonAnchors(
-                count = BALLOON_COUNT,
+            val wave1 = BalloonSkyOpenScheduler.generateRoomBalloonAnchors(
+                count = FIRST_BATCH_BALLOON_COUNT,
                 ceiling = ceiling,
                 floor = floor,
                 headPos = headPos,
                 seed = seed
             )
-            for (i in 0 until BALLOON_COUNT) {
-                balloonRoomAnchors[i] = generated.getOrNull(i)
+            val wave2 = BalloonSkyOpenScheduler.generateRoofOpeningSideBalloonAnchors(
+                count = FINAL_BATCH_BALLOON_COUNT,
+                ceiling = ceiling,
+                floor = floor,
+                headPos = headPos,
+                seed = seed + 3571
+            )
+            for (i in 0 until FIRST_BATCH_BALLOON_COUNT) {
+                balloonRoomAnchors[i] = wave1.getOrNull(i)
+            }
+            for (i in 0 until FINAL_BATCH_BALLOON_COUNT) {
+                balloonRoomAnchors[FIRST_BATCH_BALLOON_COUNT + i] = wave2.getOrNull(i)
             }
             balloonRoomAnchorsReady = true
             balloonAnchorsLockedToRealRoom = ceiling.source.isRealWorldLocked
         }
+
+        val activeStart = if (balloonBatchIndex == 0) 0 else FIRST_BATCH_BALLOON_COUNT
+        val activeEnd = if (balloonBatchIndex == 0) FIRST_BATCH_BALLOON_COUNT else BALLOON_COUNT
 
         for (i in 0 until BALLOON_COUNT) {
             if (balloonPopped[i]) {
@@ -1414,6 +1449,12 @@ class ChristmasSceneController(
                 continue
             }
 
+            if (i !in activeStart until activeEnd) {
+                setEnabledIfChanged(balloonPivots[i], false)
+                setEnabledIfChanged(balloonInteractEntities[i], false)
+                continue
+            }
+
             setEnabledIfChanged(balloonPivots[i], true)
             setEnabledIfChanged(balloonInteractEntities[i], true)
 
@@ -1424,11 +1465,11 @@ class ChristmasSceneController(
                 ceiling = ceiling,
                 wallMarginMeters = 0.40f
             )
-            val bob = sin(time * (1.35f + i * 0.21f) + i * 1.35f) * 0.045f
+            val bob = sin(time * (1.35f + (i % 7) * 0.19f) + i * 1.25f) * 0.045f
             val minY = floor.yMeters + 0.95f
-            val maxY = maxOf(minY, ceiling.heightMeters - 0.42f)
+            val maxY = maxOf(minY, ceiling.heightMeters - 0.34f)
             val baseY = anchor.y.coerceIn(minY, maxY)
-            val y = baseY + bob - (1f - appearEase) * 0.35f
+            val y = baseY + bob - (1f - appearEase) * 0.45f
             balloonWorldPositions[i] = Vec3(cx, y, cz)
 
             val swayZ = sin(time * (1.25f + i * 0.17f) + i * 0.9f) * 4.5f
@@ -3470,8 +3511,10 @@ class ChristmasSceneController(
         const val ENTITY_RETICLE_INTERACT = "tree_reticle_interact_hitbox"
         const val ENTITY_TREE_INTERACT = "tree_interact_hitbox"
 
-        const val BALLOON_COUNT = 5
-        private const val BURST_PARTICLES_PER_BALLOON = 12
+        const val FIRST_BATCH_BALLOON_COUNT = 7
+        const val FINAL_BATCH_BALLOON_COUNT = 5
+        const val BALLOON_COUNT = FIRST_BATCH_BALLOON_COUNT + FINAL_BATCH_BALLOON_COUNT
+        private const val BURST_PARTICLES_PER_BALLOON = 10
         private const val BALLOON_SCATTER_SEED_BASE = 20261225
         private const val ROOM_SNOW_FRONT_SPEED_MPS = 0.48f
 

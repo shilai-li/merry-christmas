@@ -545,4 +545,33 @@ class SnowfallFieldTest {
         assertTrue("Expected wide X room spread (span=${maxX - minX})", (maxX - minX) >= 1.4f)
         assertTrue("Expected wide Z room spread (span=${maxZ - minZ})", (maxZ - minZ) >= 1.2f)
     }
+
+    @Test
+    fun finalBatchBalloonsClusterHighNearRoofOpeningSide() {
+        val ceiling = CeilingPlacement(
+            centerXMeters = 0.0f,
+            heightMeters = 2.80f,
+            centerZMeters = 0.0f,
+            yawDegrees = 0f,
+            widthMeters = 4.6f,
+            depthMeters = 4.2f
+        )
+        val floor = FloorPlacement(yMeters = 0.0f)
+        val head = Vec3(0.0f, 1.55f, 0.0f)
+
+        val finalBatch = BalloonSkyOpenScheduler.generateRoofOpeningSideBalloonAnchors(
+            count = 5,
+            ceiling = ceiling,
+            floor = floor,
+            headPos = head,
+            seed = 20261225 + 3571
+        )
+        assertEquals(5, finalBatch.size)
+        val halfW = ceiling.widthMeters * 0.5f
+        for (i in finalBatch.indices) {
+            val p = finalBatch[i]
+            assertTrue("Final balloon $i must sit on the roof opening left side (x=${p.x})", p.x in (-halfW + 0.40f)..(-halfW + 1.70f))
+            assertTrue("Final balloon $i must float high near the roof (y=${p.y})", p.y in 1.90f..2.46f)
+        }
+    }
 }
