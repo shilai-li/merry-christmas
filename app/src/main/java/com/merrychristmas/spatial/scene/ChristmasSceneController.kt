@@ -2,6 +2,8 @@ package com.merrychristmas.spatial.scene
 
 import android.content.res.AssetManager
 import android.util.Log
+import com.merrychristmas.spatial.model.BalloonGuideStage
+import com.merrychristmas.spatial.model.BalloonGuideState
 import com.merrychristmas.spatial.model.BalloonSkyOpenScheduler
 import com.merrychristmas.spatial.model.CeilingPlacement
 import com.merrychristmas.spatial.model.FloorPlacement
@@ -250,9 +252,8 @@ class ChristmasSceneController(
     private var lastHeroStarScale: Float = Float.NaN
     private var ceilingInteractableAttached: Boolean = true
 
-    // 12 Festive Floating Christmas Balloons in 2 waves:
-    // Wave 1 (0..6): 7 balloons scattered across the room;
-    // Wave 2 (7..11): final batch of 5 balloons high near the roof opening side -> last pop opens the sky slowly!
+    // 10 Festive Floating Christmas Balloons in a single batch (7 scattered around the room +
+    // 3 floating higher near the roof opening side); cracking the last balloon opens the sky slowly!
     private val balloonsRoot = Entity().apply { setName("sky_balloons_root") }
     private val balloonPivots = Array(BALLOON_COUNT) { idx -> Entity().apply { setName("sky_balloon_pivot_$idx") } }
     private val balloonInteractEntities = Array(BALLOON_COUNT) { idx -> Entity().apply { setName("$ENTITY_BALLOON_PREFIX$idx") } }
@@ -264,7 +265,6 @@ class ChristmasSceneController(
     private var balloonRoomAnchorsReady: Boolean = false
     private var balloonAnchorsLockedToRealRoom: Boolean = false
     private var balloonSpawnRound: Int = 0
-    private var balloonBatchIndex: Int = 0
     private var balloonsAllPopped: Boolean = false
     private var balloonsAllowWhenSkyOpen: Boolean = false
     private var hasOpenedSkySinceBalloonReset: Boolean = false
@@ -294,6 +294,7 @@ class ChristmasSceneController(
     private var lastReticlePromptRot: Quat4? = null
 
     private val showcaseDockPivot = Entity().apply { setName("tree_showcase_dock_pivot") }
+    private val dockDragHandleEntity = Entity().apply { setName(ENTITY_DOCK_DRAG_HANDLE) }
     private var attachedShowcaseDockEntity: Entity? = null
     private var lastAppliedShowcaseDockScale: Float = -1f
     private var lastShowcaseDockPivotScale: Float = -1f
@@ -302,6 +303,7 @@ class ChristmasSceneController(
     private var showcaseDockReveal: Float = 0f
     private var hasSmoothedShowcaseDockPos: Boolean = false
     private var smoothedShowcaseDockPos: Vec3 = Vec3()
+    private var fixedSkyOnlyDockRot: Quat4? = null
 
     private var appliedSkyTheme: SkyTheme? = null
     private val lastAuroraAlpha = FloatArray(3) { -1f }
@@ -400,6 +402,7 @@ class ChristmasSceneController(
 
         showcaseDockPivot.components.set(TransformComponent())
         showcaseDockPivot.enabled = false
+        setupDockDragHandle()
         stageSpaceRoot.addChild(showcaseDockPivot)
 
         sceneRoot.addChild(stageSpaceRoot)
@@ -684,15 +687,17 @@ class ChristmasSceneController(
             time = time
         )
 
-        // Keep 2D intro prompt hidden while physical 3D balloons own the closed-ceiling state
+        // Chinese-only spatial guide sign (launch balloon instructions -> roof-side final batch -> look-up roof opening sign)
+        val guideState = currentBalloonGuideState(open, engine.targetCeilingOpen)
         updateIntroPrompt(
-            visible = false,
+            guideStage = if (uiState.hudHidden) BalloonGuideStage.HIDDEN else guideState.stage,
             ceilingOpen = open,
             ceiling = ceiling,
             floor = floor,
             headPos = headPos,
             headForwardXZ = headForwardXZ,
-            dt = safeDt
+            dt = safeDt,
+            time = time
         )
 
         if (!enableTree || engine.skyOnlyMode) {
@@ -888,6 +893,78 @@ class ChristmasSceneController(
             pivot.enabled = false
             panelEntity.enabled = false
         }
+    }
+
+    /**
+     * Converts a 3D drag delta from `SpatialView` local space (`endViewPos - originViewPos` from
+     * `SpatialViewContent.convertPosition`) into Stage world meters and moves the 4-button menu
+     * smoothly with the user's hand while keeping it fixed at the new spot once released.
+     */
+    fun moveSkyOnlyDockByViewDelta(
+        originViewPos: Vector3,
+        endViewPos: Vector3,
+        ceiling: CeilingPlacement,
+        floor: FloorPlacement,
+        headPos: Vec3
+    ) {
+        if (released || !hasSmoothedShowcaseDockPos) return
+        val stageOrigin = runCatching { sceneRoot.convertPositionTo(originViewPos, null) }.getOrNull() ?: return
+        val stageEnd = runCatching { sceneRoot.convertPositionTo(endViewPos, null) }.getOrNull() ?: return
+        val dx = stageEnd.x - stageOrigin.x
+        val dy = stageEnd.y - stageOrigin.y
+        val dz = stageEnd.z - stageOrigin.z
+        if (!dx.isFinite() || !dy.isFinite() || !dz.isFinite()) return
+
+        val (clampedX, clampedZ) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+            x = smoothedShowcaseDockPos.x + dx,
+            z = smoothedShowcaseDockPos.z + dz,
+            ceiling = ceiling,
+            wallMarginMeters = 0.25f
+        )
+        val minY = floor.yMeters + 0.30f
+        val maxY = maxOf(minY, ceiling.heightMeters - 0.30f)
+        val nextPos = Vec3(clampedX, (smoothedShowcaseDockPos.y + dy).coerceIn(minY, maxY), clampedZ)
+        smoothedShowcaseDockPos = nextPos
+        val rot = computeBillboardFacingUser(nextPos, headPos, maxPitchDegrees = 26f)
+        fixedSkyOnlyDockRot = rot
+
+        val pivotScale = 0.86f + 0.14f * RitualEngine.smootherstep(showcaseDockReveal)
+        applyPanelTransformIfChanged(
+            pivot = showcaseDockPivot,
+            pos = nextPos,
+            rot = rot,
+            scale = pivotScale,
+            lastPos = lastShowcaseDockPos,
+            lastRot = lastShowcaseDockRot,
+            lastScale = lastShowcaseDockPivotScale,
+            onUpdated = { p, r, s ->
+                lastShowcaseDockPos = p
+                lastShowcaseDockRot = r
+                lastShowcaseDockPivotScale = s
+            }
+        )
+    }
+
+    private fun setupDockDragHandle() {
+        val barMesh = trackMesh(MeshResource.createBox(Vector3(0.16f, 0.009f, 0.009f), 0.0045f))
+        val barMat = trackMaterial(
+            UnlitMaterial.create(BlendingMode.TRANSPARENT).apply {
+                setApplyToneMapping(false)
+                setBaseColor(Color4(0.96f, 0.98f, 1.00f, 0.82f))
+            }
+        )
+        dockDragHandleEntity.components.set(ModelComponent(barMesh, barMat))
+        dockDragHandleEntity.components.set(InteractableComponent())
+        dockDragHandleEntity.components.set(
+            CollisionComponent(
+                collisionShape = listOf(ShapeResource.createBox(Vector3(0.46f, 0.072f, 0.08f))),
+                physicsMaterial = PhysicsMaterialResource()
+            )
+        )
+        dockDragHandleEntity.components.set(TransformComponent().apply {
+            setPosition(Vector3(0f, -0.046f, 0.004f))
+        })
+        showcaseDockPivot.addChild(dockDragHandleEntity)
     }
 
     /**
@@ -1129,15 +1206,12 @@ class ChristmasSceneController(
      * `setBaseColor` calls at runtime).
      */
     /**
-     * Pops balloon [index] (`0..11`) with an immediate flash-expansion + radial sparkle explosion.
-     * - Cracking the last balloon of Wave 1 (`0..6`) rises Wave 2 (`7..11`) near the roof opening side.
-     * - Cracking the final balloon of Wave 2 returns `true` so the caller starts the 5s countdown to open the sky!
+     * Pops balloon [index] (`0..9`) with an immediate flash-expansion + radial sparkle explosion.
+     * Returns `true` when that pop was the **final remaining balloon** so the caller starts the
+     * 5-second countdown before the ceiling sky opens slowly.
      */
     fun popBalloon(index: Int): Boolean {
         if (released || index !in 0 until BALLOON_COUNT) return false
-        val activeStart = if (balloonBatchIndex == 0) 0 else FIRST_BATCH_BALLOON_COUNT
-        val activeEnd = if (balloonBatchIndex == 0) FIRST_BATCH_BALLOON_COUNT else BALLOON_COUNT
-        if (index !in activeStart until activeEnd) return false
         if (balloonPopped[index]) return false
 
         balloonPopped[index] = true
@@ -1145,18 +1219,41 @@ class ChristmasSceneController(
         setEnabledIfChanged(balloonInteractEntities[index], false)
         triggerBalloonBurstParticles(index, balloonWorldPositions[index])
 
-        val batchComplete = (activeStart until activeEnd).all { balloonPopped[it] }
-        if (!batchComplete) return false
-
-        if (balloonBatchIndex == 0) {
-            // Advance to final batch floating near the roof opening side
-            balloonBatchIndex = 1
-            balloonsAppearProgress = 0f
-            return false
+        val allDone = balloonPopped.all { it }
+        if (allDone) {
+            balloonsAllPopped = true
         }
+        return allDone
+    }
 
-        balloonsAllPopped = true
-        return true
+    /**
+     * Evaluates the discrete Chinese-only spatial guide stage:
+     * - Before the first balloon is clicked: show launch guide (`FIND_AND_POP_BALLOONS`).
+     * - Immediately after clicking the first balloon: hide (`HIDDEN`) while popping remaining balloons.
+     * - Once all balloons are cracked: show directional sign (`LOOK_UP_ROOF_OPENING`) right below
+     *   the starting roof opening side until the ceiling opens past `14%`.
+     */
+    fun currentBalloonGuideState(
+        ceilingOpen: Float,
+        targetCeilingOpen: Float
+    ): BalloonGuideState {
+        if (released || ceilingOpen >= ROOF_SIGN_HIDE_OPEN_THRESHOLD) {
+            return BalloonGuideState(BalloonGuideStage.HIDDEN, 0)
+        }
+        if (balloonSkyOpenScheduler.isPending ||
+            (balloonsAllPopped && !balloonsAllowWhenSkyOpen && ceilingOpen < ROOF_SIGN_HIDE_OPEN_THRESHOLD)
+        ) {
+            return BalloonGuideState(BalloonGuideStage.LOOK_UP_ROOF_OPENING, 0)
+        }
+        if (!balloonsAllPopped &&
+            !balloonsAllowWhenSkyOpen &&
+            ceilingOpen < 0.04f &&
+            targetCeilingOpen < 0.5f &&
+            balloonPopped.none { it }
+        ) {
+            return BalloonGuideState(BalloonGuideStage.FIND_AND_POP_BALLOONS, BALLOON_COUNT)
+        }
+        return BalloonGuideState(BalloonGuideStage.HIDDEN, 0)
     }
 
     /** Schedules the ceiling sky to open 5 seconds after the final balloon is cracked. */
@@ -1192,19 +1289,17 @@ class ChristmasSceneController(
         balloonsAllowWhenSkyOpen = false
     }
 
-    /** Respawns all 12 balloons (Wave 1 scattered across room, Wave 2 near roof opening side). */
+    /** Respawns all 10 balloons together in a single batch when the sky closes or replays. */
     fun resetBalloonsForClosedSky() {
         balloonSkyOpenScheduler.cancel()
         for (i in 0 until BALLOON_COUNT) {
             balloonPopped[i] = false
             balloonPopFlash[i] = 0f
             balloonRoomAnchors[i] = null
-            val inFirstBatch = i < FIRST_BATCH_BALLOON_COUNT
-            setEnabledIfChanged(balloonPivots[i], inFirstBatch)
-            setEnabledIfChanged(balloonInteractEntities[i], inFirstBatch)
+            setEnabledIfChanged(balloonPivots[i], true)
+            setEnabledIfChanged(balloonInteractEntities[i], true)
         }
         balloonSpawnRound++
-        balloonBatchIndex = 0
         balloonRoomAnchorsReady = false
         balloonAnchorsLockedToRealRoom = false
         balloonsAllPopped = false
@@ -1278,10 +1373,9 @@ class ChristmasSceneController(
             )
             balloonBodyMaterials.add(pbr)
 
-            val inFirstBatch = i < FIRST_BATCH_BALLOON_COUNT
             val pivot = balloonPivots[i]
             pivot.components.set(TransformComponent())
-            pivot.enabled = inFirstBatch
+            pivot.enabled = true
             val hitbox = balloonInteractEntities[i]
             hitbox.components.set(InteractableComponent())
             hitbox.components.set(
@@ -1291,7 +1385,7 @@ class ChristmasSceneController(
                 )
             )
             hitbox.components.set(TransformComponent())
-            hitbox.enabled = inFirstBatch
+            hitbox.enabled = true
             pivot.addChild(hitbox)
             balloonsRoot.addChild(pivot)
 
@@ -1398,39 +1492,36 @@ class ChristmasSceneController(
         balloonsAppearProgress = (balloonsAppearProgress + dt / 0.65f).coerceIn(0f, 1f)
         val appearEase = RitualEngine.smootherstep(balloonsAppearProgress)
 
-        // Scatter Wave 1 (7 balloons) across the entire room and place Wave 2 (final 5 balloons)
-        // high near the roof opening side so the user is looking right at the roof opening edge.
+        // Single batch of 10 balloons: 7 scattered across the room + 3 floating higher near
+        // the roof opening side, all visible together right from launch.
         val shouldReseedForRealRoom = ceiling.source.isRealWorldLocked &&
             !balloonAnchorsLockedToRealRoom &&
             balloonPopped.none { it }
         if (!balloonRoomAnchorsReady || shouldReseedForRealRoom) {
             val seed = BALLOON_SCATTER_SEED_BASE + balloonSpawnRound * 7919
-            val wave1 = BalloonSkyOpenScheduler.generateRoomBalloonAnchors(
-                count = FIRST_BATCH_BALLOON_COUNT,
+            val roomGroup = BalloonSkyOpenScheduler.generateRoomBalloonAnchors(
+                count = ROOM_SCATTER_BALLOON_COUNT,
                 ceiling = ceiling,
                 floor = floor,
                 headPos = headPos,
                 seed = seed
             )
-            val wave2 = BalloonSkyOpenScheduler.generateRoofOpeningSideBalloonAnchors(
-                count = FINAL_BATCH_BALLOON_COUNT,
+            val roofSideGroup = BalloonSkyOpenScheduler.generateRoofOpeningSideBalloonAnchors(
+                count = ROOF_SIDE_BALLOON_COUNT,
                 ceiling = ceiling,
                 floor = floor,
                 headPos = headPos,
                 seed = seed + 3571
             )
-            for (i in 0 until FIRST_BATCH_BALLOON_COUNT) {
-                balloonRoomAnchors[i] = wave1.getOrNull(i)
+            for (i in 0 until ROOM_SCATTER_BALLOON_COUNT) {
+                balloonRoomAnchors[i] = roomGroup.getOrNull(i)
             }
-            for (i in 0 until FINAL_BATCH_BALLOON_COUNT) {
-                balloonRoomAnchors[FIRST_BATCH_BALLOON_COUNT + i] = wave2.getOrNull(i)
+            for (i in 0 until ROOF_SIDE_BALLOON_COUNT) {
+                balloonRoomAnchors[ROOM_SCATTER_BALLOON_COUNT + i] = roofSideGroup.getOrNull(i)
             }
             balloonRoomAnchorsReady = true
             balloonAnchorsLockedToRealRoom = ceiling.source.isRealWorldLocked
         }
-
-        val activeStart = if (balloonBatchIndex == 0) 0 else FIRST_BATCH_BALLOON_COUNT
-        val activeEnd = if (balloonBatchIndex == 0) FIRST_BATCH_BALLOON_COUNT else BALLOON_COUNT
 
         for (i in 0 until BALLOON_COUNT) {
             if (balloonPopped[i]) {
@@ -1446,12 +1537,6 @@ class ChristmasSceneController(
                 } else {
                     setEnabledIfChanged(balloonPivots[i], false)
                 }
-                continue
-            }
-
-            if (i !in activeStart until activeEnd) {
-                setEnabledIfChanged(balloonPivots[i], false)
-                setEnabledIfChanged(balloonInteractEntities[i], false)
                 continue
             }
 
@@ -2847,14 +2932,16 @@ class ChristmasSceneController(
     }
 
     private fun updateIntroPrompt(
-        visible: Boolean,
+        guideStage: BalloonGuideStage,
         ceilingOpen: Float,
         ceiling: CeilingPlacement,
         floor: FloorPlacement,
         headPos: Vec3,
         headForwardXZ: Vec3,
-        dt: Float
+        dt: Float,
+        time: Float
     ) {
+        val visible = guideStage != BalloonGuideStage.HIDDEN
         setEnabledIfChanged(introPromptPivot, visible)
         attachedIntroPromptEntity?.let { setEnabledIfChanged(it, visible) }
         if (!visible) {
@@ -2864,31 +2951,43 @@ class ChristmasSceneController(
             return
         }
 
-        val fwdLen = hypot(headForwardXZ.x, headForwardXZ.z)
-        val curFwd = if (fwdLen.isFinite() && fwdLen > 0.1f) {
-            Vec3(headForwardXZ.x / fwdLen, 0f, headForwardXZ.z / fwdLen)
-        } else {
-            Vec3(0f, 0f, -1f)
-        }
-        val prevFwd = introPromptAnchorFwdXZ
-        val anchorFwd = if (prevFwd == null || (prevFwd.x * curFwd.x + prevFwd.z * curFwd.z) < INTRO_RECENTER_COS) {
-            introPromptAnchorFwdXZ = curFwd
-            curFwd
-        } else {
-            prevFwd
-        }
+        val targetPos = when (guideStage) {
+            BalloonGuideStage.LOOK_UP_ROOF_OPENING -> {
+                BalloonSkyOpenScheduler.computeRoofOpeningSignAnchor(
+                    ceiling = ceiling,
+                    floor = floor,
+                    headPos = headPos,
+                    dropBelowCeilingMeters = 0.46f
+                )
+            }
 
-        val rawX = headPos.x + anchorFwd.x * INTRO_PROMPT_DISTANCE_METERS
-        val rawZ = headPos.z + anchorFwd.z * INTRO_PROMPT_DISTANCE_METERS
-        val (clampedX, clampedZ) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
-            x = rawX,
-            z = rawZ,
-            ceiling = ceiling,
-            wallMarginMeters = 0.40f
-        )
-        val minY = floor.yMeters + 0.90f
-        val maxY = maxOf(minY, ceiling.heightMeters - 0.28f)
-        val targetPos = Vec3(clampedX, (headPos.y + INTRO_PROMPT_EYE_OFFSET_Y_METERS).coerceIn(minY, maxY), clampedZ)
+            else -> {
+                val fwdLen = hypot(headForwardXZ.x, headForwardXZ.z)
+                val curFwd = if (fwdLen.isFinite() && fwdLen > 0.1f) {
+                    Vec3(headForwardXZ.x / fwdLen, 0f, headForwardXZ.z / fwdLen)
+                } else {
+                    Vec3(0f, 0f, -1f)
+                }
+                val prevFwd = introPromptAnchorFwdXZ
+                val anchorFwd = if (prevFwd == null || (prevFwd.x * curFwd.x + prevFwd.z * curFwd.z) < INTRO_RECENTER_COS) {
+                    introPromptAnchorFwdXZ = curFwd
+                    curFwd
+                } else {
+                    prevFwd
+                }
+                val rawX = headPos.x + anchorFwd.x * INTRO_PROMPT_DISTANCE_METERS
+                val rawZ = headPos.z + anchorFwd.z * INTRO_PROMPT_DISTANCE_METERS
+                val (clampedX, clampedZ) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+                    x = rawX,
+                    z = rawZ,
+                    ceiling = ceiling,
+                    wallMarginMeters = 0.42f
+                )
+                val minY = floor.yMeters + 0.95f
+                val maxY = maxOf(minY, ceiling.heightMeters - 0.34f)
+                Vec3(clampedX, (headPos.y + INTRO_PROMPT_EYE_OFFSET_Y_METERS).coerceIn(minY, maxY), clampedZ)
+            }
+        }
 
         if (!hasSmoothedIntroPromptPos) {
             hasSmoothedIntroPromptPos = true
@@ -2902,9 +3001,15 @@ class ChristmasSceneController(
             )
         }
 
-        val rot = computeBillboardFacingUser(smoothedIntroPromptPos, headPos, maxPitchDegrees = 18f)
-        val openFrac = (ceilingOpen / RitualEngine.INTRO_PROMPT_MAX_OPEN).coerceIn(0f, 1f)
-        val pivotScale = 0.88f + 0.12f * (1f - RitualEngine.smootherstep(openFrac))
+        val maxPitch = if (guideStage == BalloonGuideStage.LOOK_UP_ROOF_OPENING) 42f else 26f
+        val rot = computeBillboardFacingUser(smoothedIntroPromptPos, headPos, maxPitchDegrees = maxPitch)
+        val pivotScale = if (guideStage == BalloonGuideStage.LOOK_UP_ROOF_OPENING) {
+            val fadeOut = (ceilingOpen / ROOF_SIGN_HIDE_OPEN_THRESHOLD).coerceIn(0f, 1f)
+            val pulse = 1.0f + 0.025f * sin(time * 2.8f)
+            (pulse * (1f - 0.14f * RitualEngine.smootherstep(fadeOut))).coerceIn(0.82f, 1.05f)
+        } else {
+            1.0f
+        }
         applyPanelTransformIfChanged(
             pivot = introPromptPivot,
             pos = smoothedIntroPromptPos,
@@ -3273,6 +3378,7 @@ class ChristmasSceneController(
             attachedShowcaseDockEntity?.let { setEnabledIfChanged(it, false) }
             showcaseDockReveal = 0f
             hasSmoothedShowcaseDockPos = false
+            fixedSkyOnlyDockRot = null
             lastShowcaseDockPivotScale = -1f
             return
         }
@@ -3280,32 +3386,27 @@ class ChristmasSceneController(
         setEnabledIfChanged(showcaseDockPivot, true)
         attachedShowcaseDockEntity?.let { setEnabledIfChanged(it, true) }
 
-        val fwdLen = hypot(headForwardXZ.x, headForwardXZ.z)
-        val fx = if (fwdLen.isFinite() && fwdLen > 0.1f) headForwardXZ.x / fwdLen else 0f
-        val fz = if (fwdLen.isFinite() && fwdLen > 0.1f) headForwardXZ.z / fwdLen else -1f
-        val (clampedX, clampedZ) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
-            x = headPos.x + fx * 1.15f,
-            z = headPos.z + fz * 1.15f,
-            ceiling = ceiling,
-            wallMarginMeters = 0.32f
-        )
-        val minY = floor.yMeters + 0.35f
-        val maxY = maxOf(minY, ceiling.heightMeters - 0.55f)
-        val targetPos = Vec3(clampedX, (headPos.y - 0.42f).coerceIn(minY, maxY), clampedZ)
-
-        if (!hasSmoothedShowcaseDockPos) {
-            hasSmoothedShowcaseDockPos = true
-            smoothedShowcaseDockPos = targetPos
-        } else {
-            val alpha = (1f - exp(-dt * 2.2f)).coerceIn(0f, 1f)
-            smoothedShowcaseDockPos = Vec3(
-                x = smoothedShowcaseDockPos.x + (targetPos.x - smoothedShowcaseDockPos.x) * alpha,
-                y = smoothedShowcaseDockPos.y + (targetPos.y - smoothedShowcaseDockPos.y) * alpha,
-                z = smoothedShowcaseDockPos.z + (targetPos.z - smoothedShowcaseDockPos.z) * alpha
+        // Anchor position and orientation once in world space so the 4-button menu stays fixed
+        // in the room and never follows the user's head or gaze.
+        if (!hasSmoothedShowcaseDockPos || fixedSkyOnlyDockRot == null) {
+            val fwdLen = hypot(headForwardXZ.x, headForwardXZ.z)
+            val fx = if (fwdLen.isFinite() && fwdLen > 0.1f) headForwardXZ.x / fwdLen else 0f
+            val fz = if (fwdLen.isFinite() && fwdLen > 0.1f) headForwardXZ.z / fwdLen else -1f
+            val (clampedX, clampedZ) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+                x = headPos.x + fx * 1.20f,
+                z = headPos.z + fz * 1.20f,
+                ceiling = ceiling,
+                wallMarginMeters = 0.36f
             )
+            val minY = floor.yMeters + 0.45f
+            val maxY = maxOf(minY, ceiling.heightMeters - 0.55f)
+            val anchoredPos = Vec3(clampedX, (headPos.y - 0.36f).coerceIn(minY, maxY), clampedZ)
+            smoothedShowcaseDockPos = anchoredPos
+            fixedSkyOnlyDockRot = computeBillboardFacingUser(anchoredPos, headPos, maxPitchDegrees = 20f)
+            hasSmoothedShowcaseDockPos = true
         }
 
-        val rot = computeBillboardFacingUser(smoothedShowcaseDockPos, headPos, maxPitchDegrees = 28f)
+        val rot = fixedSkyOnlyDockRot ?: Quat4(0f, 0f, 0f, 1f)
         val pivotScale = 0.86f + 0.14f * RitualEngine.smootherstep(showcaseDockReveal)
         applyPanelTransformIfChanged(
             pivot = showcaseDockPivot,
@@ -3508,14 +3609,16 @@ class ChristmasSceneController(
         private const val TAG = "ChristmasSceneCtrl"
         const val ENTITY_CEILING_INTERACT = "ceiling_interact_hitbox"
         const val ENTITY_BALLOON_PREFIX = "sky_balloon_"
+        const val ENTITY_DOCK_DRAG_HANDLE = "sky_dock_drag_handle"
         const val ENTITY_RETICLE_INTERACT = "tree_reticle_interact_hitbox"
         const val ENTITY_TREE_INTERACT = "tree_interact_hitbox"
 
-        const val FIRST_BATCH_BALLOON_COUNT = 7
-        const val FINAL_BATCH_BALLOON_COUNT = 5
-        const val BALLOON_COUNT = FIRST_BATCH_BALLOON_COUNT + FINAL_BATCH_BALLOON_COUNT
+        const val ROOM_SCATTER_BALLOON_COUNT = 7
+        const val ROOF_SIDE_BALLOON_COUNT = 3
+        const val BALLOON_COUNT = ROOM_SCATTER_BALLOON_COUNT + ROOF_SIDE_BALLOON_COUNT
         private const val BURST_PARTICLES_PER_BALLOON = 10
         private const val BALLOON_SCATTER_SEED_BASE = 20261225
+        private const val ROOF_SIGN_HIDE_OPEN_THRESHOLD = 0.14f
         private const val ROOM_SNOW_FRONT_SPEED_MPS = 0.48f
 
         // Hero Christmas tree GLB calibration constants (synced with @tree-quality exporter report)

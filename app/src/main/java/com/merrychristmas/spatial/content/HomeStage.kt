@@ -55,7 +55,9 @@ import com.merrychristmas.spatial.ui.RitualControlCallbacks
 import com.merrychristmas.spatial.ui.TreeShowcaseDockMetrics
 import com.merrychristmas.spatial.ui.TreeShowcaseDockPanel
 import com.pico.spatial.core.ecs.AttachmentPanelComponent
+import com.pico.spatial.core.ecs.ViewCoordinateSpace
 import com.pico.spatial.core.math.Vector3
+import com.pico.spatial.ui.geometry.Offset3D
 import com.pico.spatial.tracking.DataProvider
 import com.pico.spatial.tracking.controller.ControllerPose
 import com.pico.spatial.tracking.controller.ControllerTrackingData
@@ -200,6 +202,7 @@ fun HomeStage() {
 
     // Pause raised-hand swipe detector while a direct SpatialDragGesture is driving the ceiling
     val activeSpatialDragOnCeilingRef = remember { AtomicBoolean(false) }
+    val dockMoveHandlerRef = remember { AtomicReference<((Offset3D) -> Unit)?>(null) }
 
     var permissionGranted by remember {
         mutableStateOf(context.hasPermission(PICO_SPATIAL_DATA_PERMISSION))
@@ -748,6 +751,13 @@ fun HomeStage() {
                     sceneController.syncFrame(engine, dt, headPos, headFwdXZ, snap)
                 }
 
+                // Publish discrete Chinese guide stage & remaining count strictly on change
+                val guideNow = sceneController.currentBalloonGuideState(
+                    ceilingOpen = snap.ceilingOpenProgress,
+                    targetCeilingOpen = engine.targetCeilingOpen
+                )
+                ControlPanelStateHolder.publishGuide(guideNow.stage, guideNow.remainingInBatch)
+
                 // Publish UI state strictly when discrete phase/visibility fields change (keeps Compose
                 // 100% idle during continuous ceiling glide, snow swell, reticle reveal & tree bloom)
                 val skyOpenFlag = snap.ceilingOpenProgress >= 0.5f
@@ -811,6 +821,18 @@ fun HomeStage() {
                             }
                         }
                     }
+                }
+                .pointerInput(sceneController) {
+                    detectSpatialDragGesture(
+                        context = context,
+                        targetedToEntity = TargetEntity.any { entity ->
+                            entity.getName() == ChristmasSceneController.ENTITY_DOCK_DRAG_HANDLE
+                        }
+                    ) { drag ->
+                        if (drag.targetEntity?.getName() == ChristmasSceneController.ENTITY_DOCK_DRAG_HANDLE) {
+                            dockMoveHandlerRef.get()?.invoke(drag.dragAmount)
+                        }
+                    }
                 },
             attachments = {
                 AttachmentPanel(
@@ -849,6 +871,25 @@ fun HomeStage() {
                 )
             },
             initial = { content, attachments ->
+                dockMoveHandlerRef.set { deltaPixels ->
+                    val origin = content.convertPosition(
+                        Vector3(0f, 0f, 0f),
+                        ViewCoordinateSpace.Local,
+                        content.localSpatialCoordinateSpace
+                    )
+                    val end = content.convertPosition(
+                        Vector3(deltaPixels.x, deltaPixels.y, deltaPixels.z),
+                        ViewCoordinateSpace.Local,
+                        content.localSpatialCoordinateSpace
+                    )
+                    sceneController.moveSkyOnlyDockByViewDelta(
+                        originViewPos = origin,
+                        endViewPos = end,
+                        ceiling = engine.ceilingPlacement,
+                        floor = engine.floorPlacement,
+                        headPos = latestHeadPoseRef.get()
+                    )
+                }
                 sceneController.buildBaseScene()
                 content.addEntity(sceneController.sceneRoot)
                 sceneController.attachDiegeticPanels(

@@ -9,6 +9,28 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
+ * Discrete Chinese-only spatial guide stages shown before and at the start of the ceiling opening.
+ */
+enum class BalloonGuideStage {
+    /** Guide hidden once the user pops the first balloon (or after the roof opens). */
+    HIDDEN,
+
+    /** On launch before any balloon is popped: tell user to look at the balloon and pinch-click with finger. */
+    FIND_AND_POP_BALLOONS,
+
+    /** All balloons cracked: directional sign right beneath the starting roof opening edge. */
+    LOOK_UP_ROOF_OPENING
+}
+
+/**
+ * Immutable discrete UI state for the floating Chinese-only spatial guide sign.
+ */
+data class BalloonGuideState(
+    val stage: BalloonGuideStage = BalloonGuideStage.FIND_AND_POP_BALLOONS,
+    val remainingInBatch: Int = 10
+)
+
+/**
  * Pure-Kotlin deterministic countdown scheduler between cracking the final balloon and opening
  * the ceiling sky (`5.0 s` default), giving the user a beat to look up before the roof opens.
  */
@@ -204,6 +226,43 @@ class BalloonSkyOpenScheduler(
                 placed.add(Vec3(clampedX, y, clampedZ))
             }
             return placed
+        }
+
+        /**
+         * Computes the 3D anchor for the directional Chinese sign right beneath the **starting
+         * roof opening side** (`localX` near `-ceiling.widthMeters / 2`), aligned along the room
+         * depth with the user so they look straight up at the exact edge where the sky opens.
+         */
+        fun computeRoofOpeningSignAnchor(
+            ceiling: CeilingPlacement,
+            floor: FloorPlacement,
+            headPos: Vec3,
+            dropBelowCeilingMeters: Float = 0.46f
+        ): Vec3 {
+            val fullW = ceiling.widthMeters.coerceAtLeast(1.5f)
+            val halfW = fullW * 0.5f
+            val usableHalfD = (ceiling.depthMeters * 0.5f - BALLOON_WALL_MARGIN_METERS).coerceAtLeast(0.55f)
+            val yawRad = (ceiling.yawDegrees * PI / 180.0).toFloat()
+            val cosY = cos(yawRad)
+            val sinY = sin(yawRad)
+
+            val localX = -halfW + minOf(0.75f, maxOf(BALLOON_WALL_MARGIN_METERS, fullW * 0.22f))
+            val dxHead = headPos.x - ceiling.centerXMeters
+            val dzHead = headPos.z - ceiling.centerZMeters
+            val localZ = (dxHead * sinY + dzHead * cosY).coerceIn(-usableHalfD, usableHalfD)
+
+            val rawX = ceiling.centerXMeters + localX * cosY + localZ * sinY
+            val rawZ = ceiling.centerZMeters - localX * sinY + localZ * cosY
+            val (clampedX, clampedZ) = DefaultRoomSurfaceProvider.clampPointInsideCeilingFootprint(
+                x = rawX,
+                z = rawZ,
+                ceiling = ceiling,
+                wallMarginMeters = BALLOON_WALL_MARGIN_METERS
+            )
+            val minY = floor.yMeters + 1.45f
+            val maxY = maxOf(minY, ceiling.heightMeters - 0.30f)
+            val y = (ceiling.heightMeters - dropBelowCeilingMeters).coerceIn(minY, maxY)
+            return Vec3(clampedX, y, clampedZ)
         }
     }
 }

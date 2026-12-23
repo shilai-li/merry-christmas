@@ -521,6 +521,32 @@ fun GiftGlyph(
 }
 
 @Composable
+fun ArrowUpGlyph(
+    tint: Color,
+    size: Dp = 18.dp,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val sw = w * 0.115f
+        val head = Path().apply {
+            moveTo(w * 0.24f, h * 0.44f)
+            lineTo(w * 0.50f, h * 0.16f)
+            lineTo(w * 0.76f, h * 0.44f)
+        }
+        drawPath(head, color = tint, style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.50f, h * 0.18f),
+            end = Offset(w * 0.50f, h * 0.84f),
+            strokeWidth = sw,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
 fun TargetReticleGlyph(
     tint: Color,
     size: Dp = 12.dp,

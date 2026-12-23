@@ -1,5 +1,6 @@
 package com.merrychristmas.spatial
 
+import com.merrychristmas.spatial.model.BalloonGuideStage
 import com.merrychristmas.spatial.model.BalloonSkyOpenScheduler
 import com.merrychristmas.spatial.model.CeilingPlacement
 import com.merrychristmas.spatial.model.FloorPlacement
@@ -573,5 +574,19 @@ class SnowfallFieldTest {
             assertTrue("Final balloon $i must sit on the roof opening left side (x=${p.x})", p.x in (-halfW + 0.40f)..(-halfW + 1.70f))
             assertTrue("Final balloon $i must float high near the roof (y=${p.y})", p.y in 1.90f..2.46f)
         }
+
+        // Verify the directional roof-opening sign sits right beneath the starting opening side
+        val sign = BalloonSkyOpenScheduler.computeRoofOpeningSignAnchor(
+            ceiling = ceiling,
+            floor = floor,
+            headPos = head
+        )
+        assertTrue("Sign X (${sign.x}) must sit near starting opening left side", sign.x in (-halfW + 0.40f)..(-halfW + 0.80f))
+        assertEquals(2.34f, sign.y, 0.02f)
+        assertEquals(0.0f, sign.z, 0.02f)
+
+        ControlPanelStateHolder.publishGuide(BalloonGuideStage.LOOK_UP_ROOF_OPENING, 0)
+        assertEquals(BalloonGuideStage.LOOK_UP_ROOF_OPENING, ControlPanelStateHolder.guideState.value.stage)
+        assertEquals(0, ControlPanelStateHolder.guideState.value.remainingInBatch)
     }
 }

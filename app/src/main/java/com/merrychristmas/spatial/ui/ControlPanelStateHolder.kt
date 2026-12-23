@@ -1,5 +1,7 @@
 package com.merrychristmas.spatial.ui
 
+import com.merrychristmas.spatial.model.BalloonGuideStage
+import com.merrychristmas.spatial.model.BalloonGuideState
 import com.merrychristmas.spatial.model.RitualUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,6 +19,9 @@ object ControlPanelStateHolder {
     private val _uiState = MutableStateFlow(RitualUiState())
     val uiState: StateFlow<RitualUiState> = _uiState.asStateFlow()
 
+    private val _guideState = MutableStateFlow(BalloonGuideState())
+    val guideState: StateFlow<BalloonGuideState> = _guideState.asStateFlow()
+
     @Volatile
     var callbacks: RitualControlCallbacks? = null
 
@@ -24,6 +29,17 @@ object ControlPanelStateHolder {
         val current = _uiState.value
         if (hasDiscretePanelChange(current, state)) {
             _uiState.value = state
+        }
+    }
+
+    fun publishGuide(stage: BalloonGuideStage, remainingInBatch: Int) {
+        val safeRemaining = remainingInBatch.coerceAtLeast(0)
+        val current = _guideState.value
+        if (current.stage != stage || current.remainingInBatch != safeRemaining) {
+            _guideState.value = BalloonGuideState(
+                stage = stage,
+                remainingInBatch = safeRemaining
+            )
         }
     }
 
